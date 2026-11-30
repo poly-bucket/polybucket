@@ -4,10 +4,7 @@ import { render, screen, waitFor } from "@/test/test-utils";
 import DangerZoneSettingsPage from "./page";
 import {
   exportAccountData,
-  revokeAllSessions,
   deleteAccount,
-  getActiveSessions,
-  revokeSession,
 } from "@/lib/services/dangerZoneService";
 
 const mockPush = vi.fn();
@@ -19,10 +16,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/services/dangerZoneService", () => ({
   exportAccountData: vi.fn(),
-  revokeAllSessions: vi.fn(),
   deleteAccount: vi.fn(),
-  getActiveSessions: vi.fn(),
-  revokeSession: vi.fn(),
 }));
 
 vi.mock("@/services/twoFactorAuthService", () => ({
@@ -62,25 +56,47 @@ describe("DangerZoneSettingsPage", () => {
       showStatistics: true,
       createdAt: new Date().toISOString(),
     });
-    vi.mocked(revokeAllSessions).mockResolvedValue(undefined);
+    vi.mocked(deleteAccount).mockReset();
     vi.mocked(deleteAccount).mockResolvedValue(undefined);
-    vi.mocked(getActiveSessions).mockResolvedValue([]);
-    vi.mocked(revokeSession).mockResolvedValue(undefined);
     mockPush.mockClear();
     mockLogout.mockClear();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   });
 
-  it("renders export, sign out everywhere, and delete sections", async () => {
+  it("renders export and delete sections and links to sessions", async () => {
+    // Arrange
     render(<DangerZoneSettingsPage />, {
       mockAuth: { user: mockUser, logout: mockLogout },
     });
 
-    expect(await screen.findByText(/export data/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/active sessions/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/sign out everywhere/i)).toBeInTheDocument();
-    expect(screen.getByText(/delete account/i)).toBeInTheDocument();
+    // Act
+    const exportHeading = await screen.findByRole("heading", { name: /export data/i });
+
+    // Assert
+    expect(exportHeading).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /delete account/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /security > sessions/i })).toHaveAttribute(
+      "href",
+      "/settings/security?tab=sessions"
+    );
+  });
+
+  it("keeps permanent delete disabled until the username matches", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    render(<DangerZoneSettingsPage />, {
+      mockAuth: { user: mockUser, logout: mockLogout },
+    });
+    await user.click(screen.getByRole("button", { name: /delete my account/i }));
+    const confirmButton = await screen.findByRole("button", { name: /delete account permanently/i });
+
+    // Act
+    await user.type(screen.getByLabelText(/confirm username/i), "wronguser");
+
+    // Assert
+    expect(confirmButton).toBeDisabled();
+    expect(deleteAccount).not.toHaveBeenCalled();
   });
 
   it("calls export when download button is clicked", async () => {
@@ -98,23 +114,6 @@ describe("DangerZoneSettingsPage", () => {
     });
 
     clickSpy.mockRestore();
-  });
-
-  it("revokes sessions and redirects to login", async () => {
-    const user = userEvent.setup();
-
-    render(<DangerZoneSettingsPage />, {
-      mockAuth: { user: mockUser, logout: mockLogout },
-    });
-
-    await user.click(screen.getByRole("button", { name: /sign out of all sessions/i }));
-    await user.click(screen.getByRole("button", { name: /^confirm$/i }));
-
-    await waitFor(() => {
-      expect(revokeAllSessions).toHaveBeenCalled();
-      expect(mockLogout).toHaveBeenCalled();
-      expect(mockPush).toHaveBeenCalledWith("/login");
-    });
   });
 
   it("submits delete account with confirmation and password", async () => {

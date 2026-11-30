@@ -1,17 +1,11 @@
 "use client";
 
-/**
- * Settings danger zone: export account data (GET /api/auth/account/export),
- * sign out all sessions (POST /api/auth/account/sessions/revoke-all),
- * and delete account (POST /api/auth/account/delete).
- */
-
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Download, LogOut, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Download, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
 import {
@@ -23,26 +17,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  AdminFormField,
+  AdminNotice,
+  AdminPageHeader,
+  AdminSection,
+} from "@/components/admin/kit";
+import {
   deleteAccount,
   exportAccountData,
-  getActiveSessions,
-  revokeSession,
-  revokeAllSessions,
-  type ActiveSession,
 } from "@/lib/services/dangerZoneService";
 import { twoFactorAuthService } from "@/services/twoFactorAuthService";
-import { cn } from "@/lib/utils";
-import { ListRowSkeleton } from "@/components/ui/skeletons";
 
 export default function DangerZoneSettingsPage() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const [exporting, setExporting] = useState(false);
-  const [revokeOpen, setRevokeOpen] = useState(false);
-  const [revoking, setRevoking] = useState(false);
-  const [sessionsLoading, setSessionsLoading] = useState(true);
-  const [sessions, setSessions] = useState<ActiveSession[]>([]);
-  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
@@ -63,30 +52,6 @@ export default function DangerZoneSettingsPage() {
       } catch {
         if (!cancelled) {
           setTwoFactorEnabled(false);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        setSessionsLoading(true);
-        const next = await getActiveSessions();
-        if (!cancelled) {
-          setSessions(next);
-        }
-      } catch {
-        if (!cancelled) {
-          setSessions([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setSessionsLoading(false);
         }
       }
     })();
@@ -116,33 +81,6 @@ export default function DangerZoneSettingsPage() {
       toast.error(e instanceof Error ? e.message : "Export failed");
     } finally {
       setExporting(false);
-    }
-  };
-
-  const handleRevokeAll = async () => {
-    setRevoking(true);
-    try {
-      await revokeAllSessions();
-      toast.success("All other sessions have been signed out");
-      setRevokeOpen(false);
-      signOutAndGoLogin();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not revoke sessions");
-    } finally {
-      setRevoking(false);
-    }
-  };
-
-  const handleRevokeSession = async (sessionId: string) => {
-    setRevokingSessionId(sessionId);
-    try {
-      await revokeSession(sessionId);
-      setSessions((prev) => prev.filter((s) => s.sessionId !== sessionId));
-      toast.success("Session revoked");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not revoke session");
-    } finally {
-      setRevokingSessionId(null);
     }
   };
 
@@ -196,122 +134,71 @@ export default function DangerZoneSettingsPage() {
     setUseBackup(false);
   };
 
+  const confirmMatches = !!user?.username && deleteConfirm.trim() === user.username;
+
   return (
-    <div className="space-y-8">
-      <SettingsSection
-        title="Export data"
-        description="Download a JSON snapshot of your profile and settings."
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="glass"
-            size="sm"
-            disabled={exporting}
-            onClick={() => void handleExport()}
-          >
-            <Download className="h-4 w-4" />
-            {exporting ? "Preparing…" : "Download export"}
-          </Button>
-        </div>
-      </SettingsSection>
+    <div className="min-w-0">
+      <AdminPageHeader
+        eyebrow="Settings / Danger zone"
+        title="Danger zone"
+        description="Download a copy of your data, or close your account for good."
+      />
 
-      <SettingsSection
-        title="Active sessions"
-        description="Review active sessions and revoke one at a time."
-      >
-        <div className="space-y-3">
-          {sessionsLoading ? (
-            <ListRowSkeleton count={3} showIcon={false} className="p-0" />
-          ) : sessions.length === 0 ? (
-            <p className="text-sm text-white/60">No active sessions found.</p>
-          ) : (
-            sessions.map((session) => (
-              <div
-                key={session.sessionId}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/5 p-3"
-              >
-                <div className="text-sm text-white/80">
-                  <p className="font-medium">{session.createdByIp}</p>
-                  <p className="text-xs text-white/60">
-                    Started {new Date(session.createdAt).toLocaleString()} - Expires {new Date(session.expiresAt).toLocaleString()}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={revokingSessionId === session.sessionId}
-                  onClick={() => void handleRevokeSession(session.sessionId)}
-                >
-                  {revokingSessionId === session.sessionId ? "Revoking…" : "Revoke"}
-                </Button>
-              </div>
-            ))
-          )}
-        </div>
-      </SettingsSection>
-
-      <SettingsSection
-        title="Sign out everywhere"
-        description="Revoke all refresh tokens for your account. You will need to sign in again on this device."
-      >
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="border-amber-500/40 text-white hover:bg-amber-500/10"
-          onClick={() => setRevokeOpen(true)}
+      <div className="space-y-6">
+        <AdminSection
+          icon={Download}
+          title="Export data"
+          description="Download a JSON file with your profile and settings."
+          actions={
+            <Button
+              type="button"
+              variant="glass"
+              size="sm"
+              disabled={exporting}
+              onClick={() => void handleExport()}
+            >
+              <Download className="size-4" />
+              {exporting ? "Preparing…" : "Download export"}
+            </Button>
+          }
+          className="[&>header]:border-b-0"
+          bodyClassName="hidden"
         >
-          <LogOut className="h-4 w-4" />
-          Sign out of all sessions
-        </Button>
+          {null}
+        </AdminSection>
 
-        <Dialog open={revokeOpen} onOpenChange={setRevokeOpen}>
-          <DialogContent className="border-white/20 bg-zinc-950/95 text-white">
-            <DialogHeader>
-              <DialogTitle>Sign out everywhere?</DialogTitle>
-              <DialogDescription className="text-white/70">
-                This invalidates all active sessions. You will be redirected to the sign-in page.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="ghost" onClick={() => setRevokeOpen(false)}>
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="glass"
-                disabled={revoking}
-                onClick={() => void handleRevokeAll()}
-              >
-                {revoking ? "Signing out…" : "Confirm"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </SettingsSection>
-
-      <div className="rounded-xl border border-red-500/30 bg-red-950/20 p-1">
-        <SettingsSection
+        <AdminSection
+          tone="danger"
+          icon={Trash2}
           title="Delete account"
-          description="Permanently close your account. Your profile is anonymized and you will not be able to sign in again."
-          className="border-red-500/20"
+          description="Permanently close your account. Your profile is anonymized and you cannot sign in again."
         >
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            className="bg-red-600 hover:bg-red-700"
-            onClick={() => {
-              resetDeleteDialog();
-              setDeleteOpen(true);
-            }}
-          >
-            <Trash2 className="h-4 w-4" />
-            Delete my account
-          </Button>
-        </SettingsSection>
+          <div className="space-y-4 pt-4">
+            <AdminNotice tone="warning">
+              This cannot be undone. To keep a copy of your data, download an export first. To only sign out of your devices, use{" "}
+              <Link
+                href="/settings/security?tab=sessions"
+                className="font-medium text-amber-100 underline underline-offset-4 hover:text-white"
+              >
+                Security &gt; Sessions
+              </Link>
+              .
+            </AdminNotice>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              className="bg-red-600 hover:bg-red-700"
+              onClick={() => {
+                resetDeleteDialog();
+                setDeleteOpen(true);
+              }}
+            >
+              <Trash2 className="size-4" />
+              Delete my account
+            </Button>
+          </div>
+        </AdminSection>
       </div>
 
       <Dialog
@@ -323,49 +210,67 @@ export default function DangerZoneSettingsPage() {
           }
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto border-white/20 bg-zinc-950/95 text-white">
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-red-400/30 bg-zinc-950/95 text-white">
           <DialogHeader>
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-6 w-6 text-red-400" />
+              <span className="flex size-8 items-center justify-center rounded-lg bg-red-400/15 text-red-300" aria-hidden>
+                <AlertTriangle className="size-4" />
+              </span>
               <DialogTitle>Delete account</DialogTitle>
             </div>
             <DialogDescription className="text-left text-white/70">
-              This cannot be undone. Type your username <span className="font-medium text-white">{user?.username ?? "…"}</span> to
+              This cannot be undone. Type your username <span className="font-mono font-medium text-white">{user?.username ?? "…"}</span> to
               confirm, then enter your password
               {twoFactorEnabled ? " and two-factor code" : ""}.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
-            <div>
-              <label htmlFor="delete-confirm" className="mb-1.5 block text-sm font-medium text-white/80">
-                Confirm username
-              </label>
+            <AdminFormField label="Confirm username">
               <Input
-                id="delete-confirm"
+                variant="glass"
                 value={deleteConfirm}
                 onChange={(e) => setDeleteConfirm(e.target.value)}
                 autoComplete="off"
+                spellCheck={false}
                 placeholder={user?.username ?? ""}
-                className="border-white/20 bg-white/5 text-white"
+                className="font-mono text-white"
               />
-            </div>
-            <div>
-              <label htmlFor="delete-password" className="mb-1.5 block text-sm font-medium text-white/80">
-                Current password
-              </label>
+            </AdminFormField>
+            <AdminFormField label="Current password">
               <Input
-                id="delete-password"
+                variant="glass"
                 type="password"
                 value={deletePassword}
                 onChange={(e) => setDeletePassword(e.target.value)}
                 autoComplete="current-password"
-                className="border-white/20 bg-white/5 text-white"
+                className="text-white"
               />
-            </div>
+            </AdminFormField>
 
             {twoFactorEnabled && (
-              <div className="space-y-3 rounded-lg border border-white/10 p-3">
+              <div className="space-y-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                {useBackup ? (
+                  <AdminFormField label="Backup code">
+                    <Input
+                      variant="glass"
+                      value={backupCode}
+                      onChange={(e) => setBackupCode(e.target.value)}
+                      className="font-mono text-white"
+                    />
+                  </AdminFormField>
+                ) : (
+                  <AdminFormField label="Authenticator code">
+                    <Input
+                      variant="glass"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={totp}
+                      onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      className="font-mono tracking-widest text-white"
+                    />
+                  </AdminFormField>
+                )}
                 <button
                   type="button"
                   className="text-sm text-primary underline-offset-4 hover:underline"
@@ -373,35 +278,6 @@ export default function DangerZoneSettingsPage() {
                 >
                   {useBackup ? "Use authenticator code" : "Use a backup code instead"}
                 </button>
-                {useBackup ? (
-                  <div>
-                    <label htmlFor="delete-backup" className="mb-1.5 block text-sm font-medium text-white/80">
-                      Backup code
-                    </label>
-                    <Input
-                      id="delete-backup"
-                      value={backupCode}
-                      onChange={(e) => setBackupCode(e.target.value)}
-                      className="border-white/20 bg-white/5 text-white"
-                    />
-                  </div>
-                ) : (
-                  <div>
-                    <label htmlFor="delete-totp" className="mb-1.5 block text-sm font-medium text-white/80">
-                      Authenticator code
-                    </label>
-                    <Input
-                      id="delete-totp"
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={totp}
-                      onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      className={cn(
-                        "border-white/20 bg-white/5 font-mono tracking-widest text-white"
-                      )}
-                    />
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -414,7 +290,7 @@ export default function DangerZoneSettingsPage() {
               type="button"
               variant="destructive"
               className="bg-red-600 hover:bg-red-700"
-              disabled={deleting}
+              disabled={deleting || !confirmMatches}
               onClick={() => void handleDelete()}
             >
               {deleting ? "Deleting…" : "Delete account permanently"}

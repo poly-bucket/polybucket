@@ -1,69 +1,98 @@
 "use client";
 
+import { Mail } from "lucide-react";
 import { toast } from "sonner";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
-import { SettingsSection } from "@/components/settings/settings-section";
-import { SettingsToggle } from "@/components/settings/settings-toggle";
-import { SettingsSectionsSkeleton } from "@/components/ui/skeletons";
+import {
+  AdminPageHeader,
+  AdminSection,
+  AdminSectionSkeleton,
+  AdminSubheading,
+  AdminToggle,
+  StatusPill,
+} from "@/components/admin/kit";
+
+type NotificationKey =
+  | "emailNotifications"
+  | "notifyOnMentions"
+  | "notifyOnFollows"
+  | "notifyOnLikes"
+  | "notifyOnComments";
+
+const EVENT_TOGGLES: { key: Exclude<NotificationKey, "emailNotifications">; label: string; description: string }[] = [
+  { key: "notifyOnMentions", label: "Mentions", description: "Someone mentions you." },
+  { key: "notifyOnFollows", label: "Follows", description: "Someone follows your profile." },
+  { key: "notifyOnLikes", label: "Likes", description: "Someone likes one of your models." },
+  { key: "notifyOnComments", label: "Comments", description: "Someone comments on your content." },
+];
 
 export default function NotificationsSettingsPage() {
   const { settings, updateSettings } = useUserSettings();
 
-  const handleToggle = async (key: "emailNotifications" | "notifyOnMentions" | "notifyOnFollows" | "notifyOnLikes" | "notifyOnComments", value: boolean) => {
+  const handleToggle = async (key: NotificationKey, value: boolean) => {
     try {
       const success = await updateSettings({ [key]: value });
       if (success) {
-        toast.success("Notification settings updated");
+        toast.success("Notification settings saved");
       } else {
-        toast.error("Failed to update notification settings");
+        toast.error("Could not save notification settings. Try again.");
       }
     } catch (err) {
       console.error("Failed to update notification:", err);
-      toast.error("Failed to update notification settings");
+      toast.error("Could not save notification settings. Try again.");
     }
   };
 
+  const header = (
+    <AdminPageHeader
+      eyebrow="Settings / Account"
+      title="Notifications"
+      description="Choose which emails PolyBucket sends you. Each change saves immediately."
+    />
+  );
+
   if (!settings) {
     return (
-      <SettingsSectionsSkeleton sections={1} togglesPerSection={5} showPageTitle={false} />
+      <div className="min-w-0">
+        {header}
+        <AdminSectionSkeleton rows={5} />
+      </div>
     );
   }
 
+  const emailEnabled = settings.emailNotifications ?? true;
+
   return (
-    <SettingsSection
-      title="Email Notifications"
-      description="Choose which emails you want to receive"
-    >
-      <SettingsToggle
-        label="Enable Email Notifications"
-        description="Master switch for receiving account emails"
-        checked={settings.emailNotifications ?? true}
-        onCheckedChange={(checked) => handleToggle("emailNotifications", checked)}
-      />
-      <SettingsToggle
-        label="Mentions"
-        description="Notify me when someone mentions me"
-        checked={settings.notifyOnMentions ?? true}
-        onCheckedChange={(checked) => handleToggle("notifyOnMentions", checked)}
-      />
-      <SettingsToggle
-        label="Follows"
-        description="Notify me when someone follows my profile"
-        checked={settings.notifyOnFollows ?? true}
-        onCheckedChange={(checked) => handleToggle("notifyOnFollows", checked)}
-      />
-      <SettingsToggle
-        label="Likes"
-        description="Notify me when someone likes my models"
-        checked={settings.notifyOnLikes ?? true}
-        onCheckedChange={(checked) => handleToggle("notifyOnLikes", checked)}
-      />
-      <SettingsToggle
-        label="Comments"
-        description="Notify me about new comments on my content"
-        checked={settings.notifyOnComments ?? true}
-        onCheckedChange={(checked) => handleToggle("notifyOnComments", checked)}
-      />
-    </SettingsSection>
+    <div className="min-w-0">
+      {header}
+      <AdminSection
+        icon={Mail}
+        title="Email notifications"
+        description="Emails go to the address on your account."
+        status={
+          <StatusPill tone={emailEnabled ? "success" : "neutral"}>
+            {emailEnabled ? "Emails on" : "Emails off"}
+          </StatusPill>
+        }
+      >
+        <AdminToggle
+          label="Send me email notifications"
+          description="Turn this off to stop all notification emails. Your choices below are kept."
+          checked={emailEnabled}
+          onCheckedChange={(checked) => void handleToggle("emailNotifications", checked)}
+        />
+        <AdminSubheading>Email me when</AdminSubheading>
+        {EVENT_TOGGLES.map(({ key, label, description }) => (
+          <AdminToggle
+            key={key}
+            label={label}
+            description={description}
+            checked={settings[key] ?? true}
+            disabled={!emailEnabled}
+            onCheckedChange={(checked) => void handleToggle(key, checked)}
+          />
+        ))}
+      </AdminSection>
+    </div>
   );
 }

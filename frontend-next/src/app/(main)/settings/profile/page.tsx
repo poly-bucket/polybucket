@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchUserProfile } from "@/lib/services/userProfileService";
@@ -12,35 +13,54 @@ import { ApiClientFactory } from "@/lib/api/clientFactory";
 import { UpdateUserProfileRequest } from "@/lib/api/client";
 import { UserAvatar } from "@/components/layout/user-avatar";
 import { AvatarRegenerateSection } from "@/components/settings/avatar-regenerate-section";
-import { SettingsSection } from "@/components/settings/settings-section";
-import { SettingsField } from "@/components/settings/settings-field";
-import { SettingsFooter } from "@/components/settings/settings-footer";
+import { PrivacySettingsSection } from "@/components/settings/privacy-settings-section";
+import { ProfilePreviewCard } from "@/components/settings/profile-preview-card";
+import {
+  AdminErrorState,
+  AdminField,
+  AdminPageHeader,
+  AdminSection,
+  AdminSectionFooter,
+  AdminSubheading,
+  AdminTabs,
+  AdminTabsContent,
+  AdminTabsList,
+  AdminTabsTrigger,
+} from "@/components/admin/kit";
 import { ProfileSettingsFormSkeleton } from "@/components/ui/skeletons";
-import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
+import { Textarea } from "@/components/ui/glass/textarea";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
+import { useTabParam } from "@/lib/hooks/use-tab-param";
+
+const TABS = ["details", "avatar", "privacy"] as const;
+const BIO_MAX = 500;
+const URL_MESSAGE = "Enter a full address that starts with https://";
 
 const profileSchema = z.object({
-  bio: z.string().max(500).optional().or(z.literal("")),
+  bio: z.string().max(BIO_MAX).optional().or(z.literal("")),
   country: z.string().max(100).optional().or(z.literal("")),
-  websiteUrl: z.string().url().optional().or(z.literal("")),
-  twitterUrl: z.string().url().optional().or(z.literal("")),
-  instagramUrl: z.string().url().optional().or(z.literal("")),
-  youtubeUrl: z.string().url().optional().or(z.literal("")),
+  websiteUrl: z.string().url(URL_MESSAGE).optional().or(z.literal("")),
+  twitterUrl: z.string().url(URL_MESSAGE).optional().or(z.literal("")),
+  instagramUrl: z.string().url(URL_MESSAGE).optional().or(z.literal("")),
+  youtubeUrl: z.string().url(URL_MESSAGE).optional().or(z.literal("")),
 });
 
 type ProfileFormData = z.infer<typeof profileSchema>;
 
 export default function ProfileSettingsPage() {
   const { user } = useAuth();
+  const [activeTab, setActiveTab] = useTabParam("details", TABS);
   const [profile, setProfile] = useState<UserProfileData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { isDirty, isSubmitting },
+    control,
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<ProfileFormData>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
@@ -53,11 +73,12 @@ export default function ProfileSettingsPage() {
     },
   });
 
+  const formValues = useWatch({ control });
+
   useUnsavedChanges(isDirty);
 
   useEffect(() => {
     if (!user?.id) return;
-    setLoading(true);
     fetchUserProfile(user.id)
       .then((data) => {
         setProfile(data);
@@ -75,7 +96,7 @@ export default function ProfileSettingsPage() {
         toast.error("Failed to load profile");
       })
       .finally(() => setLoading(false));
-  }, [user?.id, reset]);
+  }, [user?.id, reset, reloadKey]);
 
   const onSubmit = async (data: ProfileFormData) => {
     if (!user?.id) return;
@@ -93,123 +114,228 @@ export default function ProfileSettingsPage() {
         prev ? { ...prev, ...data, websiteUrl: data.websiteUrl, twitterUrl: data.twitterUrl, instagramUrl: data.instagramUrl, youtubeUrl: data.youtubeUrl } : prev
       );
       reset(data);
-      toast.success("Profile updated successfully");
+      toast.success("Profile saved");
     } catch (err) {
       console.error("Failed to update profile:", err);
-      toast.error("Failed to update profile");
+      toast.error("Could not save your profile. Try again.");
     }
   };
 
-  if (loading) {
-    return <ProfileSettingsFormSkeleton />;
-  }
+  const header = (
+    <AdminPageHeader
+      eyebrow="Settings / Account"
+      title="Profile"
+      description="Edit what other people see on your profile, change your avatar, and choose what stays private."
+    />
+  );
 
-  if (!profile) {
+  if (loading) {
     return (
-      <div className="text-center text-white/70">
-        Failed to load profile. Please try again.
+      <div className="min-w-0">
+        {header}
+        <ProfileSettingsFormSkeleton />
       </div>
     );
   }
 
+  if (!profile) {
+    return (
+      <div className="min-w-0">
+        {header}
+        <AdminErrorState
+          message="Could not load your profile."
+          onRetry={() => {
+            setLoading(true);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      </div>
+    );
+  }
+
+  const username = profile.username ?? user?.username ?? "";
+  const avatar = (size: "md" | "lg", className: string) => (
+    <UserAvatar
+      userId={profile.id ?? user?.id ?? ""}
+      username={username}
+      profilePictureUrl={profile.profilePictureUrl}
+      avatar={profile.avatar}
+      size={size}
+      className={className}
+    />
+  );
+  const bio = formValues.bio ?? "";
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      <SettingsSection title="Basic Information" description="Your public profile details">
-        <div className="space-y-4 py-4">
-          <div className="flex items-center gap-4">
-            <UserAvatar
-              userId={profile.id ?? user?.id ?? ""}
-              username={profile.username ?? user?.username ?? ""}
-              profilePictureUrl={profile.profilePictureUrl}
-              avatar={profile.avatar}
-              size="lg"
-              className="h-20 w-20"
-            />
-            <div>
-              <p className="text-sm font-medium text-white">Avatar</p>
-              <p className="text-xs text-white/60">
-                Regenerate a unique pattern for your public profile.
-              </p>
-            </div>
+    <div className="min-w-0">
+      {header}
+
+      <AdminTabs value={activeTab} onValueChange={setActiveTab}>
+        <AdminTabsList aria-label="Profile sections">
+          <AdminTabsTrigger value="details">Details</AdminTabsTrigger>
+          <AdminTabsTrigger value="avatar">Avatar</AdminTabsTrigger>
+          <AdminTabsTrigger value="privacy">Privacy</AdminTabsTrigger>
+        </AdminTabsList>
+
+        <AdminTabsContent value="details">
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <form onSubmit={handleSubmit(onSubmit)} className="min-w-0" noValidate>
+              <AdminSection
+                icon={UserRound}
+                title="Public details"
+                description="Shown on your profile page next to your models."
+              >
+                <AdminSubheading>Account</AdminSubheading>
+                <AdminField
+                  label="Username"
+                  description="Your handle across PolyBucket. You cannot change it here."
+                >
+                  <Input
+                    variant="glass"
+                    value={`@${username}`}
+                    readOnly
+                    disabled
+                    className="font-mono text-white"
+                  />
+                </AdminField>
+                <AdminField
+                  label="Email"
+                  description="Used for sign-in and notifications. Hidden unless you show it in Privacy."
+                >
+                  <Input
+                    variant="glass"
+                    value={user?.email ?? ""}
+                    placeholder="—"
+                    readOnly
+                    disabled
+                    className="text-white"
+                  />
+                </AdminField>
+
+                <AdminSubheading>About you</AdminSubheading>
+                <AdminField
+                  label="Bio"
+                  optional
+                  description={
+                    <>
+                      A few sentences about you and what you make.{" "}
+                      <span className="font-mono text-[11px] tabular-nums text-white/40">
+                        {bio.length}/{BIO_MAX}
+                      </span>
+                    </>
+                  }
+                  error={errors.bio?.message}
+                >
+                  <Textarea
+                    {...register("bio")}
+                    placeholder="Tell us about yourself"
+                    maxLength={BIO_MAX}
+                    rows={4}
+                    className="text-white placeholder:text-white/40"
+                  />
+                </AdminField>
+                <AdminField label="Country" optional error={errors.country?.message}>
+                  <Input
+                    {...register("country")}
+                    variant="glass"
+                    placeholder="Your country"
+                    maxLength={100}
+                    className="text-white"
+                  />
+                </AdminField>
+
+                <AdminSubheading>Links</AdminSubheading>
+                <AdminField label="Website" optional error={errors.websiteUrl?.message}>
+                  <Input
+                    {...register("websiteUrl")}
+                    variant="glass"
+                    type="url"
+                    placeholder="https://example.com"
+                    error={!!errors.websiteUrl}
+                    className="text-white"
+                  />
+                </AdminField>
+                <AdminField label="Twitter" optional error={errors.twitterUrl?.message}>
+                  <Input
+                    {...register("twitterUrl")}
+                    variant="glass"
+                    type="url"
+                    placeholder="https://twitter.com/username"
+                    error={!!errors.twitterUrl}
+                    className="text-white"
+                  />
+                </AdminField>
+                <AdminField label="Instagram" optional error={errors.instagramUrl?.message}>
+                  <Input
+                    {...register("instagramUrl")}
+                    variant="glass"
+                    type="url"
+                    placeholder="https://instagram.com/username"
+                    error={!!errors.instagramUrl}
+                    className="text-white"
+                  />
+                </AdminField>
+                <AdminField label="YouTube" optional error={errors.youtubeUrl?.message}>
+                  <Input
+                    {...register("youtubeUrl")}
+                    variant="glass"
+                    type="url"
+                    placeholder="https://youtube.com/@username"
+                    error={!!errors.youtubeUrl}
+                    className="text-white"
+                  />
+                </AdminField>
+
+                <AdminSectionFooter
+                  submit
+                  onSave={() => {}}
+                  onCancel={() => reset()}
+                  isSaving={isSubmitting}
+                  isDirty={isDirty}
+                />
+              </AdminSection>
+            </form>
+
+            <aside className="min-w-0 xl:sticky xl:top-6">
+              <ProfilePreviewCard
+                avatar={avatar("lg", "h-20 w-20")}
+                username={username}
+                bio={bio}
+                country={formValues.country}
+                email={user?.email}
+                showEmail={profile.showEmail ?? false}
+                isPublic={profile.isProfilePublic ?? true}
+                links={{
+                  websiteUrl: formValues.websiteUrl,
+                  twitterUrl: formValues.twitterUrl,
+                  instagramUrl: formValues.instagramUrl,
+                  youtubeUrl: formValues.youtubeUrl,
+                }}
+              />
+            </aside>
           </div>
+        </AdminTabsContent>
+
+        <AdminTabsContent value="avatar">
           <AvatarRegenerateSection
+            currentAvatar={avatar("lg", "h-16 w-16")}
             onSaved={async () => {
               if (!user?.id) return;
               const data = await fetchUserProfile(user.id);
               setProfile(data);
             }}
           />
-        </div>
-        <div className="space-y-1 py-2">
-          <p className="text-sm text-white/60">Username</p>
-          <p className="text-white">@{profile.username}</p>
-        </div>
-        <div className="space-y-1 py-2">
-          <p className="text-sm text-white/60">Email</p>
-          <p className="text-white">{user?.email ?? "—"}</p>
-        </div>
-        <SettingsField label="Bio" description="A short description about yourself">
-          <Input
-            {...register("bio")}
-            variant="glass"
-            placeholder="Tell us about yourself..."
-            className="max-w-md"
-            maxLength={500}
+        </AdminTabsContent>
+
+        <AdminTabsContent value="privacy">
+          <PrivacySettingsSection
+            profile={profile}
+            onProfileChange={(updater) =>
+              setProfile((prev) => (prev ? updater(prev) : prev))
+            }
           />
-        </SettingsField>
-        <SettingsField label="Country">
-          <Input
-            {...register("country")}
-            variant="glass"
-            placeholder="Your country"
-            className="max-w-md"
-            maxLength={100}
-          />
-        </SettingsField>
-        <SettingsField label="Website" description="Your personal website">
-          <Input
-            {...register("websiteUrl")}
-            variant="glass"
-            type="url"
-            placeholder="https://example.com"
-            className="max-w-md"
-          />
-        </SettingsField>
-        <SettingsField label="Twitter" description="Your Twitter profile URL">
-          <Input
-            {...register("twitterUrl")}
-            variant="glass"
-            type="url"
-            placeholder="https://twitter.com/username"
-            className="max-w-md"
-          />
-        </SettingsField>
-        <SettingsField label="Instagram" description="Your Instagram profile URL">
-          <Input
-            {...register("instagramUrl")}
-            variant="glass"
-            type="url"
-            placeholder="https://instagram.com/username"
-            className="max-w-md"
-          />
-        </SettingsField>
-        <SettingsField label="YouTube" description="Your YouTube channel URL">
-          <Input
-            {...register("youtubeUrl")}
-            variant="glass"
-            type="url"
-            placeholder="https://youtube.com/username"
-            className="max-w-md"
-          />
-        </SettingsField>
-        <SettingsFooter
-          onSave={() => {}}
-          onCancel={() => reset()}
-          isSaving={isSubmitting}
-          isDirty={isDirty}
-          submit
-        />
-      </SettingsSection>
-    </form>
+        </AdminTabsContent>
+      </AdminTabs>
+    </div>
   );
 }

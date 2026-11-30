@@ -31,6 +31,11 @@ export function NotificationBell() {
   const [items, setItems] = useState<NotificationItem[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [position, setPosition] = useState({ top: 0, right: 16 });
+  const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setPortalRoot(document.querySelector<HTMLElement>(".site-themed-shell") ?? document.body);
+  }, []);
 
   const refreshCount = useCallback(async () => {
     try {
@@ -162,16 +167,23 @@ export function NotificationBell() {
       </button>
 
       {open &&
+        portalRoot &&
         createPortal(
-          <div
-            ref={panelRef}
-            id={panelId}
-            role="dialog"
-            aria-label="Notifications"
-            style={{ top: position.top, right: position.right }}
-            className="fixed z-[60] w-80 max-w-[calc(100vw-1rem)] rounded-lg glass-bg border-white/20 text-white"
-          >
-            <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
+          <div className="fixed inset-0 z-[60]">
+            <div
+              className="absolute inset-0 bg-black/20 backdrop-blur-sm"
+              onClick={() => setOpen(false)}
+              aria-hidden
+            />
+            <div
+              ref={panelRef}
+              id={panelId}
+              role="dialog"
+              aria-label="Notifications"
+              style={{ top: position.top, right: position.right }}
+              className="absolute z-50 w-80 max-w-[calc(100vw-1rem)] rounded-lg border border-white/20 bg-white/10 text-white shadow-lg backdrop-blur-md"
+            >
+              <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
               <h2 className="text-sm font-semibold text-white">Notifications</h2>
               <button
                 type="button"
@@ -182,9 +194,9 @@ export function NotificationBell() {
                 <CheckCheck className="h-3.5 w-3.5" />
                 Mark all read
               </button>
-            </div>
+              </div>
 
-            {loadError ? (
+              {loadError ? (
               <div role="alert" className="space-y-2 p-3 text-sm text-red-300">
                 <p>Notifications could not be loaded.</p>
                 <button type="button" onClick={loadItems} className="underline hover:text-red-200">
@@ -244,8 +256,9 @@ export function NotificationBell() {
                 Notification settings
               </Link>
             </div>
+            </div>
           </div>,
-          document.body
+          portalRoot
         )}
     </>
   );

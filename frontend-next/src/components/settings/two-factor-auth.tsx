@@ -2,12 +2,13 @@
 
 import { useState, useEffect } from "react";
 import { useRef } from "react";
-import { Eye, EyeOff, CheckCircle, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, CheckCircle, X } from "lucide-react";
 import QRCode from "react-qr-code";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
+import { AdminErrorState, AdminNotice, StatusPill } from "@/components/admin/kit";
 import { cn } from "@/lib/utils";
-import { SettingsSectionsSkeleton } from "@/components/ui/skeletons";
+import { Skeleton } from "@/components/ui/glass/skeleton";
 import {
   twoFactorAuthService,
   type TwoFactorAuthStatus,
@@ -52,7 +53,7 @@ function Dialog({
         aria-modal="true"
         aria-labelledby="dialog-title"
         className={cn(
-          "relative z-50 w-full max-w-md rounded-xl border border-white/20 bg-white/10 p-6 shadow-xl backdrop-blur-md mx-4",
+          "relative z-50 mx-4 w-full max-w-md rounded-xl border border-white/20 bg-zinc-950/95 p-6 shadow-xl backdrop-blur-md",
           className
         )}
       >
@@ -187,71 +188,90 @@ export function TwoFactorAuth() {
 
   if (loading) {
     return (
-      <SettingsSectionsSkeleton
-        sections={1}
-        togglesPerSection={2}
-        showPageTitle={false}
-      />
+      <div className="space-y-4" aria-busy="true" aria-label="Loading">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+        </div>
+        <Skeleton className="h-8 w-32" />
+      </div>
     );
   }
 
   if (!status) {
     return (
-      <div className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-        Failed to load 2FA status
-      </div>
+      <AdminErrorState
+        message="Could not load your two-factor authentication status."
+        onRetry={() => void loadStatus()}
+      />
     );
   }
 
+  const dismissButton = (onDismiss: () => void) => (
+    <button
+      type="button"
+      onClick={onDismiss}
+      aria-label="Dismiss message"
+      className="flex size-6 items-center justify-center rounded text-white/50 transition-colors hover:text-white"
+    >
+      <X className="size-3.5" />
+    </button>
+  );
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {error && (
-        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400 flex items-center justify-between">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="text-red-400 hover:text-red-300">
-            ×
-          </button>
-        </div>
+        <AdminNotice tone="danger" action={dismissButton(() => setError(null))}>
+          {error}
+        </AdminNotice>
       )}
       {success && (
-        <div className="rounded-md border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-400 flex items-center justify-between">
-          <span>{success}</span>
-          <button type="button" onClick={() => setSuccess(null)} className="text-green-400 hover:text-green-300">
-            ×
-          </button>
+        <AdminNotice tone="success" action={dismissButton(() => setSuccess(null))}>
+          {success}
+        </AdminNotice>
+      )}
+
+      <dl className="grid gap-4 sm:grid-cols-3">
+        <div>
+          <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/45">Status</dt>
+          <dd className="mt-1.5">
+            <StatusPill tone={status.isEnabled ? "success" : status.isInitialized ? "warning" : "neutral"}>
+              {status.isEnabled ? "On" : status.isInitialized ? "Set up, not turned on" : "Off"}
+            </StatusPill>
+          </dd>
         </div>
-      )}
-
-      <div className="flex items-center gap-3">
-        {status.isEnabled ? (
-          <CheckCircle className="h-5 w-5 text-green-400" />
-        ) : (
-          <AlertCircle className="h-5 w-5 text-white/60" />
-        )}
-        <span className="text-white font-medium">
-          {status.isEnabled ? "Enabled" : "Disabled"}
-        </span>
         {status.isEnabled && status.enabledAt && (
-          <span className="text-sm text-white/60">
-            Enabled on {new Date(status.enabledAt).toLocaleDateString()}
-          </span>
+          <div>
+            <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/45">Turned on</dt>
+            <dd className="mt-1.5 text-sm text-white">
+              {new Date(status.enabledAt).toLocaleDateString()}
+            </dd>
+          </div>
         )}
-      </div>
+        {status.isEnabled && (
+          <div>
+            <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/45">Backup codes left</dt>
+            <dd
+              className={cn(
+                "mt-1.5 font-mono text-sm tabular-nums",
+                status.remainingBackupCodes <= 2 ? "text-amber-200" : "text-white"
+              )}
+            >
+              {status.remainingBackupCodes}
+            </dd>
+          </div>
+        )}
+      </dl>
 
-      {status.isEnabled && (
-        <p className="text-sm text-white/60">
-          Remaining backup codes: {status.remainingBackupCodes}
-        </p>
-      )}
-
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 border-t border-white/[0.07] pt-4">
         {!status.isInitialized ? (
-          <Button onClick={handleInitialize} disabled={initLoading} size="sm">
-            {initLoading ? "Initializing..." : "Setup 2FA"}
+          <Button variant="default" onClick={handleInitialize} disabled={initLoading} size="sm">
+            {initLoading ? "Setting up..." : "Set up 2FA"}
           </Button>
         ) : !status.isEnabled ? (
           <>
-            <Button onClick={() => setShowEnableDialog(true)} size="sm">
+            <Button variant="default" onClick={() => setShowEnableDialog(true)} size="sm">
               Enable 2FA
             </Button>
             <Button variant="outline" onClick={handleInitialize} disabled={initLoading} size="sm">

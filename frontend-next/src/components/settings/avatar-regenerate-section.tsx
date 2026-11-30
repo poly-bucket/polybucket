@@ -1,8 +1,12 @@
 "use client";
 
-import { type ChangeEvent, useCallback, useMemo, useState } from "react";
+import { type ChangeEvent, type ReactNode, useCallback, useMemo, useState } from "react";
+import { ArrowRight, ImageIcon, ImageUp, Lock, LockOpen, RefreshCw, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { Input } from "@/components/primitives/input";
 import { Button } from "@/components/primitives/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/glass/toggle-group";
+import { AdminSection, AdminSectionFooter } from "@/components/admin/kit";
 import {
   buildGeneratedUserAvatarSavePayload,
   svgToDataUrl,
@@ -10,21 +14,23 @@ import {
 } from "@/lib/avatar/minidenticon";
 import { regenerateUserAvatar } from "@/lib/services/avatarService";
 import { useAuth } from "@/contexts/AuthContext";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Lock, LockOpen, RefreshCw } from "lucide-react";
+
+type AvatarMode = "generate" | "upload";
 
 interface AvatarRegenerateSectionProps {
+  currentAvatar?: ReactNode;
   onSaved?: () => void | Promise<void>;
 }
 
-export function AvatarRegenerateSection({ onSaved }: AvatarRegenerateSectionProps) {
+export function AvatarRegenerateSection({ currentAvatar, onSaved }: AvatarRegenerateSectionProps) {
   const { user, refreshUserFromMe } = useAuth();
-  const [mode, setMode] = useState<"generate" | "upload">("generate");
+  const [mode, setMode] = useState<AvatarMode>("generate");
   const [salt, setSalt] = useState("");
   const [isSaltLocked, setIsSaltLocked] = useState(false);
   const [lockedSalt, setLockedSalt] = useState("");
   const [uploadedAvatar, setUploadedAvatar] = useState("");
+  const [uploadedName, setUploadedName] = useState("");
   const [saving, setSaving] = useState(false);
   const userId = user?.id ?? "";
   const effectiveSalt = mode === "generate" && isSaltLocked ? lockedSalt : salt;
@@ -34,6 +40,8 @@ export function AvatarRegenerateSection({ onSaved }: AvatarRegenerateSectionProp
     [userId, effectiveSalt]
   );
   const finalPreviewSrc = mode === "upload" ? uploadedAvatar : previewSrc;
+  const hasChanges =
+    mode === "upload" ? Boolean(uploadedAvatar) : Boolean(effectiveSalt);
 
   const randomSalt = useCallback(() => {
     const chars =
@@ -73,6 +81,7 @@ export function AvatarRegenerateSection({ onSaved }: AvatarRegenerateSectionProp
         return;
       }
       setUploadedAvatar(result);
+      setUploadedName(file.name);
       setMode("upload");
     };
     reader.onerror = () => {
@@ -96,175 +105,171 @@ export function AvatarRegenerateSection({ onSaved }: AvatarRegenerateSectionProp
       await regenerateUserAvatar(saltForSave, avatarForSave);
       await refreshUserFromMe();
       await onSaved?.();
-      toast.success("Avatar updated");
+      toast.success("Avatar saved");
     } catch (e) {
       console.error(e);
-      toast.error("Failed to update avatar");
+      toast.error("Could not save your avatar. Try again.");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="min-h-[48px] space-y-3 rounded-md border border-white/15 bg-white/5 p-4">
-      <p className="text-sm text-white/80">Avatar</p>
-      <p className="text-xs text-white/50">
-        Choose a generated pattern or upload your own image.
-      </p>
-      <div className="rounded-md border border-white/15 bg-white/5 p-3">
-        <div className="flex items-center gap-3">
-          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-white/20 bg-white/10">
-            {finalPreviewSrc ? (
-              <img
-                src={finalPreviewSrc}
-                alt="Avatar preview"
-                className={cn(
-                  "h-full w-full",
-                  mode === "generate" ? "[image-rendering:pixelated]" : "object-cover"
-                )}
+    <AdminSection
+      icon={ImageIcon}
+      title="Avatar"
+      description="Use a pattern made from your account, or upload your own image."
+    >
+      <div className="grid gap-8 pt-5 md:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="flex items-center gap-4 md:flex-col md:items-start">
+          {currentAvatar && (
+            <>
+              <figure className="flex flex-col items-center gap-2">
+                <div className="opacity-70">{currentAvatar}</div>
+                <figcaption className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">
+                  Current
+                </figcaption>
+              </figure>
+              <ArrowRight
+                className="size-4 shrink-0 text-white/30 md:hidden"
+                aria-hidden
               />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-xs text-white/40">
-                No image
-              </div>
-            )}
-          </div>
-          <div>
-            <p className="text-sm font-medium text-white">Final avatar preview</p>
-            <p className="text-xs text-white/50">
-              This is the avatar that will be saved to your account.
-            </p>
-          </div>
-        </div>
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => setMode("generate")}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              setMode("generate");
-            }
-          }}
-          className={cn(
-            "space-y-3 rounded-md border p-3 transition-colors",
-            mode === "generate"
-              ? "border-primary/80 bg-primary/10"
-              : "border-white/15 bg-white/5 hover:border-white/30"
+            </>
           )}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium text-white">Generated</p>
-              <p className="text-xs text-white/50">
-                Use your account pattern and tweak the seed.
+          <figure className="flex flex-col items-center gap-2">
+            <div className="size-32 overflow-hidden rounded-2xl bg-white/[0.06] ring-1 ring-primary/50 ring-offset-4 ring-offset-transparent">
+              {finalPreviewSrc ? (
+                <img
+                  src={finalPreviewSrc}
+                  alt="New avatar preview"
+                  className={cn(
+                    "size-full",
+                    mode === "generate" ? "p-3 [image-rendering:pixelated]" : "object-cover"
+                  )}
+                />
+              ) : (
+                <div className="flex size-full items-center justify-center px-3 text-center text-xs text-white/40">
+                  Choose an image to preview it
+                </div>
+              )}
+            </div>
+            <figcaption className="font-mono text-[11px] uppercase tracking-[0.14em] text-primary">
+              New
+            </figcaption>
+          </figure>
+        </div>
+
+        <div className="min-w-0 space-y-5">
+          <ToggleGroup
+            type="single"
+            aria-label="Avatar source"
+            value={mode}
+            onValueChange={(next) => next && setMode(next as AvatarMode)}
+            disabled={saving}
+          >
+            <ToggleGroupItem value="generate">
+              <Sparkles aria-hidden />
+              Generated
+            </ToggleGroupItem>
+            <ToggleGroupItem value="upload">
+              <ImageUp aria-hidden />
+              Upload image
+            </ToggleGroupItem>
+          </ToggleGroup>
+
+          {mode === "generate" ? (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="avatar-pattern-salt"
+                className="block text-sm font-medium text-white"
+              >
+                Tweak the pattern
+                <span className="ml-1.5 text-xs font-normal text-white/40">
+                  Optional
+                </span>
+              </label>
+              <div className="flex max-w-md items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <Input
+                    id="avatar-pattern-salt"
+                    variant="glass"
+                    value={salt}
+                    onChange={(e) => setSalt(e.target.value)}
+                    maxLength={50}
+                    placeholder="Any word or phrase"
+                    className="text-white"
+                    disabled={saving}
+                    aria-describedby="avatar-pattern-hint"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="glass"
+                  size="icon"
+                  aria-label={isSaltLocked ? "Unlock avatar seed" : "Lock avatar seed"}
+                  aria-pressed={isSaltLocked}
+                  onClick={toggleSaltLock}
+                  disabled={saving}
+                  className={cn(isSaltLocked && "border-primary/60 text-primary")}
+                >
+                  {isSaltLocked ? <Lock /> : <LockOpen />}
+                </Button>
+                <Button
+                  type="button"
+                  variant="glass"
+                  size="icon"
+                  aria-label="New avatar pattern"
+                  onClick={handleRefreshPattern}
+                  disabled={saving || isSaltLocked}
+                >
+                  <RefreshCw />
+                </Button>
+              </div>
+              <p id="avatar-pattern-hint" className="text-xs text-white/50">
+                {isSaltLocked
+                  ? `Pattern locked to "${lockedSalt || "your account"}". Unlock it to try other patterns.`
+                  : "The same text always makes the same pattern. Select refresh for a random one."}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label={isSaltLocked ? "Unlock avatar seed" : "Lock avatar seed"}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMode("generate");
-                  toggleSaltLock();
-                }}
-                disabled={saving}
-              >
-                {isSaltLocked ? (
-                  <Lock className="h-4 w-4" />
-                ) : (
-                  <LockOpen className="h-4 w-4" />
+          ) : (
+            <div className="space-y-1.5">
+              <label
+                className={cn(
+                  "flex max-w-md cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-white/20 bg-white/[0.03] px-4 py-6 text-center transition-colors hover:border-white/40 hover:bg-white/[0.05] focus-within:ring-[3px] focus-within:ring-ring/50",
+                  saving && "pointer-events-none opacity-60"
                 )}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label="New avatar pattern"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleRefreshPattern();
-                }}
-                disabled={saving || isSaltLocked}
               >
-                <RefreshCw className="h-4 w-4" />
-              </Button>
+                <ImageUp className="size-5 text-white/60" aria-hidden />
+                <span className="text-sm font-medium text-white">
+                  {uploadedName || "Choose image"}
+                </span>
+                <span className="text-xs text-white/50">
+                  {uploadedName ? "Select to choose a different image" : "PNG, JPG, GIF, or SVG"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*,.svg"
+                  className="sr-only"
+                  onChange={handleUploadChange}
+                  disabled={saving}
+                />
+              </label>
             </div>
-          </div>
-          <label
-            htmlFor="avatar-pattern-salt"
-            className="block text-xs text-white/60"
-          >
-            Tweak the pattern (optional)
-          </label>
-          <Input
-            id="avatar-pattern-salt"
-            value={salt}
-            onChange={(e) => {
-              setMode("generate");
-              setSalt(e.target.value);
-            }}
-            maxLength={50}
-            placeholder="word or phrase"
-            className="border-white/20 bg-white/5 text-white"
-            disabled={saving}
-          />
-          <p className="text-xs text-white/50">
-            {isSaltLocked
-              ? "Pattern seed is locked."
-              : "Use refresh for a random seed."}
-          </p>
-        </div>
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => setMode("upload")}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              setMode("upload");
-            }
-          }}
-          className={cn(
-            "space-y-3 rounded-md border p-3 transition-colors",
-            mode === "upload"
-              ? "border-primary/80 bg-primary/10"
-              : "border-white/15 bg-white/5 hover:border-white/30"
           )}
-        >
-          <div>
-            <p className="text-sm font-medium text-white">Upload Image</p>
-            <p className="text-xs text-white/50">
-              Upload a custom avatar image.
-            </p>
-          </div>
-          <label className="inline-flex cursor-pointer items-center rounded-md border border-white/20 bg-white/5 px-3 py-2 text-xs font-medium text-white transition-colors hover:border-white/40">
-            Choose image
-            <input
-              type="file"
-              accept="image/*,.svg"
-              className="sr-only"
-              onChange={handleUploadChange}
-              disabled={saving}
-            />
-          </label>
         </div>
       </div>
-      <div className="flex justify-end">
+
+      <AdminSectionFooter isDirty={hasChanges}>
         <Button
           type="button"
+          variant="default"
+          size="sm"
           onClick={handleSave}
           disabled={saving || (mode === "upload" && !uploadedAvatar)}
-          className="h-11 min-w-[10rem] shrink-0"
         >
-          {saving ? "Saving…" : "Save avatar"}
+          {saving ? "Saving..." : "Save avatar"}
         </Button>
-      </div>
-    </div>
+      </AdminSectionFooter>
+    </AdminSection>
   );
 }
