@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Bell, CheckCheck } from "lucide-react";
 import {
+  emitNotificationsChanged,
   formatNotificationTime,
   notificationsService,
   type NotificationItem,
@@ -110,6 +111,7 @@ export function NotificationBell() {
     setUnreadCount((count) => Math.max(0, count - 1));
     try {
       await notificationsService.markRead(notification.id);
+      emitNotificationsChanged();
     } catch {
       refreshCount();
     }
@@ -121,6 +123,7 @@ export function NotificationBell() {
     setUnreadCount(0);
     try {
       await notificationsService.markAllRead();
+      emitNotificationsChanged();
     } catch {
       setItems(previous);
       refreshCount();

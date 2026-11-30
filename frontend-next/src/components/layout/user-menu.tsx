@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserMenuItems } from "@/lib/plugins";
+import { usePendingModelReviewCount } from "@/lib/auth/usePendingModelReviewCount";
 import { UserAvatar } from "./user-avatar";
 
 interface UserMenuProps {
@@ -19,12 +20,14 @@ function MenuItem({
   href,
   onClick,
   variant = "default",
+  activityDot = false,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   href?: string;
   onClick?: () => void;
   variant?: "default" | "danger";
+  activityDot?: boolean;
 }) {
   const className =
     variant === "danger"
@@ -34,7 +37,12 @@ function MenuItem({
   const content = (
     <>
       <Icon className="h-4 w-4 shrink-0" />
-      {label}
+      <span className="truncate">{label}</span>
+      {activityDot && (
+        <span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-sky-400">
+          <span className="sr-only">New activity</span>
+        </span>
+      )}
     </>
   );
 
@@ -57,6 +65,7 @@ export function UserMenu({ isOpen, onClose, anchorRef, ...props }: UserMenuProps
   const router = useRouter();
   const { user, logout } = useAuth();
   const menuItems = useUserMenuItems();
+  const showQueueDot = usePendingModelReviewCount(menuItems.some((item) => item.id === "moderation"));
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -144,6 +153,7 @@ export function UserMenu({ isOpen, onClose, anchorRef, ...props }: UserMenuProps
                 href={href}
                 onClick={item.href ? handleNavigate : (item.onClick ?? handleNavigate)}
                 variant={item.variant}
+                activityDot={item.id === "moderation" && showQueueDot > 0}
               />
             );
           })}

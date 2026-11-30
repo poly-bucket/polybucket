@@ -119,6 +119,16 @@ export function PanelLayout({
                           >
                             <Icon className="h-4 w-4 shrink-0" />
                             <span className="truncate">{item.label}</span>
+                            {item.activityDot && (
+                              <span
+                                className={cn(
+                                  "h-2 w-2 shrink-0 rounded-full bg-sky-400",
+                                  !item.badge && "ml-auto"
+                                )}
+                              >
+                                <span className="sr-only">New activity</span>
+                              </span>
+                            )}
                             {item.badge && (
                               <span className="ml-auto rounded-full bg-primary/20 px-1.5 py-0.5 font-mono text-[11px] tabular-nums">
                                 {item.badge}

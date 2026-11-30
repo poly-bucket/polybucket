@@ -41,7 +41,8 @@ namespace PolyBucket.Database.Entities.Notifications
         ModelApproved,
         ModelRejected,
         CommentReplied,
-        UserMentioned
+        UserMentioned,
+        ModelPendingReview
     }
 
     public enum NotificationPriority

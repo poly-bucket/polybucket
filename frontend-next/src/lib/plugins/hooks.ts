@@ -29,6 +29,7 @@ import type {
   PluginRouteContribution,
 } from "./types";
 import { hasAnyRole } from "@/lib/security/roles";
+import { useModelQueueAccess } from "@/lib/auth/useModelQueueAccess";
 
 function passesAuthFilter<T extends { requiresAuth?: boolean; requiredRoles?: string[] }>(
   item: T,
@@ -59,12 +60,18 @@ export function useNavItems(): NavItemContribution[] {
 export function useUserMenuItems(): UserMenuItemContribution[] {
   const { isAuthenticated, user } = useAuth();
   const roles = user?.roles ?? [];
+  const { allowed: canViewQueue } = useModelQueueAccess();
 
   return useMemo(() => {
     return getUserMenuItems()
-      .filter((item) => passesAuthFilter(item, isAuthenticated, roles))
+      .filter((item) => {
+        if (item.id === "moderation" && canViewQueue) {
+          return isAuthenticated;
+        }
+        return passesAuthFilter(item, isAuthenticated, roles);
+      })
       .sort((a, b) => a.order - b.order);
-  }, [isAuthenticated, roles]);
+  }, [isAuthenticated, roles, canViewQueue]);
 }
 
 export function useAdminNavItems(): AdminNavItemContribution[] {
@@ -81,12 +88,16 @@ export function useAdminNavItems(): AdminNavItemContribution[] {
 export function useModerationNavItems(): ModerationNavItemContribution[] {
   const { isAuthenticated, user } = useAuth();
   const roles = user?.roles ?? [];
+  const { allowed: canViewQueue } = useModelQueueAccess();
 
   return useMemo(() => {
-    return getModerationNavItems().filter((item) =>
-      passesAuthFilter(item, isAuthenticated, roles)
-    );
-  }, [isAuthenticated, roles]);
+    return getModerationNavItems().filter((item) => {
+      if (item.id === "models" && canViewQueue) {
+        return isAuthenticated;
+      }
+      return passesAuthFilter(item, isAuthenticated, roles);
+    });
+  }, [isAuthenticated, roles, canViewQueue]);
 }
 
 export function useSettingsNavItems(): SettingsNavItemContribution[] {

@@ -1,7 +1,21 @@
 import "@/lib/plugins/config";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@/test/test-utils";
 import { useAdminNavItems, useModerationNavItems, useUserMenuItems } from "./hooks";
+import { MODEL_QUEUE_PERMISSION } from "@/lib/auth/modelQueueAccess";
+
+const { mockLoadEffectivePermissions } = vi.hoisted(() => ({
+  mockLoadEffectivePermissions: vi.fn(),
+}));
+
+vi.mock("@/lib/auth/loadEffectivePermissions", () => ({
+  loadEffectivePermissions: (...args: unknown[]) => mockLoadEffectivePermissions(...args),
+}));
+
+beforeEach(() => {
+  mockLoadEffectivePermissions.mockReset();
+  mockLoadEffectivePermissions.mockImplementation(() => new Promise(() => {}));
+});
 
 function TestAdminNavItems() {
   const items = useAdminNavItems();
@@ -127,6 +141,28 @@ describe("useModerationNavItems", () => {
 
     expect(screen.queryByTestId("moderation-nav-reports")).not.toBeInTheDocument();
   });
+
+  it("shows Model queue for a custom role that can view the queue", async () => {
+    // Arrange
+    mockLoadEffectivePermissions.mockResolvedValue([MODEL_QUEUE_PERMISSION]);
+    const reviewer = {
+      id: "r1",
+      email: "reviewer@ex.com",
+      username: "reviewer",
+      accessToken: "t",
+      roles: ["Reviewer"],
+    };
+
+    // Act
+    render(<TestModerationNavItems />, {
+      mockAuth: { user: reviewer, isLoading: false },
+    });
+
+    // Assert
+    expect(await screen.findByTestId("moderation-nav-models")).toBeInTheDocument();
+    expect(screen.queryByTestId("moderation-nav-reports")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("moderation-nav-settings")).not.toBeInTheDocument();
+  });
 });
 
 describe("useUserMenuItems", () => {
@@ -178,5 +214,26 @@ describe("useUserMenuItems", () => {
 
     expect(screen.getByTestId("menu-moderation")).toBeInTheDocument();
     expect(screen.getByText("Moderation")).toBeInTheDocument();
+  });
+
+  it("shows Moderation for a custom role that can view the queue", async () => {
+    // Arrange
+    mockLoadEffectivePermissions.mockResolvedValue([MODEL_QUEUE_PERMISSION]);
+    const reviewer = {
+      id: "r1",
+      email: "reviewer@ex.com",
+      username: "reviewer",
+      accessToken: "t",
+      roles: ["Reviewer"],
+    };
+
+    // Act
+    render(<TestUserMenuItems />, {
+      mockAuth: { user: reviewer, isLoading: false },
+    });
+
+    // Assert
+    expect(await screen.findByTestId("menu-moderation")).toBeInTheDocument();
+    expect(screen.queryByTestId("menu-admin")).not.toBeInTheDocument();
   });
 });

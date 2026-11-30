@@ -1,16 +1,43 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@/test/test-utils";
 import ModerationLayout from "./layout";
+import { MODEL_QUEUE_PERMISSION } from "@/lib/auth/modelQueueAccess";
 
 const mockReplace = vi.fn();
+const { mockLoadEffectivePermissions, mockGetUnreadCount } = vi.hoisted(() => ({
+  mockLoadEffectivePermissions: vi.fn(),
+  mockGetUnreadCount: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: mockReplace }),
   usePathname: () => "/moderation/reports",
 }));
 
+vi.mock("@/lib/auth/loadEffectivePermissions", () => ({
+  loadEffectivePermissions: (...args: unknown[]) => mockLoadEffectivePermissions(...args),
+}));
+
+vi.mock("@/lib/services/notificationsService", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/services/notificationsService")>();
+  return {
+    ...actual,
+    notificationsService: {
+      ...actual.notificationsService,
+      getUnreadCount: (...args: unknown[]) => mockGetUnreadCount(...args),
+    },
+  };
+});
+
 vi.mock("@/lib/plugins", () => ({
   useModerationNavItems: () => [
+    {
+      id: "models",
+      label: "Model queue",
+      group: "Content",
+      icon: () => null,
+      path: "/moderation/models",
+    },
     {
       id: "reports",
       label: "Reports",
@@ -24,6 +51,10 @@ vi.mock("@/lib/plugins", () => ({
 describe("ModerationLayout", () => {
   beforeEach(() => {
     mockReplace.mockClear();
+    mockLoadEffectivePermissions.mockReset();
+    mockLoadEffectivePermissions.mockRejectedValue(new Error("permissions unavailable"));
+    mockGetUnreadCount.mockReset();
+    mockGetUnreadCount.mockResolvedValue(0);
   });
 
   it("renders loading skeleton when isLoading", () => {
@@ -114,5 +145,32 @@ describe("ModerationLayout", () => {
       expect(screen.getByRole("heading", { name: "Moderation Control Panel" })).toBeInTheDocument();
     });
     expect(screen.getByText("Child content")).toBeInTheDocument();
+  });
+
+  it("lets a custom role with the queue permission open moderation and shows the queue dot", async () => {
+    // Arrange
+    mockLoadEffectivePermissions.mockResolvedValue([MODEL_QUEUE_PERMISSION]);
+    mockGetUnreadCount.mockResolvedValue(1);
+    const reviewer = {
+      id: "r1",
+      email: "reviewer@ex.com",
+      username: "reviewer",
+      accessToken: "t",
+      roles: ["Reviewer"],
+    };
+
+    // Act
+    render(
+      <ModerationLayout>
+        <div>Child content</div>
+      </ModerationLayout>,
+      { mockAuth: { user: reviewer, isLoading: false } }
+    );
+
+    // Assert
+    expect(await screen.findByRole("heading", { name: "Moderation Control Panel" })).toBeInTheDocument();
+    expect(screen.getByText("Child content")).toBeInTheDocument();
+    expect(await screen.findByText("New activity")).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });

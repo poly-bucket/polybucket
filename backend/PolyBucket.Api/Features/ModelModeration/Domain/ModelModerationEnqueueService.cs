@@ -1,7 +1,9 @@
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Database.Entities.Models.Enums;
 using PolyBucket.Api.Features.ModelModeration.Repository;
+using PolyBucket.Api.Features.Notifications.Domain;
 using System;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -10,11 +12,17 @@ namespace PolyBucket.Api.Features.ModelModeration.Domain;
 public class ModelModerationEnqueueService(
     IModelModerationPolicy policy,
     IModelModerationSettingsProvider settingsProvider,
-    IModelModerationRecordRepository recordRepository) : IModelModerationEnqueueService
+    IModelModerationRecordRepository recordRepository,
+    IModelQueueNotificationRecipientRepository recipientRepository,
+    INotificationPublisher notificationPublisher,
+    TimeProvider timeProvider) : IModelModerationEnqueueService
 {
     private readonly IModelModerationPolicy _policy = policy;
     private readonly IModelModerationSettingsProvider _settingsProvider = settingsProvider;
     private readonly IModelModerationRecordRepository _recordRepository = recordRepository;
+    private readonly IModelQueueNotificationRecipientRepository _recipientRepository = recipientRepository;
+    private readonly INotificationPublisher _notificationPublisher = notificationPublisher;
+    private readonly TimeProvider _timeProvider = timeProvider;
 
     public async Task ApplyModerationStateForNewModelAsync(Model model, Guid authorId, CancellationToken cancellationToken = default)
     {
@@ -74,6 +82,7 @@ public class ModelModerationEnqueueService(
         }
         else
         {
+            var submittedAt = _timeProvider.GetUtcNow().UtcDateTime;
             model.IsPublic = false;
             await _recordRepository.UpdateModelAsync(model, cancellationToken);
             await _recordRepository.UpsertRecordAsync(new ModelModerationRecord
@@ -81,10 +90,38 @@ public class ModelModerationEnqueueService(
                 Id = Guid.NewGuid(),
                 ModelId = model.Id,
                 Status = ModelModerationStatus.Pending,
-                SubmittedAt = DateTime.UtcNow
+                SubmittedAt = submittedAt
             }, cancellationToken);
+            await NotifyQueueAsync(model, authorId, submittedAt, cancellationToken);
         }
 
         await _recordRepository.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task NotifyQueueAsync(Model model, Guid authorId, DateTime submittedAt, CancellationToken cancellationToken)
+    {
+        var recipients = await _recipientRepository.GetUserIdsWithQueuePermissionAsync(authorId, cancellationToken);
+        var dedupeKey = $"model-pending:{model.Id}:{submittedAt.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)}";
+        foreach (var recipientId in recipients)
+        {
+            if (recipientId == authorId)
+            {
+                continue;
+            }
+
+            await _notificationPublisher.PublishAsync(new NotificationRequest
+            {
+                RecipientUserId = recipientId,
+                ActorUserId = authorId,
+                Type = NotificationType.ModelPendingReview,
+                Title = "Model pending review",
+                Message = $"{NotificationRequest.ActorToken} submitted \"{model.Name}\" for review.",
+                ActionUrl = "/moderation/models",
+                RelatedEntityId = model.Id,
+                RelatedEntityType = "Model",
+                DedupeKey = dedupeKey,
+                SendEmail = false
+            }, cancellationToken);
+        }
     }
 }

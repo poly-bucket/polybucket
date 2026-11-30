@@ -22,7 +22,7 @@ public class GetUnreadNotificationCountControllerTests
     {
         // Arrange
         var userId = Guid.NewGuid();
-        _service.Setup(s => s.GetUnreadCountAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(4);
+        _service.Setup(s => s.GetUnreadCountAsync(userId, It.IsAny<NotificationType?>(), It.IsAny<CancellationToken>())).ReturnsAsync(4);
         var controller = CreateController(userId);
 
         // Act
@@ -45,5 +45,22 @@ public class GetUnreadNotificationCountControllerTests
 
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();
+    }
+
+    [Fact(DisplayName = "A type filter is passed through and limits the unread count.")]
+    public async Task GetUnreadCount_WithType_PassesTypeToService()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        _service.Setup(s => s.GetUnreadCountAsync(userId, NotificationType.ModelPendingReview, It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        var controller = CreateController(userId);
+
+        // Act
+        var result = await controller.GetUnreadCount(CancellationToken.None, NotificationType.ModelPendingReview);
+
+        // Assert
+        var ok = result.ShouldBeOfType<OkObjectResult>();
+        ok.Value.ShouldBe(new UnreadNotificationCountResponse(1));
+        _service.Verify(s => s.GetUnreadCountAsync(userId, NotificationType.ModelPendingReview, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

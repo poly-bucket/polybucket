@@ -86,6 +86,7 @@ export interface PanelNavItemContribution {
   icon: LucideIcon;
   path: string;
   badge?: string;
+  activityDot?: boolean;
   requiredRoles?: string[];
 }
 

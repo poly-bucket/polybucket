@@ -62,4 +62,19 @@ describe("PanelLayout", () => {
 
     expect(screen.getByText("Admin Panel", { selector: "span" })).toBeInTheDocument();
   });
+
+  it("shows an activity dot on a nav item that has new activity", () => {
+    // Arrange
+    const items = [{ ...mockNavItems[0], activityDot: true }, mockNavItems[1]];
+
+    // Act
+    render(
+      <PanelLayout title="Moderation Control Panel" navItems={items}>
+        <div>Content</div>
+      </PanelLayout>
+    );
+
+    // Assert
+    expect(screen.getByText("New activity")).toBeInTheDocument();
+  });
 });

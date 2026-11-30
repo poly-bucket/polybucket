@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { act, render, screen, waitFor, within } from "@/test/test-utils";
 import type { NotificationItem } from "@/lib/services/notificationsService";
 import { NotificationBell, NOTIFICATION_POLL_INTERVAL_MS } from "./notification-bell";
+import { NOTIFICATIONS_CHANGED_EVENT } from "@/lib/services/notificationsService";
 
 const mockGetUnreadCount = vi.fn();
 const mockGetNotifications = vi.fn();
@@ -132,6 +133,23 @@ describe("NotificationBell", () => {
     // Assert
     expect(mockMarkRead).toHaveBeenCalledWith("n1");
     expect(await screen.findByRole("button", { name: "Notifications (1 unread)" })).toBeInTheDocument();
+  });
+
+  it("tells queue indicators when a notification is marked read", async () => {
+    // Arrange
+    const listener = vi.fn();
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, listener);
+    const user = userEvent.setup();
+    render(<NotificationBell />, { mockAuth: { user: signedInUser } });
+    await user.click(await screen.findByRole("button", { name: /notifications/i }));
+    const panel = await screen.findByRole("dialog", { name: "Notifications" });
+
+    // Act
+    await user.click(await within(panel).findByRole("link", { name: /your model was approved/i }));
+
+    // Assert
+    await waitFor(() => expect(listener).toHaveBeenCalled());
+    window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, listener);
   });
 
   it("marks everything read", async () => {

@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useModerationNavItems } from "@/lib/plugins";
-import { hasAnyRole } from "@/lib/security/roles";
+import { useModelQueueAccess } from "@/lib/auth/useModelQueueAccess";
+import { usePendingModelReviewCount } from "@/lib/auth/usePendingModelReviewCount";
 import { PanelLayout } from "@/components/layout/panel-layout";
 import { Skeleton } from "@/components/ui/glass/skeleton";
 
@@ -16,8 +17,11 @@ export default function ModerationLayout({
   const router = useRouter();
   const { user, isLoading } = useAuth();
   const navItems = useModerationNavItems();
-
-  const isModeratorOrAdmin = hasAnyRole(user?.roles, ["Admin", "Moderator"]);
+  const { allowed, settled } = useModelQueueAccess();
+  const pendingReviews = usePendingModelReviewCount(allowed);
+  const navItemsWithActivity = navItems.map((item) =>
+    item.id === "models" ? { ...item, activityDot: pendingReviews > 0 } : item
+  );
 
   useEffect(() => {
     if (isLoading) return;
@@ -25,13 +29,12 @@ export default function ModerationLayout({
       router.replace("/login?redirect=/moderation");
       return;
     }
-    if (!isModeratorOrAdmin) {
+    if (settled && !allowed) {
       router.replace("/dashboard");
-      return;
     }
-  }, [user, isLoading, isModeratorOrAdmin, router]);
+  }, [user, isLoading, allowed, settled, router]);
 
-  if (isLoading) {
+  if (isLoading || (!settled && !allowed)) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <Skeleton className="mb-8 h-8 w-48" />
@@ -51,7 +54,7 @@ export default function ModerationLayout({
     );
   }
 
-  if (!user || !isModeratorOrAdmin) {
+  if (!user || !allowed) {
     return null;
   }
 
@@ -72,7 +75,7 @@ export default function ModerationLayout({
     <PanelLayout
       title="Moderation Control Panel"
       description="Review model uploads, reports, banned users, and audit logs"
-      navItems={navItems}
+      navItems={navItemsWithActivity}
     >
       {children}
     </PanelLayout>

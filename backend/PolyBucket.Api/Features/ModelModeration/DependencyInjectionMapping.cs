@@ -23,6 +23,7 @@ public static class DependencyInjectionMapping
         services.AddTransient<IModelModerationPolicy, ModelModerationPolicy>();
         services.AddTransient<IModelModerationSettingsProvider, ModelModerationSettingsProvider>();
         services.AddTransient<IModelModerationRecordRepository, ModelModerationRecordRepository>();
+        services.AddTransient<IModelQueueNotificationRecipientRepository, ModelQueueNotificationRecipientRepository>();
         services.AddTransient<IModelModerationEnqueueService, ModelModerationEnqueueService>();
         services.AddTransient<IModerationAuditLogWriter, ModerationAuditLogWriter>();
 

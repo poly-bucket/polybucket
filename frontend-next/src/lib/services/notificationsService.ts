@@ -16,7 +16,8 @@ export type NotificationType =
   | "Custom"
   | "ModelApproved"
   | "ModelRejected"
-  | "CommentReplied";
+  | "CommentReplied"
+  | "ModelPendingReview";
 
 export type NotificationPriority = "Low" | "Normal" | "High" | "Urgent";
 
@@ -45,6 +46,15 @@ export interface NotificationsPage {
 
 export const NOTIFICATIONS_MAX_PAGE_SIZE = 50;
 
+export const NOTIFICATIONS_CHANGED_EVENT = "polybucket:notifications-changed";
+
+export function emitNotificationsChanged(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
+}
+
 export const notificationsService = {
   async getNotifications(page = 1, pageSize = 20, unreadOnly = false): Promise<NotificationsPage> {
     const response = await axiosInstance.get<NotificationsPage>("/api/notifications", {
@@ -53,8 +63,10 @@ export const notificationsService = {
     return response.data;
   },
 
-  async getUnreadCount(): Promise<number> {
-    const response = await axiosInstance.get<{ count: number }>("/api/notifications/unread-count");
+  async getUnreadCount(type?: NotificationType): Promise<number> {
+    const response = await axiosInstance.get<{ count: number }>("/api/notifications/unread-count", {
+      params: type ? { type } : undefined,
+    });
     return response.data.count;
   },
 

@@ -2,5 +2,5 @@ namespace PolyBucket.Api.Features.Notifications.GetUnreadNotificationCount.Repos
 
 public interface IGetUnreadNotificationCountRepository
 {
-    Task<int> CountUnreadAsync(Guid userId, DateTime now, CancellationToken cancellationToken);
+    Task<int> CountUnreadAsync(Guid userId, DateTime now, NotificationType? type, CancellationToken cancellationToken);
 }
