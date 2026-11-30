@@ -25,7 +25,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { PrintLayersMark } from "@/components/auth/print-layers-mark";
+import { PolybucketAnimatedMark } from "@/components/brand/polybucket-animated-mark";
 import { Alert } from "@/components/ui/glass/alert";
 import { Button } from "@/components/ui/glass/button";
 import { Card } from "@/components/ui/glass/card";
@@ -239,7 +239,7 @@ export default function LoginPage() {
 
       <div className="relative mx-auto grid min-h-screen w-full max-w-[400px] grid-rows-[33dvh_auto_minmax(0,1fr)]">
         <header className="flex flex-col items-center justify-end text-center">
-          <PrintLayersMark className="mb-5 size-16" />
+          <PolybucketAnimatedMark priority className="mb-5 h-28 w-auto sm:h-32" />
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/45">Polybucket</p>
           <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight text-white text-balance">
             Welcome back

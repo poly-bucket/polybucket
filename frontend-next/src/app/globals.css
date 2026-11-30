@@ -714,3 +714,40 @@ body {
     animation: none;
   }
 }
+
+.bucket-contents .bucket-shape {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: bucket-shape-drop 9s infinite both;
+  animation-delay: calc(400ms + var(--shape) * 0.9s);
+}
+
+@keyframes bucket-shape-drop {
+  0% {
+    transform: translateY(-170px);
+    opacity: 0;
+    animation-timing-function: linear;
+  }
+  3% {
+    transform: translateY(-150px);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.5, 0, 1, 0.55);
+  }
+  14.5% {
+    transform: translateY(460px);
+    opacity: 1;
+  }
+  15%,
+  100% {
+    transform: translateY(460px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bucket-contents .bucket-shape {
+    animation: none;
+    opacity: 0;
+  }
+}
