@@ -74,24 +74,34 @@ export function CollectionsBar({
               <Link
                 key={c.id}
                 href={`/collections/${c.id}`}
+                aria-label={isCollapsed ? c.name : undefined}
                 className={cn(
-                  "block rounded-md px-3 py-2 text-sm transition-colors hover:bg-white/10",
-                  isCollapsed && "flex justify-center px-2"
+                  "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-white/10",
+                  isCollapsed && "justify-center px-2"
                 )}
               >
-                {isCollapsed ? (
-                  <span className="text-lg font-semibold text-white/80">
-                    {(c.name ?? "C").charAt(0).toUpperCase()}
-                  </span>
-                ) : (
-                  <div className="flex flex-col">
+                <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white/10">
+                  {c.thumbnailUrl ? (
+                    <img
+                      src={c.thumbnailUrl}
+                      alt=""
+                      className="size-full object-cover outline outline-1 -outline-offset-1 outline-white/10"
+                    />
+                  ) : (
+                    <span className="text-sm font-semibold text-white/80">
+                      {(c.name ?? "C").charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                </span>
+                {!isCollapsed && (
+                  <span className="flex min-w-0 flex-col">
                     <span className="truncate font-medium text-white">
                       {c.name}
                     </span>
-                    <span className="text-xs text-white/50">
+                    <span className="text-xs tabular-nums text-white/50">
                       {c.modelCount ?? 0} models
                     </span>
-                  </div>
+                  </span>
                 )}
               </Link>
             ))}

@@ -10,10 +10,15 @@ using System.Threading.Tasks;
 
 namespace PolyBucket.Api.Features.Collections.GetCollectionById.Domain
 {
-    public class GetCollectionByIdQueryHandler(ICollectionRepository repository, IHttpContextAccessor httpContextAccessor) : IRequestHandler<GetCollectionByIdQuery, GetCollectionByIdResponseDto?>
+    public class GetCollectionByIdQueryHandler(
+        ICollectionRepository repository,
+        IHttpContextAccessor httpContextAccessor,
+        IStorageService storageService) : IRequestHandler<GetCollectionByIdQuery, GetCollectionByIdResponseDto?>
     {
         private readonly ICollectionRepository _repository = repository;
         private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
+        private readonly IStorageService _storageService = storageService;
+        private static readonly TimeSpan ThumbnailUrlLifetime = TimeSpan.FromHours(1);
 
         public async Task<GetCollectionByIdResponseDto?> Handle(GetCollectionByIdQuery request, CancellationToken cancellationToken)
         {
@@ -33,7 +38,30 @@ namespace PolyBucket.Api.Features.Collections.GetCollectionById.Domain
                 }
             }
 
-            return GetCollectionByIdMapper.ToDto(collection);
+            var dto = GetCollectionByIdMapper.ToDto(collection);
+            await PresignModelThumbnailsAsync(dto, cancellationToken);
+            return dto;
         }
+
+        private async Task PresignModelThumbnailsAsync(GetCollectionByIdResponseDto dto, CancellationToken cancellationToken)
+        {
+            foreach (var item in dto.CollectionModels)
+            {
+                var thumbnailUrl = item.Model?.ThumbnailUrl;
+                if (string.IsNullOrWhiteSpace(thumbnailUrl) || IsAbsoluteHttpUrl(thumbnailUrl))
+                {
+                    continue;
+                }
+
+                item.Model!.ThumbnailUrl = await _storageService.GetPresignedUrlAsync(
+                    thumbnailUrl,
+                    ThumbnailUrlLifetime,
+                    cancellationToken);
+            }
+        }
+
+        private static bool IsAbsoluteHttpUrl(string value) =>
+            value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
     }
 } 

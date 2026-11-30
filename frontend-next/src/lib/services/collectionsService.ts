@@ -196,11 +196,11 @@ export const collectionsService = {
 
   async getFavoriteCollections(): Promise<Collection[]> {
     const response = await api().getFavoriteCollections_GetFavoriteCollections();
-    const data = await parseFileResponseAsJson<{
+    const data = response as {
       collections?: Collection[];
       items?: Collection[];
-    }>(response);
-    return data.collections ?? data.items ?? [];
+    } | null;
+    return data?.collections ?? data?.items ?? [];
   },
 
   async toggleFavorite(

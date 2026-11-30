@@ -7,6 +7,7 @@ import { ArrowLeft, Pencil, Trash2, Eye, EyeOff, Link2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCollectionDetailTabs, PluginBoundary } from "@/lib/plugins";
 import { collectionsService, type Collection } from "@/lib/services/collectionsService";
+import { resolvedImageSrcFromAvatarField } from "@/lib/avatar/minidenticon";
 import { ModelCardSkeleton } from "@/components/models/model-card";
 import { Skeleton } from "@/components/ui/glass/skeleton";
 import { CollectionDetailProvider } from "@/contexts/CollectionDetailContext";
@@ -171,6 +172,8 @@ export function CollectionDetailsPage() {
   const modelCount =
     collection?.collectionModels?.filter((cm) => cm.model).length ?? 0;
 
+  const headerImageSrc = resolvedImageSrcFromAvatarField(collection?.avatar);
+
   const contextValue = {
     collection: collection!,
     isOwner,
@@ -191,6 +194,19 @@ export function CollectionDetailsPage() {
               <ArrowLeft className="h-4 w-4" />
             </Link>
           </Button>
+          <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white/10">
+            {headerImageSrc ? (
+              <img
+                src={headerImageSrc}
+                alt=""
+                className="size-full object-cover outline outline-1 -outline-offset-1 outline-white/10"
+              />
+            ) : (
+              <span className="text-lg font-semibold text-white/80">
+                {(collection?.name ?? "C").charAt(0).toUpperCase()}
+              </span>
+            )}
+          </span>
           <div>
             <h1 className="text-2xl font-bold text-white">{collection?.name}</h1>
             {collection?.description && (

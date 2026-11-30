@@ -18,12 +18,16 @@ public class GetCollectionByIdSanitizationTests
 {
     private readonly Mock<ICollectionRepository> _repository = new();
     private readonly Mock<IHttpContextAccessor> _httpContextAccessor = new();
+    private readonly Mock<IStorageService> _storage = new();
     private readonly GetCollectionByIdQueryHandler _handler;
 
     public GetCollectionByIdSanitizationTests()
     {
         _httpContextAccessor.Setup(x => x.HttpContext).Returns((HttpContext?)null);
-        _handler = new GetCollectionByIdQueryHandler(_repository.Object, _httpContextAccessor.Object);
+        _storage
+            .Setup(s => s.GetPresignedUrlAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string key, TimeSpan _, CancellationToken _) => $"https://storage.example/{key}");
+        _handler = new GetCollectionByIdQueryHandler(_repository.Object, _httpContextAccessor.Object, _storage.Object);
     }
 
     [Fact(DisplayName = "When getting a public collection, the handler returns a DTO without leaking owner credentials or password hashes.")]
@@ -66,5 +70,42 @@ public class GetCollectionByIdSanitizationTests
         json.ShouldNotContain("passwordHash", Case.Insensitive);
         json.ShouldNotContain("salt", Case.Insensitive);
         json.ShouldNotContain("alice@example.com");
+    }
+
+    [Fact(DisplayName = "When a collection model thumbnail is an object key, the handler returns a presigned image URL.")]
+    public async Task Handle_ModelThumbnailObjectKey_ReturnsPresignedUrl()
+    {
+        // Arrange
+        var collectionId = Guid.NewGuid();
+        var modelId = Guid.NewGuid();
+        var collection = new Collection
+        {
+            Id = collectionId,
+            Name = "Public Set",
+            Visibility = CollectionVisibility.Public,
+            OwnerId = Guid.NewGuid(),
+            CollectionModels =
+            [
+                new CollectionModel
+                {
+                    CollectionId = collectionId,
+                    ModelId = modelId,
+                    Model = new Model
+                    {
+                        Id = modelId,
+                        Name = "linear trap",
+                        ThumbnailUrl = "models/example/preview.png"
+                    }
+                }
+            ]
+        };
+        _repository.Setup(r => r.GetCollectionByIdAsync(collectionId)).ReturnsAsync(collection);
+
+        // Act
+        var response = await _handler.Handle(new GetCollectionByIdQuery { Id = collectionId }, CancellationToken.None);
+
+        // Assert
+        response.ShouldNotBeNull();
+        response!.CollectionModels[0].Model!.ThumbnailUrl.ShouldBe("https://storage.example/models/example/preview.png");
     }
 }

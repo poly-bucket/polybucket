@@ -14,11 +14,14 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
     public class AccessCollectionCommandHandler(
         ICollectionRepository repository,
         IHttpContextAccessor httpContextAccessor,
-        IPasswordHasher passwordHasher) : IRequestHandler<AccessCollectionCommand, AccessCollectionResponse>
+        IPasswordHasher passwordHasher,
+        IStorageService storageService) : IRequestHandler<AccessCollectionCommand, AccessCollectionResponse>
     {
         private readonly ICollectionRepository _repository = repository;
         private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
         private readonly IPasswordHasher _passwordHasher = passwordHasher;
+        private readonly IStorageService _storageService = storageService;
+        private static readonly TimeSpan ThumbnailUrlLifetime = TimeSpan.FromHours(1);
 
         public async Task<AccessCollectionResponse> Handle(AccessCollectionCommand request, CancellationToken cancellationToken)
         {
@@ -39,11 +42,7 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
             // Public collections are always accessible
             if (collection.Visibility == CollectionVisibility.Public)
             {
-                return new AccessCollectionResponse
-                {
-                    Success = true,
-                    Collection = AccessCollectionMapper.ToDto(collection)
-                };
+                return await AccessibleAsync(collection, cancellationToken);
             }
 
             // Private collections - only owner can access
@@ -58,11 +57,7 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
                     };
                 }
 
-                return new AccessCollectionResponse
-                {
-                    Success = true,
-                    Collection = AccessCollectionMapper.ToDto(collection)
-                };
+                return await AccessibleAsync(collection, cancellationToken);
             }
 
             // Unlisted collections - owner can always access, others need password if set
@@ -70,11 +65,7 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
             {
                 if (isOwner)
                 {
-                    return new AccessCollectionResponse
-                    {
-                        Success = true,
-                        Collection = AccessCollectionMapper.ToDto(collection)
-                    };
+                    return await AccessibleAsync(collection, cancellationToken);
                 }
 
                 // Check if password is required
@@ -102,17 +93,39 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
                     }
                 }
 
-                return new AccessCollectionResponse
-                {
-                    Success = true,
-                    Collection = AccessCollectionMapper.ToDto(collection)
-                };
+                return await AccessibleAsync(collection, cancellationToken);
             }
 
             return new AccessCollectionResponse
             {
                 Success = false,
                 Message = "Access denied"
+            };
+        }
+
+        private async Task<AccessCollectionResponse> AccessibleAsync(Collection collection, CancellationToken cancellationToken)
+        {
+            var dto = AccessCollectionMapper.ToDto(collection);
+            foreach (var item in dto.CollectionModels)
+            {
+                var thumbnailUrl = item.Model?.ThumbnailUrl;
+                if (string.IsNullOrWhiteSpace(thumbnailUrl)
+                    || thumbnailUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                    || thumbnailUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                item.Model!.ThumbnailUrl = await _storageService.GetPresignedUrlAsync(
+                    thumbnailUrl,
+                    ThumbnailUrlLifetime,
+                    cancellationToken);
+            }
+
+            return new AccessCollectionResponse
+            {
+                Success = true,
+                Collection = dto
             };
         }
     }

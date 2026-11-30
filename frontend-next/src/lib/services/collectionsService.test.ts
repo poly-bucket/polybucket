@@ -152,7 +152,7 @@ describe("collectionsService", () => {
   describe("getFavoriteCollections", () => {
     it("returns collections from collections field", async () => {
       const items = [{ id: "c1", name: "Fav" }];
-      mockGetFavoriteCollections.mockResolvedValue(createBlobResponse({ collections: items }));
+      mockGetFavoriteCollections.mockResolvedValue({ collections: items });
 
       const result = await collectionsService.getFavoriteCollections();
 
@@ -162,7 +162,7 @@ describe("collectionsService", () => {
 
     it("falls back to items field", async () => {
       const items = [{ id: "c1", name: "Fav" }];
-      mockGetFavoriteCollections.mockResolvedValue(createBlobResponse({ items }));
+      mockGetFavoriteCollections.mockResolvedValue({ items });
 
       const result = await collectionsService.getFavoriteCollections();
 
