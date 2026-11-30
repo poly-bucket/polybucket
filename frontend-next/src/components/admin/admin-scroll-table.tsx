@@ -19,12 +19,12 @@ export function AdminScrollTable({
   return (
     <div
       className={cn(
-        "w-full min-w-0 rounded-lg border border-white/10 overflow-hidden",
+        "w-full min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/10",
         className
       )}
     >
       <div className="max-w-full overflow-x-auto">
-        <table className={cn("w-full", tableClassName)}>{children}</table>
+        <table className={cn("w-full text-sm", tableClassName)}>{children}</table>
       </div>
       {footer}
     </div>

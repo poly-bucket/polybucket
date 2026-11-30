@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
   RefreshCw,
-  Search,
   Ban,
   ShieldCheck,
   Plus,
@@ -13,8 +13,11 @@ import {
   MailCheck,
   KeyRound,
   CheckCircle2,
+  MoreHorizontal,
+  UserRound,
+  Users,
+  TriangleAlert,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/primitives/card";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
 import {
@@ -25,7 +28,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -38,10 +40,15 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
-  SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -49,7 +56,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DataTablePagination } from "@/components/primitives/pagination";
 import {
   getUsers,
   banUser,
@@ -69,6 +75,33 @@ import { toast } from "sonner";
 import type { UserListItemDto, RoleDto } from "@/lib/api/client";
 import { TableRowsSkeleton } from "@/components/ui/skeletons";
 import { BanUserRequest, CreateUserCommand } from "@/lib/api/client";
+import { UserAvatar } from "@/components/layout/user-avatar";
+import {
+  AdminEmptyState,
+  AdminErrorState,
+  AdminFormField,
+  AdminNotice,
+  AdminPageHeader,
+  AdminSearchInput,
+  AdminSheetBody,
+  AdminSheetFooter,
+  AdminSheetHeader,
+  AdminTableFooter,
+  AdminToolbar,
+  RolePill,
+  StatusPill,
+  adminTableCellClass,
+  adminTableHeadClass,
+  adminTableRowClass,
+} from "@/components/admin/kit";
+import { cn } from "@/lib/utils";
+
+const EMPTY_BAN_DIALOG = {
+  open: false,
+  user: null,
+  isBan: true,
+  reason: "",
+} as const;
 
 export function UsersTab() {
   const [users, setUsers] = useState<UserListItemDto[]>([]);
@@ -94,7 +127,7 @@ export function UsersTab() {
     user: UserListItemDto | null;
     isBan: boolean;
     reason: string;
-  }>({ open: false, user: null, isBan: true, reason: "" });
+  }>({ ...EMPTY_BAN_DIALOG });
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
   const [createForm, setCreateForm] = useState({
     email: "",
@@ -151,7 +184,7 @@ export function UsersTab() {
       const allRoles = await getAllRolesUnpaginated();
       setRoles(allRoles ?? []);
     } catch {
-      /* non-critical */
+      setRoles([]);
     }
   }, []);
 
@@ -167,6 +200,8 @@ export function UsersTab() {
     setPagination((prev) => ({ ...prev, page: 1 }));
   }, [debouncedSearch]);
 
+  const closeBanDialog = () => setBanDialog({ ...EMPTY_BAN_DIALOG });
+
   const handleBanUnban = async () => {
     if (!banDialog.user?.id) return;
     setActionLoading(true);
@@ -179,7 +214,7 @@ export function UsersTab() {
         await unbanUser(banDialog.user.id);
         toast.success("User unbanned");
       }
-      setBanDialog({ open: false, user: null, isBan: true, reason: "" });
+      closeBanDialog();
       await fetchUsers();
     } catch {
       toast.error("Failed to update user");
@@ -265,283 +300,281 @@ export function UsersTab() {
     setBanDialog({ open: true, user, isBan, reason: "" });
   };
 
-  const roleFilterValue =
-    filters.roleFilter === "all" ? "all" : filters.roleFilter;
-  const statusFilterValue =
-    filters.statusFilter === "all" ? "all" : filters.statusFilter;
+  const roleColorByName = new Map(
+    roles.map((role) => [role.name ?? "", role.color])
+  );
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    filters.roleFilter !== "all" ||
+    filters.statusFilter !== "all";
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setFilters((prev) => ({ ...prev, roleFilter: "all", statusFilter: "all" }));
+    setPagination((prev) => ({ ...prev, page: 1 }));
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-white">User Management</h2>
-        <div className="flex gap-2">
-          <Button
-            variant="glass"
-            onClick={() => setCreateSheetOpen(true)}
-            className="text-white/70 hover:text-white border-white/20"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Create User
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => fetchUsers()}
-            disabled={loading}
-            className="text-white/70 hover:text-white border-white/20"
-          >
-            <RefreshCw className="h-4 w-4 mr-2" />
-            {loading ? "Loading..." : "Refresh"}
-          </Button>
-        </div>
-      </div>
+      <AdminPageHeader
+        eyebrow="Admin / Management"
+        title="User Management"
+        description="Create accounts, check who is verified, and handle bans and password resets."
+        actions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => fetchUsers()}
+              disabled={loading}
+            >
+              <RefreshCw className={cn("size-4", loading && "animate-spin")} />
+              Refresh
+            </Button>
+            <Button variant="default" onClick={() => setCreateSheetOpen(true)}>
+              <Plus className="size-4" />
+              Create User
+            </Button>
+          </>
+        }
+      />
 
-      <Card variant="glass" className="border-white/20">
-        <CardContent className="pt-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
-              <Input
-                variant="glass"
-                placeholder="Search users by username, email..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 text-white placeholder:text-white/50"
-              />
-            </div>
-            <Select
-              value={roleFilterValue}
-              onValueChange={(v) =>
-                setFilters((prev) => ({ ...prev, roleFilter: v }))
-              }
-            >
-              <SelectTrigger variant="glass" className="w-full sm:w-40 text-white">
-                <SelectValue placeholder="All Roles" />
-              </SelectTrigger>
-              <SelectContent variant="glass">
-                <SelectItem value="all">All Roles</SelectItem>
-                {roles.map((role) => (
-                  <SelectItem key={role.id} value={role.name ?? ""}>
-                    {role.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={statusFilterValue}
-              onValueChange={(v) =>
-                setFilters((prev) => ({ ...prev, statusFilter: v }))
-              }
-            >
-              <SelectTrigger variant="glass" className="w-full sm:w-40 text-white">
-                <SelectValue placeholder="All Status" />
-              </SelectTrigger>
-              <SelectContent variant="glass">
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="Active">Active</SelectItem>
-                <SelectItem value="Banned">Banned</SelectItem>
-                <SelectItem value="Inactive">Inactive</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
+      <AdminToolbar>
+        <AdminSearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search by username or email"
+        />
+        <Select
+          value={filters.roleFilter}
+          onValueChange={(v) => {
+            setFilters((prev) => ({ ...prev, roleFilter: v }));
+            setPagination((prev) => ({ ...prev, page: 1 }));
+          }}
+        >
+          <SelectTrigger
+            variant="glass"
+            aria-label="Filter by role"
+            className="w-full text-white sm:w-44"
+          >
+            <SelectValue placeholder="All roles" />
+          </SelectTrigger>
+          <SelectContent variant="glass">
+            <SelectItem value="all">All roles</SelectItem>
+            {roles.map((role) => (
+              <SelectItem key={role.id} value={role.name ?? ""}>
+                {role.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={filters.statusFilter}
+          onValueChange={(v) => {
+            setFilters((prev) => ({ ...prev, statusFilter: v }));
+            setPagination((prev) => ({ ...prev, page: 1 }));
+          }}
+        >
+          <SelectTrigger
+            variant="glass"
+            aria-label="Filter by status"
+            className="w-full text-white sm:w-40"
+          >
+            <SelectValue placeholder="All statuses" />
+          </SelectTrigger>
+          <SelectContent variant="glass">
+            <SelectItem value="all">All statuses</SelectItem>
+            <SelectItem value="Active">Active</SelectItem>
+            <SelectItem value="Banned">Banned</SelectItem>
+            <SelectItem value="Inactive">Inactive</SelectItem>
+          </SelectContent>
+        </Select>
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        )}
+      </AdminToolbar>
 
       {loading && (
-        <Card variant="glass" className="border-white/20 overflow-hidden">
+        <div className="overflow-hidden rounded-xl glass-bg">
           <TableRowsSkeleton variant="users" rows={6} />
-        </Card>
+        </div>
       )}
 
       {error && !loading && (
-        <Card variant="glass" className="border-red-500/50">
-          <CardContent className="py-6">
-            <div className="text-center text-red-400">
-              <p className="font-medium">{error}</p>
-              <Button
-                variant="outline"
-                onClick={() => fetchUsers()}
-                className="mt-2"
-              >
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <AdminErrorState message={error} onRetry={() => fetchUsers()} />
       )}
 
       {!loading && !error && (
-        <Card variant="glass" className="border-white/20 overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-white/10 hover:bg-transparent">
-                  <TableHead className="text-white/70">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 shrink-0" aria-hidden />
-                      <span>User</span>
-                    </div>
-                  </TableHead>
-                  <TableHead className="text-white/70 w-24">
-                    <span className="inline-block -translate-x-1">Role</span>
-                  </TableHead>
-                  <TableHead className="text-white/70 w-24">
-                    <span className="inline-block -translate-x-1">Status</span>
-                  </TableHead>
-                  <TableHead className="text-white/70">Last Login</TableHead>
-                  <TableHead className="text-white/70">Created</TableHead>
-                  <TableHead className="text-white/70">Actions</TableHead>
+        <div className="overflow-hidden rounded-xl glass-bg">
+          <Table>
+            <TableHeader className="bg-black/15">
+              <TableRow className="border-white/[0.08] hover:bg-transparent">
+                <TableHead className={adminTableHeadClass}>User</TableHead>
+                <TableHead className={adminTableHeadClass}>Role</TableHead>
+                <TableHead className={adminTableHeadClass}>Status</TableHead>
+                <TableHead className={cn(adminTableHeadClass, "hidden lg:table-cell")}>
+                  Last login
+                </TableHead>
+                <TableHead className={cn(adminTableHeadClass, "hidden xl:table-cell")}>
+                  Joined
+                </TableHead>
+                <TableHead className={cn(adminTableHeadClass, "w-12")}>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {users.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={6} className="p-0">
+                    <AdminEmptyState
+                      icon={hasActiveFilters ? UserRound : Users}
+                      title="No users found"
+                      description={
+                        hasActiveFilters
+                          ? "Nothing matches these filters. Try a different search or clear the filters."
+                          : "Accounts you create or that people register will show up here."
+                      }
+                      action={
+                        hasActiveFilters ? (
+                          <Button variant="outline" size="sm" onClick={clearFilters}>
+                            Clear filters
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {users.length === 0 ? (
-                  <TableRow className="border-white/10">
-                    <TableCell
-                      colSpan={6}
-                      className="py-12 text-center text-white/60"
-                    >
-                      No users found
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  users.map((user) => (
-                    <TableRow
-                      key={user.id}
-                      className="border-white/10 hover:bg-white/5"
-                    >
-                      <TableCell>
-                        <div className="flex items-center gap-3 pl-2">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/30 text-sm font-medium text-white">
-                            {user.username?.charAt(0)?.toUpperCase() ?? "?"}
-                          </div>
-                          <div>
-                            <div className="font-medium text-white">
-                            <a href={`/profile/${user.username}`} className="hover:bg-white/5 cursor-pointer">
-                              {user.username ?? "Unknown"}
-                              </a>
-                            </div>
-                            <div className="flex items-center gap-2 text-sm text-white/60">
-                              <span>{user.email ?? "No email"}</span>
-                              {!user.emailVerifiedAt && (
-                                <Badge
-                                  variant="outline"
-                                  className="border-amber-400/40 text-amber-200"
-                                >
-                                  Unverified
-                                </Badge>
-                              )}
-                            </div>
+              ) : (
+                users.map((user) => (
+                  <TableRow
+                    key={user.id}
+                    className={cn(adminTableRowClass, user.isBanned && "opacity-75")}
+                  >
+                    <TableCell className={adminTableCellClass}>
+                      <div className="flex items-center gap-3">
+                        <UserAvatar
+                          userId={user.id}
+                          username={user.username ?? "Unknown"}
+                          avatar={user.avatar}
+                          size="md"
+                        />
+                        <div className="min-w-0">
+                          <Link
+                            href={`/profile/${user.username}`}
+                            className="block truncate font-medium text-white hover:underline"
+                          >
+                            {user.username ?? "Unknown"}
+                          </Link>
+                          <div className="flex items-center gap-2 text-sm text-white/55">
+                            <span className="truncate">{user.email ?? "No email"}</span>
+                            {!user.emailVerifiedAt && (
+                              <StatusPill tone="warning" dot={false} icon={TriangleAlert}>
+                                Unverified
+                              </StatusPill>
+                            )}
                           </div>
                         </div>
-                      </TableCell>
-                      <TableCell className="w-24">
-                        <Badge
-                          variant={
-                            user.roleName === "Admin" ? "destructive" : "secondary"
-                          }
-                          className="-translate-x-1 bg-white/10 text-white border-white/20"
-                        >
-                          {user.roleName ?? "No Role"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="w-24">
-                        <Badge
-                          variant={user.isBanned ? "destructive" : "default"}
-                          className={
-                            user.isBanned
-                              ? "-translate-x-1 bg-red-500/30"
-                              : "-translate-x-1 bg-green-500/30 text-white border-white/20"
-                          }
-                        >
-                          {user.isBanned ? "Banned" : "Active"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-white/60">
-                        {formatDate(user.lastLoginAt)}
-                      </TableCell>
-                      <TableCell className="text-white/60">
-                        {formatDate(user.createdAt)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-2">
+                      </div>
+                    </TableCell>
+                    <TableCell className={adminTableCellClass}>
+                      <RolePill
+                        name={user.roleName ?? "No Role"}
+                        color={roleColorByName.get(user.roleName ?? "")}
+                      />
+                    </TableCell>
+                    <TableCell className={adminTableCellClass}>
+                      {user.isBanned ? (
+                        <span title={user.banReason ?? undefined}>
+                          <StatusPill tone="danger">Banned</StatusPill>
+                        </span>
+                      ) : (
+                        <StatusPill tone="success">Active</StatusPill>
+                      )}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        adminTableCellClass,
+                        "hidden text-sm text-white/60 lg:table-cell"
+                      )}
+                    >
+                      {formatDate(user.lastLoginAt)}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        adminTableCellClass,
+                        "hidden text-sm text-white/60 xl:table-cell"
+                      )}
+                    >
+                      {formatDate(user.createdAt)}
+                    </TableCell>
+                    <TableCell className={cn(adminTableCellClass, "text-right")}>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
                           <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openBanDialog(user, !user.isBanned)}
-                            className="text-white/70 hover:text-white border-white/20"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Actions for ${user.username ?? "user"}`}
+                            className="text-white/60 hover:text-white"
                           >
-                            {user.isBanned ? (
-                              <>
-                                <ShieldCheck className="h-4 w-4 mr-1" />
-                                Unban
-                              </>
-                            ) : (
-                              <>
-                                <Ban className="h-4 w-4 mr-1" />
-                                Ban
-                              </>
-                            )}
+                            <MoreHorizontal className="size-4" />
                           </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" variant="glass">
                           {!user.emailVerifiedAt && (
-                            <Button
-                              variant="outline"
-                              size="sm"
+                            <DropdownMenuItem
                               onClick={() => handleMarkVerified(user)}
                               disabled={rowAction === `${user.id}:verify`}
-                              className="text-white/70 hover:text-white border-white/20"
                             >
-                              <MailCheck className="h-4 w-4 mr-1" />
+                              <MailCheck className="size-4" />
                               Mark verified
-                            </Button>
+                            </DropdownMenuItem>
                           )}
-                          <Button
-                            variant="outline"
-                            size="sm"
+                          <DropdownMenuItem
                             onClick={() => handleCopyResetLink(user)}
                             disabled={rowAction === `${user.id}:reset`}
-                            className="text-white/70 hover:text-white border-white/20"
                           >
-                            <KeyRound className="h-4 w-4 mr-1" />
+                            <KeyRound className="size-4" />
                             Copy reset link
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-          {pagination.totalPages > 1 && (
-            <div className="border-t border-white/10 px-4 py-3 bg-white/5">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-white/60">
-                  Showing{" "}
-                  {(pagination.page - 1) * pagination.pageSize + 1} to{" "}
-                  {Math.min(
-                    pagination.page * pagination.pageSize,
-                    pagination.totalCount
-                  )}{" "}
-                  of {pagination.totalCount} users
-                </div>
-                <DataTablePagination
-                  page={pagination.page}
-                  totalPages={pagination.totalPages}
-                  onPageChange={(p) =>
-                    setPagination((prev) => ({ ...prev, page: p }))
-                  }
-                />
-              </div>
-            </div>
-          )}
-        </Card>
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          {user.isBanned ? (
+                            <DropdownMenuItem onClick={() => openBanDialog(user, false)}>
+                              <ShieldCheck className="size-4" />
+                              Unban
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onClick={() => openBanDialog(user, true)}
+                            >
+                              <Ban className="size-4" />
+                              Ban
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+          <AdminTableFooter
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalCount={pagination.totalCount}
+            totalPages={pagination.totalPages}
+            noun="users"
+            onPageChange={(p) => setPagination((prev) => ({ ...prev, page: p }))}
+          />
+        </div>
       )}
 
       <Dialog
         open={banDialog.open}
-        onOpenChange={(open) =>
-          !open &&
-          setBanDialog({ open: false, user: null, isBan: true, reason: "" })
-        }
+        onOpenChange={(open) => !open && closeBanDialog()}
       >
         <DialogContent variant="glass">
           <DialogHeader>
@@ -551,57 +584,42 @@ export function UsersTab() {
             <DialogDescription>
               {banDialog.isBan ? (
                 <>
-                  You are about to ban{" "}
-                  <strong>{banDialog.user?.username}</strong>. Please provide a
-                  reason.
+                  <strong>{banDialog.user?.username}</strong> will be signed out
+                  and unable to sign in again until you unban them. Add a reason
+                  so other admins know why.
                 </>
               ) : (
                 <>
-                  You are about to unban{" "}
-                  <strong>{banDialog.user?.username}</strong>.
+                  <strong>{banDialog.user?.username}</strong> will be able to
+                  sign in again.
                 </>
               )}
             </DialogDescription>
           </DialogHeader>
           {banDialog.isBan && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-white/80">
-                Reason (required)
-              </label>
+            <AdminFormField label="Reason">
               <Input
                 variant="glass"
                 value={banDialog.reason}
                 onChange={(e) =>
                   setBanDialog((prev) => ({ ...prev, reason: e.target.value }))
                 }
-                placeholder="Enter ban reason"
-                className="text-white placeholder:text-white/50"
+                placeholder="Spam, harassment, repeated copyright violations…"
+                className="text-white placeholder:text-white/45"
               />
-            </div>
+            </AdminFormField>
           )}
           <DialogFooter>
-            <Button
-              variant="glass"
-              onClick={() =>
-                setBanDialog({
-                  open: false,
-                  user: null,
-                  isBan: true,
-                  reason: "",
-                })
-              }
-              className="text-white"
-            >
+            <Button variant="outline" onClick={closeBanDialog}>
               Cancel
             </Button>
             <Button
-              variant="glass"
+              variant={banDialog.isBan ? "destructive" : "default"}
               onClick={handleBanUnban}
               disabled={
                 actionLoading ||
                 (banDialog.isBan && !banDialog.reason.trim())
               }
-              className="text-white"
             >
               {actionLoading
                 ? "Processing..."
@@ -615,80 +633,73 @@ export function UsersTab() {
 
       <Sheet open={createSheetOpen} onOpenChange={(open) => !open && closeCreateSheet()}>
         <SheetContent side="right" variant="glass" className="sm:max-w-md">
-          <SheetHeader className="pr-10">
+          <AdminSheetHeader>
             <SheetTitle>Create User</SheetTitle>
-            {!createResult && (
-              <SheetDescription>
-                Email, username, and role only. Profile details can be filled in later by
-                the user or an admin.
-              </SheetDescription>
-            )}
-          </SheetHeader>
-          {createResult && (
-            <div
-              className="mx-4 flex items-start gap-3 rounded-md border border-green-500/40 bg-green-500/10 px-3 py-3 text-sm text-green-200"
-              role="status"
-            >
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-green-400" />
-              <p>
-                {createResult.inviteEmailQueued
-                  ? "User created. An invite email with a link to set their password is on its way."
-                  : "User created. Email delivery isn't configured, so copy the generated password and share it securely."}
-              </p>
-            </div>
-          )}
-          {createResult?.inviteEmailQueued ? (
-            <SheetFooter>
-              <Button variant="glass" onClick={closeCreateSheet}>
-                Done
-              </Button>
-            </SheetFooter>
-          ) : createResult ? (
+            <SheetDescription>
+              {createResult
+                ? "The account is ready."
+                : "Add an email, a username, and a role. The person can fill in the rest of their profile later."}
+            </SheetDescription>
+          </AdminSheetHeader>
+          {createResult ? (
             <>
-              <div className="space-y-4 px-4">
-                <div className="flex items-center gap-2">
-                  <Input
-                    variant="glass"
-                    type={showPassword ? "text" : "password"}
-                    value={createResult.password ?? ""}
-                    readOnly
-                    className="flex-1 font-mono min-w-12 max-w-96 w-72"
-                  />
-                  <Button
-                    variant="glass"
-                    size="icon"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="text-white"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </Button>
-                  <Button
-                    variant="glass"
-                    size="icon"
-                    onClick={copyPassword}
-                    className="text-white"
-                  >
-                    <Copy className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-              <SheetFooter>
-                <Button variant="glass" onClick={closeCreateSheet}>
+              <AdminSheetBody className="space-y-4 pt-4">
+                <AdminNotice tone="success" title="User created">
+                  {createResult.inviteEmailQueued
+                    ? "An invite email with a link to set their password is on its way."
+                    : "Email delivery is not configured, so share the generated password with them yourself."}
+                </AdminNotice>
+                {!createResult.inviteEmailQueued && createResult.password && (
+                  <div className="space-y-2">
+                    <AdminFormField
+                      label="Generated password"
+                      hint="This is the only time the password is shown. Copy it now and send it over a secure channel."
+                    >
+                      <div className="flex items-center gap-2">
+                        <Input
+                          variant="glass"
+                          type={showPassword ? "text" : "password"}
+                          aria-label="Generated password"
+                          value={createResult.password}
+                          readOnly
+                          className="font-mono text-white"
+                        />
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => setShowPassword(!showPassword)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                        >
+                          {showPassword ? (
+                            <EyeOff className="size-4" />
+                          ) : (
+                            <Eye className="size-4" />
+                          )}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={copyPassword}
+                          aria-label="Copy password"
+                        >
+                          <Copy className="size-4" />
+                        </Button>
+                      </div>
+                    </AdminFormField>
+                  </div>
+                )}
+              </AdminSheetBody>
+              <AdminSheetFooter>
+                <Button variant="default" onClick={closeCreateSheet}>
+                  <CheckCircle2 className="size-4" />
                   Done
                 </Button>
-              </SheetFooter>
+              </AdminSheetFooter>
             </>
           ) : (
             <>
-              <div className="flex-1 space-y-4 overflow-y-auto px-4">
-                <div>
-                  <label className="text-sm font-medium text-white/80">
-                    Email (required)
-                  </label>
+              <AdminSheetBody className="pt-4">
+                <AdminFormField label="Email">
                   <Input
                     variant="glass"
                     type="email"
@@ -696,36 +707,35 @@ export function UsersTab() {
                     onChange={(e) =>
                       setCreateForm((prev) => ({ ...prev, email: e.target.value }))
                     }
-                    placeholder="user@example.com"
-                    className="mt-1 text-white placeholder:text-white/50"
+                    placeholder="maker@example.com"
+                    autoComplete="off"
+                    className="text-white placeholder:text-white/45"
                   />
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-white/80">
-                    Username (required)
-                  </label>
+                </AdminFormField>
+                <AdminFormField label="Username">
                   <Input
                     variant="glass"
                     value={createForm.username}
                     onChange={(e) =>
                       setCreateForm((prev) => ({ ...prev, username: e.target.value }))
                     }
-                    placeholder="username"
-                    className="mt-1 text-white placeholder:text-white/50"
+                    placeholder="maker"
+                    autoComplete="off"
+                    className="text-white placeholder:text-white/45"
                   />
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-white/80">
-                    Role (required)
-                  </label>
+                </AdminFormField>
+                <AdminFormField
+                  label="Role"
+                  hint="Roles decide what the person can do. You can change it later."
+                >
                   <Select
                     value={createForm.roleId}
                     onValueChange={(v) =>
                       setCreateForm((prev) => ({ ...prev, roleId: v }))
                     }
                   >
-                    <SelectTrigger variant="glass" className="mt-1 w-full text-white">
-                      <SelectValue placeholder="Select role" />
+                    <SelectTrigger variant="glass" className="w-full text-white">
+                      <SelectValue placeholder="Choose a role" />
                     </SelectTrigger>
                     <SelectContent variant="glass">
                       {roles.map((role) => (
@@ -735,16 +745,15 @@ export function UsersTab() {
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
-              </div>
-              <SheetFooter className="sm:flex-row sm:justify-end">
-                <Button variant="glass" onClick={closeCreateSheet} className="text-white">
+                </AdminFormField>
+              </AdminSheetBody>
+              <AdminSheetFooter>
+                <Button variant="outline" onClick={closeCreateSheet}>
                   Cancel
                 </Button>
                 <Button
-                  variant="glass"
+                  variant="default"
                   onClick={handleCreateUser}
-                  className="text-white"
                   disabled={
                     createLoading ||
                     !createForm.email.trim() ||
@@ -754,7 +763,7 @@ export function UsersTab() {
                 >
                   {createLoading ? "Creating..." : "Create User"}
                 </Button>
-              </SheetFooter>
+              </AdminSheetFooter>
             </>
           )}
         </SheetContent>

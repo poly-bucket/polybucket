@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Input } from "@/components/primitives/input";
 import { Switch } from "@/components/primitives/switch";
+import { AdminFormField } from "@/components/admin/kit";
 import {
   Select,
   SelectContent,
@@ -17,14 +18,63 @@ import {
   type UpdateStorageSettingsRequest,
 } from "@/lib/services/storageService";
 
-const inputClass =
-  "border-white/20 bg-white/5 text-white placeholder:text-white/50";
+const inputClass = "text-white placeholder:text-white/45";
 
 export interface StorageSettingsFormProps {
   form: UpdateStorageSettingsRequest;
   onChange: (form: UpdateStorageSettingsRequest) => void;
   hasStoredSecretKey?: boolean;
   showProviderPrompt?: boolean;
+}
+
+function FormGroup({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <fieldset className="space-y-4 border-t border-white/[0.08] pt-5 first:border-t-0 first:pt-0">
+      <legend className="sr-only">{title}</legend>
+      <div aria-hidden>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/45">
+          {title}
+        </p>
+        {description && (
+          <p className="mt-1 text-pretty text-[13px] text-white/55">{description}</p>
+        )}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+function SwitchRow({
+  label,
+  hint,
+  checked,
+  onCheckedChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-start justify-between gap-4 rounded-lg bg-white/[0.04] px-3 py-2.5 sm:col-span-2">
+      <div className="min-w-0">
+        <label htmlFor={id} className="cursor-pointer text-sm text-white">
+          {label}
+        </label>
+        {hint && <p className="mt-0.5 text-xs text-white/50">{hint}</p>}
+      </div>
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  );
 }
 
 export function StorageSettingsForm({
@@ -56,9 +106,17 @@ export function StorageSettingsForm({
   };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <label className="text-sm text-white/80">Object storage provider</label>
+    <div className="space-y-5">
+      <AdminFormField
+        label="Object storage provider"
+        hint={
+          selectedProvider
+            ? selectedProvider.description
+            : showProviderPrompt
+              ? "Choose MinIO, Silo, or SeaweedFS, then enter connection details for your deployment."
+              : undefined
+        }
+      >
         <Select
           value={form.provider || undefined}
           onValueChange={handleProviderChange}
@@ -66,7 +124,7 @@ export function StorageSettingsForm({
         >
           <SelectTrigger
             variant="glass"
-            className={`mt-1 h-10 w-full data-[placeholder]:text-white/50 ${inputClass}`}
+            className="h-10 w-full text-white data-[placeholder]:text-white/50"
           >
             <SelectValue
               placeholder={
@@ -82,27 +140,21 @@ export function StorageSettingsForm({
             ))}
           </SelectContent>
         </Select>
-        {selectedProvider ? (
-          <p className="text-white/60 text-sm mt-2">{selectedProvider.description}</p>
-        ) : showProviderPrompt ? (
-          <p className="text-white/60 text-sm mt-2">
-            Choose MinIO, Silo, or SeaweedFS, then enter connection details for your
-            deployment.
-          </p>
-        ) : null}
-      </div>
+      </AdminFormField>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <label className="text-sm text-white/80">Endpoint (internal)</label>
+      <FormGroup
+        title="Connection"
+        description="How the API server reaches the bucket. Use the address on your internal network."
+      >
+        <AdminFormField label="Endpoint (internal)" className="sm:col-span-2">
           <Input
             className={inputClass}
             value={form.endpoint}
+            placeholder="minio"
             onChange={(e) => onChange({ ...form, endpoint: e.target.value })}
           />
-        </div>
-        <div>
-          <label className="text-sm text-white/80">Port</label>
+        </AdminFormField>
+        <AdminFormField label="Port">
           <Input
             type="number"
             className={inputClass}
@@ -111,46 +163,77 @@ export function StorageSettingsForm({
               onChange({ ...form, port: Number(e.target.value) || 9000 })
             }
           />
-        </div>
-        <div>
-          <label className="text-sm text-white/80">Bucket</label>
+        </AdminFormField>
+        <AdminFormField label="Bucket">
           <Input
             className={inputClass}
             value={form.bucketName}
             onChange={(e) => onChange({ ...form, bucketName: e.target.value })}
           />
-        </div>
-        <div>
-          <label className="text-sm text-white/80">Access key</label>
+        </AdminFormField>
+        <AdminFormField label="Region">
+          <Input
+            className={inputClass}
+            value={form.region}
+            onChange={(e) => onChange({ ...form, region: e.target.value })}
+          />
+        </AdminFormField>
+        <SwitchRow
+          label="Use SSL (internal endpoint)"
+          checked={form.useSsl}
+          onCheckedChange={(checked) => onChange({ ...form, useSsl: checked })}
+        />
+        <SwitchRow
+          label="Path-style URLs"
+          hint="Recommended for the SeaweedFS S3 gateway."
+          checked={form.forcePathStyle}
+          onCheckedChange={(checked) =>
+            onChange({ ...form, forcePathStyle: checked })
+          }
+        />
+      </FormGroup>
+
+      <FormGroup
+        title="Credentials"
+        description="Stored encrypted in the database."
+      >
+        <AdminFormField label="Access key">
           <Input
             className={inputClass}
             value={form.accessKey}
+            autoComplete="off"
             onChange={(e) => onChange({ ...form, accessKey: e.target.value })}
           />
-        </div>
-        <div>
-          <label className="text-sm text-white/80">
-            Secret key {hasStoredSecretKey ? "(leave blank to keep)" : ""}
-          </label>
+        </AdminFormField>
+        <AdminFormField
+          label="Secret key"
+          hint={hasStoredSecretKey ? "A key is stored. Leave blank to keep it." : undefined}
+        >
           <Input
             type="password"
             className={inputClass}
+            autoComplete="new-password"
             value={form.secretKey ?? ""}
             onChange={(e) => onChange({ ...form, secretKey: e.target.value })}
           />
-        </div>
-        <div>
-          <label className="text-sm text-white/80">External endpoint</label>
+        </AdminFormField>
+      </FormGroup>
+
+      <FormGroup
+        title="Public address"
+        description="How browsers reach the bucket for downloads and previews. This is often different from the internal endpoint."
+      >
+        <AdminFormField label="External endpoint">
           <Input
             className={inputClass}
             value={form.externalEndpoint ?? ""}
+            placeholder="files.example.com"
             onChange={(e) =>
               onChange({ ...form, externalEndpoint: e.target.value })
             }
           />
-        </div>
-        <div>
-          <label className="text-sm text-white/80">External port</label>
+        </AdminFormField>
+        <AdminFormField label="External port">
           <Input
             type="number"
             className={inputClass}
@@ -162,43 +245,15 @@ export function StorageSettingsForm({
               })
             }
           />
-        </div>
-        <div>
-          <label className="text-sm text-white/80">Region</label>
-          <Input
-            className={inputClass}
-            value={form.region}
-            onChange={(e) => onChange({ ...form, region: e.target.value })}
-          />
-        </div>
-        <div className="flex items-center gap-3 sm:col-span-2">
-          <Switch
-            checked={form.useSsl}
-            onCheckedChange={(checked) => onChange({ ...form, useSsl: checked })}
-          />
-          <span className="text-sm text-white/80">Use SSL (internal endpoint)</span>
-        </div>
-        <div className="flex items-center gap-3 sm:col-span-2">
-          <Switch
-            checked={form.externalUseSsl ?? false}
-            onCheckedChange={(checked) =>
-              onChange({ ...form, externalUseSsl: checked })
-            }
-          />
-          <span className="text-sm text-white/80">Use SSL (external endpoint)</span>
-        </div>
-        <div className="flex items-center gap-3 sm:col-span-2">
-          <Switch
-            checked={form.forcePathStyle}
-            onCheckedChange={(checked) =>
-              onChange({ ...form, forcePathStyle: checked })
-            }
-          />
-          <span className="text-sm text-white/80">
-            Path-style URLs (recommended for SeaweedFS S3 gateway)
-          </span>
-        </div>
-      </div>
+        </AdminFormField>
+        <SwitchRow
+          label="Use SSL (external endpoint)"
+          checked={form.externalUseSsl ?? false}
+          onCheckedChange={(checked) =>
+            onChange({ ...form, externalUseSsl: checked })
+          }
+        />
+      </FormGroup>
     </div>
   );
 }

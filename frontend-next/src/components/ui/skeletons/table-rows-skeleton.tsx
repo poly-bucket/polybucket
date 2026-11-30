@@ -30,12 +30,9 @@ export function TableRowsSkeleton({
               </div>
               <Skeleton className="h-6 w-16 rounded-full" />
               <Skeleton className="h-6 w-14 rounded-full" />
-              <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-4 w-20" />
-              <div className="flex gap-2">
-                <Skeleton className="h-8 w-16 rounded-md" />
-                <Skeleton className="h-8 w-20 rounded-md" />
-              </div>
+              <Skeleton className="hidden h-4 w-20 lg:block" />
+              <Skeleton className="hidden h-4 w-20 xl:block" />
+              <Skeleton className="h-8 w-8 rounded-md" />
             </>
           )}
           {variant === "audit" && (

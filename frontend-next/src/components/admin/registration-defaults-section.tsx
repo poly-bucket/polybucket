@@ -1,10 +1,8 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { SettingsSection } from "@/components/settings/settings-section";
-import { SettingsToggle } from "@/components/settings/settings-toggle";
-import { SettingsField } from "@/components/settings/settings-field";
-import { SettingsFooter } from "@/components/settings/settings-footer";
+import { UserPlus } from "lucide-react";
+import { AdminField, AdminSection, AdminSectionFooter, AdminSectionSkeleton, AdminToggle } from "@/components/admin/kit";
 import {
   Select,
   SelectContent,
@@ -21,7 +19,6 @@ import {
 import type { SiteSettingsData } from "@/lib/services/siteSettingsTypes";
 import type { RoleDto } from "@/lib/api/client";
 import { toast } from "sonner";
-import { ProfileSettingsFormSkeleton } from "@/components/ui/skeletons";
 
 export function RegistrationDefaultsSection() {
   const [base, setBase] = useState<SiteSettingsData | null>(null);
@@ -77,7 +74,7 @@ export function RegistrationDefaultsSection() {
   };
 
   if (loading) {
-    return <ProfileSettingsFormSkeleton />;
+    return <AdminSectionSkeleton rows={4} />;
   }
 
   if (!form) {
@@ -85,16 +82,20 @@ export function RegistrationDefaultsSection() {
   }
 
   return (
-    <SettingsSection
+    <AdminSection
+      icon={UserPlus}
       title="Registration defaults"
-      description="Default role assignment for new users"
+      description="What new accounts start with."
     >
-      <SettingsField label="Default user role">
+      <AdminField
+        label="Default user role"
+        description="Assigned to everyone who registers. Pick the role with the least access you are comfortable with."
+      >
         <Select
           value={form.defaultUserRole ?? "User"}
           onValueChange={(v) => patch({ defaultUserRole: v })}
         >
-          <SelectTrigger variant="glass">
+          <SelectTrigger variant="glass" className="w-full text-white">
             <SelectValue />
           </SelectTrigger>
           <SelectContent variant="glass">
@@ -105,14 +106,14 @@ export function RegistrationDefaultsSection() {
             ))}
           </SelectContent>
         </Select>
-      </SettingsField>
-      <SettingsToggle
+      </AdminField>
+      <AdminToggle
         label="Allow custom roles"
-        description="Let administrators define additional roles beyond system defaults"
+        description="Lets admins create roles beyond the built-in ones."
         checked={form.allowCustomRoles ?? false}
         onCheckedChange={(v) => patch({ allowCustomRoles: v })}
       />
-      <SettingsFooter onSave={save} isSaving={saving} isDirty={isDirty} />
-    </SettingsSection>
+      <AdminSectionFooter onSave={save} isSaving={saving} isDirty={isDirty} />
+    </AdminSection>
   );
 }

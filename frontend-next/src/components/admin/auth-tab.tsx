@@ -1,12 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Github, Lock, Mail } from "lucide-react";
-import { SettingsSection } from "@/components/settings/settings-section";
-import { SettingsToggle } from "@/components/settings/settings-toggle";
-import { SettingsField } from "@/components/settings/settings-field";
-import { SettingsFooter } from "@/components/settings/settings-footer";
-import { Button } from "@/components/primitives/button";
+import { Github, KeyRound, LogIn, Lock, Mail, Plug, ShieldCheck } from "lucide-react";
+import {
+  AdminEmptyState,
+  AdminField,
+  AdminNotice,
+  AdminPageHeader,
+  AdminSection,
+  AdminSectionFooter,
+  AdminSubheading,
+  AdminToggle,
+  StatusPill,
+} from "@/components/admin/kit";
+import Link from "next/link";
 import { Input } from "@/components/primitives/input";
 import {
   Select,
@@ -24,7 +31,6 @@ import { useAdminQuery } from "@/lib/hooks/use-admin-query";
 import { useAdminMutation } from "@/lib/hooks/use-admin-mutation";
 import type { AuthenticationSettings as AuthSettingsType } from "@/lib/api/client";
 import { LoginMethod } from "@/lib/api/client";
-import { toast } from "sonner";
 import {
   ListRowSkeleton,
   SettingsSectionsSkeleton,
@@ -99,160 +105,22 @@ export function AuthTab() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-white">Authentication</h2>
+      <AdminPageHeader
+        eyebrow="Admin / Security"
+        title="Authentication"
+        description="Choose how people sign in, how strong their passwords must be, and which outside providers are allowed."
+      />
 
-      {error && (
-        <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-3 text-red-400">
-          {error}
-        </div>
-      )}
+      {error && <AdminNotice tone="danger">{error}</AdminNotice>}
 
-      <SettingsSection
-        title="OAuth Providers"
-        description="Configure external login providers"
-      >
-        {loadingOAuth ? (
-          <ListRowSkeleton count={3} />
-        ) : oauthProviders && oauthProviders.length > 0 ? (
-          <div className="space-y-4">
-            {oauthProviders.map((p) => {
-              const Icon = getProviderIcon(p.providerName);
-              return (
-                <div
-                  key={p.providerName ?? p.pluginId ?? "unknown"}
-                  className="rounded-lg border border-white/10 glass-bg p-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Icon className="h-8 w-8 text-white/80" />
-                      <div>
-                        <p className="font-medium text-white">
-                          {p.providerName ?? p.pluginName ?? "Unknown"}
-                        </p>
-                        <p className="text-sm text-white/50">
-                          {p.pluginName && p.pluginName !== p.providerName
-                            ? p.pluginName
-                            : "OAuth provider"}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`rounded px-2 py-1 text-xs ${
-                        p.isEnabled
-                          ? "bg-green-500/20 text-green-400"
-                          : "bg-white/10 text-white/60"
-                      }`}
-                    >
-                      {p.isEnabled ? "Enabled" : "Disabled"}
-                    </span>
-                  </div>
-                  <div className="mt-3 space-y-1 text-sm">
-                    <p className="text-white/60">
-                      Client ID: {p.clientId ? "••••••••" : "Not configured"}
-                    </p>
-                    <p className="text-white/60">
-                      Redirect: Configure in plugin settings
-                    </p>
-                  </div>
-                  <p className="mt-2 text-xs text-white/40">
-                    OAuth client ID and secret are managed via the plugin
-                    configuration. Use the Plugins panel to configure.
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="rounded-lg border border-white/10 glass-bg p-6 text-center text-white/60">
-            No OAuth providers installed. Install an OAuth plugin to enable
-            Google, GitHub, or other providers.
-          </div>
-        )}
-      </SettingsSection>
-
-      <SettingsSection
-        title="Password Policy"
-        description="Configure password requirements and lockout"
-      >
-        {merged && (
-          <>
-            <SettingsField
-              label="Minimum password length"
-              description="Minimum number of characters required"
-            >
-              <Input
-                variant="glass"
-                type="number"
-                min={6}
-                max={128}
-                value={merged.passwordMinLength ?? 8}
-                onChange={(e) =>
-                  handleChange({
-                    passwordMinLength: parseInt(e.target.value, 10) || 8,
-                  })
-                }
-                className="text-white"
-              />
-            </SettingsField>
-            <SettingsToggle
-              label="Require strong passwords"
-              description="Enforce uppercase, numbers, and special characters"
-              checked={merged.requireStrongPasswords ?? false}
-              onCheckedChange={(v) =>
-                handleChange({ requireStrongPasswords: v })
-              }
-            />
-            <SettingsField
-              label="Max failed login attempts"
-              description="Lock account after this many failed attempts"
-            >
-              <Input
-                variant="glass"
-                type="number"
-                min={0}
-                value={merged.maxFailedLoginAttempts ?? 5}
-                onChange={(e) =>
-                  handleChange({
-                    maxFailedLoginAttempts: parseInt(e.target.value, 10) || 0,
-                  })
-                }
-                className="text-white"
-              />
-            </SettingsField>
-            <SettingsField
-              label="Lockout duration (minutes)"
-              description="How long the account stays locked"
-            >
-              <Input
-                variant="glass"
-                type="number"
-                min={0}
-                value={merged.lockoutDurationMinutes ?? 15}
-                onChange={(e) =>
-                  handleChange({
-                    lockoutDurationMinutes:
-                      parseInt(e.target.value, 10) || 0,
-                  })
-                }
-                className="text-white"
-              />
-            </SettingsField>
-            <SettingsFooter
-              onSave={handleSave}
-              isSaving={updateMutation.isLoading}
-              isDirty={dirty}
-            />
-          </>
-        )}
-      </SettingsSection>
-
-      <SettingsSection
+      <AdminSection
+        icon={LogIn}
         title="Login Configuration"
         description="How users can sign in"
       >
         {merged && (
           <>
-            <SettingsField
+            <AdminField
               label="Login method"
               description="Allow email, username, or both"
             >
@@ -268,7 +136,7 @@ export function AuthTab() {
                   })
                 }
               >
-                <SelectTrigger variant="glass">
+                <SelectTrigger variant="glass" className="w-full text-white">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent variant="glass">
@@ -281,20 +149,187 @@ export function AuthTab() {
                   </SelectItem>
                 </SelectContent>
               </Select>
-            </SettingsField>
-            <p className="text-sm text-white/60 rounded-lg border border-white/10 glass-bg p-4">
+            </AdminField>
+            <p className="py-4 text-sm text-white/60">
               Require email verification is configured under{" "}
-              <strong className="text-white/80">Admin → System → Email Configuration</strong>
+              <Link
+                href="/admin/system?tab=email"
+                className="font-medium text-primary hover:underline"
+              >
+                System → Email
+              </Link>
               , where you can test delivery before enabling it.
             </p>
-            <SettingsFooter
+            <AdminSectionFooter
               onSave={handleSave}
               isSaving={updateMutation.isLoading}
               isDirty={dirty}
             />
           </>
         )}
-      </SettingsSection>
+      </AdminSection>
+
+      <AdminSection
+        icon={KeyRound}
+        title="Password Policy"
+        description="Configure password requirements and lockout"
+      >
+        {merged && (
+          <>
+            <AdminSubheading>Passwords</AdminSubheading>
+            <AdminField
+              label="Minimum password length"
+              description="Minimum number of characters required"
+              controlClassName="md:max-w-40"
+            >
+              <Input
+                variant="glass"
+                type="number"
+                min={6}
+                max={128}
+                value={merged.passwordMinLength ?? 8}
+                onChange={(e) =>
+                  handleChange({
+                    passwordMinLength: parseInt(e.target.value, 10) || 8,
+                  })
+                }
+                className="text-white"
+              />
+            </AdminField>
+            <AdminToggle
+              label="Require strong passwords"
+              description="Enforce uppercase, numbers, and special characters"
+              checked={merged.requireStrongPasswords ?? false}
+              onCheckedChange={(v) =>
+                handleChange({ requireStrongPasswords: v })
+              }
+            />
+            <AdminSubheading>Lockout</AdminSubheading>
+            <AdminField
+              label="Max failed login attempts"
+              description="Lock account after this many failed attempts"
+              controlClassName="md:max-w-40"
+            >
+              <Input
+                variant="glass"
+                type="number"
+                min={0}
+                value={merged.maxFailedLoginAttempts ?? 5}
+                onChange={(e) =>
+                  handleChange({
+                    maxFailedLoginAttempts: parseInt(e.target.value, 10) || 0,
+                  })
+                }
+                className="text-white"
+              />
+            </AdminField>
+            <AdminField
+              label="Lockout duration (minutes)"
+              description="How long the account stays locked"
+              controlClassName="md:max-w-40"
+            >
+              <Input
+                variant="glass"
+                type="number"
+                min={0}
+                value={merged.lockoutDurationMinutes ?? 15}
+                onChange={(e) =>
+                  handleChange({
+                    lockoutDurationMinutes:
+                      parseInt(e.target.value, 10) || 0,
+                  })
+                }
+                className="text-white"
+              />
+            </AdminField>
+            <AdminSectionFooter
+              onSave={handleSave}
+              isSaving={updateMutation.isLoading}
+              isDirty={dirty}
+            />
+          </>
+        )}
+      </AdminSection>
+
+      <AdminSection
+        icon={ShieldCheck}
+        title="OAuth Providers"
+        description="Configure external login providers"
+      >
+        {loadingOAuth ? (
+          <div className="pt-4">
+            <ListRowSkeleton count={3} />
+          </div>
+        ) : oauthProviders && oauthProviders.length > 0 ? (
+          <div className="grid gap-3 pt-4 md:grid-cols-2">
+            {oauthProviders.map((p) => {
+              const Icon = getProviderIcon(p.providerName);
+              return (
+                <div
+                  key={p.providerName ?? p.pluginId ?? "unknown"}
+                  className="rounded-xl border border-white/10 bg-white/[0.04] p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/85"
+                        aria-hidden
+                      >
+                        <Icon className="size-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-white">
+                          {p.providerName ?? p.pluginName ?? "Unknown"}
+                        </p>
+                        <p className="truncate text-sm text-white/50">
+                          {p.pluginName && p.pluginName !== p.providerName
+                            ? p.pluginName
+                            : "OAuth provider"}
+                        </p>
+                      </div>
+                    </div>
+                    <StatusPill tone={p.isEnabled ? "success" : "neutral"}>
+                      {p.isEnabled ? "Enabled" : "Disabled"}
+                    </StatusPill>
+                  </div>
+                  <dl className="mt-4 space-y-1 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-white/50">Client ID</dt>
+                      <dd className="font-mono text-white/75">
+                        {p.clientId ? "••••••••" : "Not configured"}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-white/50">Redirect</dt>
+                      <dd className="text-white/75">Set in plugin settings</dd>
+                    </div>
+                  </dl>
+                  <p className="mt-3 text-xs text-white/45">
+                    The client ID and secret live in the plugin configuration.{" "}
+                    <Link href="/admin/plugins" className="text-primary hover:underline">
+                      Open Plugins
+                    </Link>
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <AdminEmptyState
+            icon={Plug}
+            title="No OAuth providers installed"
+            description="Install an OAuth plugin to let people sign in with Google, GitHub, or another provider."
+            action={
+              <Link
+                href="/admin/plugins"
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                Browse plugins
+              </Link>
+            }
+          />
+        )}
+      </AdminSection>
     </div>
   );
 }

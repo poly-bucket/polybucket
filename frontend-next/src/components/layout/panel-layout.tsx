@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { PanelNavItemContribution } from "@/lib/plugins/types"
+import { cn } from "@/lib/utils"
 import {
   Sidebar,
   SidebarContent,
@@ -61,7 +62,9 @@ function PanelLayoutInset({
           <span className="text-sm font-medium text-white">{title}</span>
         </header>
       )}
-      <main className="min-w-0 flex-1 overflow-auto p-4 md:p-6">{children}</main>
+      <main className="min-w-0 flex-1 overflow-auto p-4 md:p-6 lg:px-8">
+        <div className="mx-auto w-full max-w-7xl">{children}</div>
+      </main>
     </SidebarInset>
   )
 }
@@ -92,25 +95,32 @@ export function PanelLayout({
         <SidebarContent>
           {groups.map(({ group, items }) => (
             <SidebarGroup key={group}>
-              <SidebarGroupLabel className="text-xs font-semibold uppercase tracking-wider text-white/50 px-3 pt-4 pb-2">
+              <SidebarGroupLabel className="px-3 pb-2 pt-4 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-white/45">
                 {group}
               </SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {items.map((item) => {
                     const Icon = item.icon
-                    const isActive = pathname === item.path
+                    const isActive =
+                      pathname === item.path ||
+                      pathname?.startsWith(`${item.path}/`)
                     return (
                       <SidebarMenuItem key={item.id}>
                         <SidebarMenuButton asChild isActive={isActive}>
                           <Link
                             href={item.path}
-                            className="flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors"
+                            aria-current={isActive ? "page" : undefined}
+                            className={cn(
+                              "relative flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                              isActive &&
+                                "before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                            )}
                           >
                             <Icon className="h-4 w-4 shrink-0" />
                             <span className="truncate">{item.label}</span>
                             {item.badge && (
-                              <span className="ml-auto rounded bg-primary/20 px-1.5 py-0.5 text-xs">
+                              <span className="ml-auto rounded-full bg-primary/20 px-1.5 py-0.5 font-mono text-[11px] tabular-nums">
                                 {item.badge}
                               </span>
                             )}

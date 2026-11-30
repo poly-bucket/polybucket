@@ -6,15 +6,17 @@ import {
   Pencil,
   Trash2,
   ChevronDown,
-  ChevronUp,
-  Shield,
   Copy,
   MoreHorizontal,
+  Lock,
+  Search,
+  ShieldQuestion,
+  Users,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/primitives/card";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
 import { Switch } from "@/components/primitives/switch";
+import { Textarea } from "@/components/ui/glass/textarea";
 import {
   Dialog,
   DialogContent,
@@ -27,8 +29,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
-  SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
@@ -62,9 +62,42 @@ import {
   AssignPermissionsToRoleRequest,
   RemovePermissionsFromRoleRequest,
 } from "@/lib/api/client";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { RegistrationDefaultsSection } from "./registration-defaults-section";
+import {
+  AdminColorInput,
+  AdminEmptyState,
+  AdminErrorState,
+  AdminFormField,
+  AdminNotice,
+  AdminPageHeader,
+  AdminSearchInput,
+  AdminSheetBody,
+  AdminSheetFooter,
+  AdminSheetHeader,
+  AdminTableFooter,
+  AdminToolbar,
+  StatusPill,
+} from "@/components/admin/kit";
+import { cn } from "@/lib/utils";
 
 const DEFAULT_COLOR = "#3B82F6";
+
+type RoleFormState = {
+  name: string;
+  description: string;
+  priority: number;
+  color: string;
+  initialPermissions: string[];
+};
+
+const EMPTY_FORM: RoleFormState = {
+  name: "",
+  description: "",
+  priority: 100,
+  color: DEFAULT_COLOR,
+  initialPermissions: [],
+};
 
 function groupPermissionsByCategory(
   permissions: PermissionCatalogItemDto[]
@@ -92,30 +125,19 @@ export function RolesTab() {
     totalPages: 1,
   });
   const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearch = useDebouncedValue(searchTerm, 400);
   const [sortBy, setSortBy] = useState<"name" | "priority">("priority");
-  const [sortDescending, setSortDescending] = useState(true);
+  const [sortDescending] = useState(true);
   const [expandedRoleId, setExpandedRoleId] = useState<string | null>(null);
+  const [permissionFilter, setPermissionFilter] = useState("");
   const [pendingPermissions, setPendingPermissions] = useState<
     Record<string, Set<string>>
   >({});
   const [permissionSaving, setPermissionSaving] = useState<string | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
+  const [sheetMode, setSheetMode] = useState<"create" | "edit" | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState<RoleDto | null>(null);
-  const [createForm, setCreateForm] = useState({
-    name: "",
-    description: "",
-    priority: 100,
-    color: DEFAULT_COLOR,
-    initialPermissions: [] as string[],
-  });
-  const [editForm, setEditForm] = useState({
-    name: "",
-    description: "",
-    priority: 100,
-    color: DEFAULT_COLOR,
-  });
+  const [form, setForm] = useState<RoleFormState>({ ...EMPTY_FORM });
   const [saving, setSaving] = useState(false);
 
   const fetchRoles = useCallback(async () => {
@@ -125,7 +147,7 @@ export function RolesTab() {
       const response = await getRoles(
         pagination.page,
         pagination.pageSize,
-        searchTerm || undefined,
+        debouncedSearch || undefined,
         sortBy,
         sortDescending
       );
@@ -144,7 +166,7 @@ export function RolesTab() {
   }, [
     pagination.page,
     pagination.pageSize,
-    searchTerm,
+    debouncedSearch,
     sortBy,
     sortDescending,
   ]);
@@ -154,19 +176,44 @@ export function RolesTab() {
       const perms = await getAllPermissions();
       setPermissions(perms ?? []);
     } catch {
-      /* non-critical */
+      setPermissions([]);
     }
   }, []);
 
   useEffect(() => {
     fetchRoles();
+  }, [fetchRoles]);
+
+  useEffect(() => {
     fetchPermissions();
-  }, [fetchRoles, fetchPermissions]);
+  }, [fetchPermissions]);
+
+  useEffect(() => {
+    setPagination((prev) => ({ ...prev, page: 1 }));
+  }, [debouncedSearch]);
 
   const groupedPermissions = useMemo(
     () => groupPermissionsByCategory(permissions),
     [permissions]
   );
+
+  const visiblePermissionGroups = useMemo(() => {
+    const needle = permissionFilter.trim().toLowerCase();
+    return Array.from(groupedPermissions.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([category, perms]) => {
+        const matching = needle
+          ? perms.filter(
+              (p) =>
+                (p.name ?? "").toLowerCase().includes(needle) ||
+                (p.description ?? "").toLowerCase().includes(needle) ||
+                category.toLowerCase().includes(needle)
+            )
+          : perms;
+        return [category, matching, perms] as const;
+      })
+      .filter(([, matching]) => matching.length > 0);
+  }, [groupedPermissions, permissionFilter]);
 
   const getEffectivePermissions = (role: RoleDto): Set<string> => {
     const pending = pendingPermissions[role.id ?? ""];
@@ -174,25 +221,49 @@ export function RolesTab() {
     return new Set(role.permissions ?? []);
   };
 
-  const isPermissionDirty = (role: RoleDto): boolean => {
+  const countPermissionChanges = (role: RoleDto): number => {
     const effective = getEffectivePermissions(role);
     const original = new Set(role.permissions ?? []);
-    if (effective.size !== original.size) return true;
-    for (const p of effective) {
-      if (!original.has(p)) return true;
-    }
-    return false;
+    let changes = 0;
+    for (const p of effective) if (!original.has(p)) changes += 1;
+    for (const p of original) if (!effective.has(p)) changes += 1;
+    return changes;
+  };
+
+  const setLocalPermissions = (role: RoleDto, names: Set<string>) => {
+    setPendingPermissions((prev) => ({ ...prev, [role.id ?? ""]: names }));
   };
 
   const togglePermissionLocal = (role: RoleDto, permissionName: string) => {
-    const roleId = role.id ?? "";
     const effective = new Set(getEffectivePermissions(role));
     if (effective.has(permissionName)) {
       effective.delete(permissionName);
     } else {
       effective.add(permissionName);
     }
-    setPendingPermissions((prev) => ({ ...prev, [roleId]: effective }));
+    setLocalPermissions(role, effective);
+  };
+
+  const setCategoryPermissions = (
+    role: RoleDto,
+    perms: PermissionCatalogItemDto[],
+    enabled: boolean
+  ) => {
+    const effective = new Set(getEffectivePermissions(role));
+    for (const perm of perms) {
+      if (!perm.name) continue;
+      if (enabled) effective.add(perm.name);
+      else effective.delete(perm.name);
+    }
+    setLocalPermissions(role, effective);
+  };
+
+  const discardPermissions = (role: RoleDto) => {
+    setPendingPermissions((prev) => {
+      const next = { ...prev };
+      delete next[role.id ?? ""];
+      return next;
+    });
   };
 
   const savePermissions = async (role: RoleDto) => {
@@ -216,11 +287,7 @@ export function RolesTab() {
           new RemovePermissionsFromRoleRequest({ permissionNames: toRemove })
         );
       }
-      setPendingPermissions((prev) => {
-        const next = { ...prev };
-        delete next[role.id ?? ""];
-        return next;
-      });
+      discardPermissions(role);
       toast.success("Permissions updated");
       await fetchRoles();
     } catch {
@@ -230,32 +297,57 @@ export function RolesTab() {
     }
   };
 
-  const closeCreateSheet = () => {
-    setCreateOpen(false);
-    setCreateForm({
-      name: "",
-      description: "",
-      priority: 100,
-      color: DEFAULT_COLOR,
+  const closeSheet = () => {
+    setSheetMode(null);
+    setSelectedRole(null);
+    setForm({ ...EMPTY_FORM });
+  };
+
+  const openCreate = () => {
+    setForm({ ...EMPTY_FORM });
+    setSelectedRole(null);
+    setSheetMode("create");
+  };
+
+  const openEdit = (role: RoleDto) => {
+    setSelectedRole(role);
+    setForm({
+      name: role.name ?? "",
+      description: role.description ?? "",
+      priority: role.priority ?? 100,
+      color: role.color ?? DEFAULT_COLOR,
       initialPermissions: [],
     });
+    setSheetMode("edit");
+  };
+
+  const handleDuplicate = (role: RoleDto) => {
+    setSelectedRole(null);
+    setForm({
+      name: `${role.name} (copy)`,
+      description: role.description ?? "",
+      priority: role.priority ?? 100,
+      color: role.color ?? DEFAULT_COLOR,
+      initialPermissions: role.permissions ?? [],
+    });
+    setSheetMode("create");
   };
 
   const handleCreate = async () => {
-    if (!createForm.name.trim()) return;
+    if (!form.name.trim()) return;
     setSaving(true);
     try {
       const request = new CreateRoleRequest({
-        name: createForm.name.trim(),
-        description: createForm.description.trim(),
-        priority: createForm.priority,
-        color: createForm.color,
+        name: form.name.trim(),
+        description: form.description.trim(),
+        priority: form.priority,
+        color: form.color,
         isSystemRole: false,
         isDefault: false,
-        initialPermissions: createForm.initialPermissions,
+        initialPermissions: form.initialPermissions,
       });
       await createRole(request);
-      closeCreateSheet();
+      closeSheet();
       toast.success("Role created");
       await fetchRoles();
     } catch {
@@ -266,20 +358,19 @@ export function RolesTab() {
   };
 
   const handleUpdate = async () => {
-    if (!selectedRole?.id || !editForm.name.trim()) return;
+    if (!selectedRole?.id || !form.name.trim()) return;
     setSaving(true);
     try {
       const request = new UpdateRoleRequest({
-        name: editForm.name.trim(),
-        description: editForm.description.trim(),
-        priority: editForm.priority,
-        color: editForm.color,
+        name: form.name.trim(),
+        description: form.description.trim(),
+        priority: form.priority,
+        color: form.color,
         isDefault: selectedRole.isDefault,
         isActive: selectedRole.isActive ?? true,
       });
       await updateRole(selectedRole.id, request);
-      setEditOpen(false);
-      setSelectedRole(null);
+      closeSheet();
       toast.success("Role updated");
       await fetchRoles();
     } catch {
@@ -305,156 +396,163 @@ export function RolesTab() {
     }
   };
 
-  const handleDuplicate = (role: RoleDto) => {
-    setCreateForm({
-      name: `${role.name} (copy)`,
-      description: role.description ?? "",
-      priority: role.priority ?? 100,
-      color: role.color ?? DEFAULT_COLOR,
-      initialPermissions: role.permissions ?? [],
-    });
-    setCreateOpen(true);
-  };
+  const sheetOpen = sheetMode !== null;
+  const isEditing = sheetMode === "edit";
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-white">Roles & Permissions</h2>
-        <Button variant="glass" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Create Role
-        </Button>
-      </div>
+      <AdminPageHeader
+        eyebrow="Admin / Management"
+        title="Roles & Permissions"
+        description="Roles decide what each person can do. Higher priority roles outrank lower ones."
+        actions={
+          <Button variant="default" onClick={openCreate}>
+            <Plus className="size-4" />
+            Create Role
+          </Button>
+        }
+      />
 
       <RegistrationDefaultsSection />
 
-      <Card variant="glass" className="border-white/20">
-        <CardContent className="pt-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="relative flex-1">
-              <Input
-                variant="glass"
-                placeholder="Search roles..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="text-white placeholder:text-white/50"
-              />
-            </div>
-            <Select
-              value={sortBy}
-              onValueChange={(v) =>
-                setSortBy(v as "name" | "priority")
-              }
-            >
-              <SelectTrigger variant="glass" className="w-full sm:w-40 text-white">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent variant="glass">
-                <SelectItem value="priority">Sort by Priority</SelectItem>
-                <SelectItem value="name">Sort by Name</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
+      <AdminToolbar>
+        <AdminSearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder="Search roles"
+        />
+        <Select
+          value={sortBy}
+          onValueChange={(v) => setSortBy(v as "name" | "priority")}
+        >
+          <SelectTrigger
+            variant="glass"
+            aria-label="Sort roles"
+            className="w-full text-white sm:w-48"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent variant="glass">
+            <SelectItem value="priority">Sort by priority</SelectItem>
+            <SelectItem value="name">Sort by name</SelectItem>
+          </SelectContent>
+        </Select>
+      </AdminToolbar>
 
       {loading && (
-        <Card variant="glass" className="border-white/20 overflow-hidden">
+        <div className="overflow-hidden rounded-xl glass-bg">
           <TableRowsSkeleton variant="default" rows={6} />
-        </Card>
+        </div>
       )}
 
       {error && !loading && (
-        <Card variant="glass" className="border-red-500/50">
-          <CardContent className="py-6">
-            <div className="text-center text-red-400">
-              <p className="font-medium">{error}</p>
-              <Button
-                variant="outline"
-                onClick={() => fetchRoles()}
-                className="mt-2"
-              >
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <AdminErrorState message={error} onRetry={() => fetchRoles()} />
       )}
 
-      {!loading && !error && (
-        <div className="space-y-4">
-          {roles.map((role) => {
-            const isExpanded = expandedRoleId === role.id;
-            const effectivePerms = getEffectivePermissions(role);
-            const dirty = isPermissionDirty(role);
-            const savingPerms = permissionSaving === role.id;
-            return (
-              <Card
-                key={role.id}
-                variant="glass"
-                className="border-white/20 overflow-hidden"
-              >
-                <div
-                  className="cursor-pointer p-4"
-                  onClick={() =>
-                    setExpandedRoleId(isExpanded ? null : role.id ?? null)
-                  }
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span
-                        className="rounded-full px-3 py-1 text-sm font-medium text-white"
-                        style={{
-                          backgroundColor: role.color ?? DEFAULT_COLOR,
-                          border: `2px solid ${role.color ?? DEFAULT_COLOR}`,
-                        }}
-                      >
-                        {role.name}
-                      </span>
-                      <span className="text-sm text-white/60">
-                        {role.userCount ?? 0} users
-                      </span>
-                      <span className="rounded bg-white/10 px-2 py-0.5 text-xs text-white/60">
-                        Priority: {role.priority}
-                      </span>
-                    </div>
-                    <div
-                      className="flex items-center gap-2"
-                      onClick={(e) => e.stopPropagation()}
+      {!loading && !error && roles.length === 0 && (
+        <div className="rounded-xl glass-bg">
+          <AdminEmptyState
+            icon={ShieldQuestion}
+            title="No roles found"
+            description={
+              debouncedSearch
+                ? "No role matches that search."
+                : "Roles you add will show up here."
+            }
+          />
+        </div>
+      )}
+
+      {!loading && !error && roles.length > 0 && (
+        <div className="overflow-hidden rounded-xl glass-bg">
+          <ul className="divide-y divide-white/[0.08]">
+            {roles.map((role) => {
+              const roleId = role.id ?? "";
+              const isExpanded = expandedRoleId === role.id;
+              const effectivePerms = getEffectivePermissions(role);
+              const changeCount = countPermissionChanges(role);
+              const savingPerms = permissionSaving === role.id;
+              const panelId = `role-panel-${roleId}`;
+              return (
+                <li key={roleId}>
+                  <div className="flex items-stretch">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-controls={panelId}
+                      onClick={() => {
+                        setExpandedRoleId(isExpanded ? null : role.id ?? null);
+                        setPermissionFilter("");
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-4 px-5 py-4 text-left outline-none transition-colors hover:bg-white/[0.03] focus-visible:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
                     >
+                      <span
+                        className="size-3 shrink-0 rounded-full ring-2 ring-white/20"
+                        style={{ backgroundColor: role.color ?? DEFAULT_COLOR }}
+                        aria-hidden
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-white">{role.name}</span>
+                          {role.isSystemRole && (
+                            <StatusPill tone="neutral" dot={false} icon={Lock}>
+                              System
+                            </StatusPill>
+                          )}
+                          {role.isDefault && (
+                            <StatusPill tone="accent" dot={false}>
+                              Default for new users
+                            </StatusPill>
+                          )}
+                          {role.isActive === false && (
+                            <StatusPill tone="warning">Inactive</StatusPill>
+                          )}
+                        </span>
+                        {role.description && (
+                          <span className="mt-0.5 block truncate text-sm text-white/55">
+                            {role.description}
+                          </span>
+                        )}
+                      </span>
+                      <span className="hidden shrink-0 items-center gap-5 font-mono text-xs tabular-nums text-white/55 md:flex">
+                        <span className="flex items-center gap-1.5" title="Users with this role">
+                          <Users className="size-3.5" aria-hidden />
+                          {(role.userCount ?? 0).toLocaleString()}
+                          <span className="sr-only"> users</span>
+                        </span>
+                        <span title="Permissions granted">
+                          {role.permissions?.length ?? 0} perms
+                        </span>
+                        <span title="Priority">P{role.priority ?? "–"}</span>
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "size-4 shrink-0 text-white/50 transition-transform duration-200",
+                          isExpanded && "rotate-180"
+                        )}
+                        aria-hidden
+                      />
+                    </button>
+                    <div className="flex items-center border-l border-white/[0.06] px-2">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
                             variant="ghost"
                             size="icon-sm"
+                            aria-label={`Actions for ${role.name}`}
                             className="text-white/60 hover:text-white"
                           >
-                            <MoreHorizontal className="h-4 w-4" />
+                            <MoreHorizontal className="size-4" />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent variant="glass">
-                          <DropdownMenuItem
-                            onClick={() => handleDuplicate(role)}
-                            className="text-white"
-                          >
-                            <Copy className="h-4 w-4 mr-2" />
-                            Duplicate
+                        <DropdownMenuContent align="end" variant="glass">
+                          <DropdownMenuItem onClick={() => openEdit(role)}>
+                            <Pencil className="size-4" />
+                            Edit details
                           </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setSelectedRole(role);
-                              setEditForm({
-                                name: role.name ?? "",
-                                description: role.description ?? "",
-                                priority: role.priority ?? 100,
-                                color: role.color ?? DEFAULT_COLOR,
-                              });
-                              setEditOpen(true);
-                            }}
-                            className="text-white"
-                          >
-                            <Pencil className="h-4 w-4 mr-2" />
-                            Edit
+                          <DropdownMenuItem onClick={() => handleDuplicate(role)}>
+                            <Copy className="size-4" />
+                            Duplicate
                           </DropdownMenuItem>
                           {role.canBeDeleted && (
                             <DropdownMenuItem
@@ -464,289 +562,262 @@ export function RolesTab() {
                                 setDeleteOpen(true);
                               }}
                             >
-                              <Trash2 className="h-4 w-4 mr-2" />
+                              <Trash2 className="size-4" />
                               Delete
                             </DropdownMenuItem>
                           )}
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      {isExpanded ? (
-                        <ChevronUp className="h-4 w-4 text-white/60" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4 text-white/60" />
-                      )}
                     </div>
                   </div>
-                  <p className="mt-2 text-sm text-white/80">{role.description}</p>
-                </div>
 
-                {isExpanded && (
-                  <div className="border-t border-white/10 bg-white/5 p-4">
-                    <div className="mb-3 flex items-center justify-between">
-                      <h4 className="flex items-center gap-2 text-sm font-medium text-white">
-                        <Shield className="h-4 w-4" />
-                        Permissions ({effectivePerms.size})
-                      </h4>
-                      {dirty && (
-                        <Button
-                          size="sm"
-                          onClick={() => savePermissions(role)}
-                          disabled={savingPerms}
-                        >
-                          {savingPerms ? "Saving..." : "Save Permissions"}
-                        </Button>
+                  {isExpanded && (
+                    <div
+                      id={panelId}
+                      className="border-t border-white/[0.08] bg-black/15"
+                    >
+                      <div className="flex flex-wrap items-center gap-3 px-5 py-3">
+                        <p className="mr-auto text-sm text-white">
+                          <span className="font-mono tabular-nums">
+                            {effectivePerms.size}
+                          </span>{" "}
+                          of {permissions.length} permissions granted
+                        </p>
+                        <div className="relative w-full sm:w-64">
+                          <Input
+                            variant="glass"
+                            type="search"
+                            aria-label="Filter permissions"
+                            icon={<Search className="size-4" />}
+                            placeholder="Filter permissions"
+                            value={permissionFilter}
+                            onChange={(e) => setPermissionFilter(e.target.value)}
+                            className="h-8 text-white placeholder:text-white/45"
+                          />
+                        </div>
+                      </div>
+
+                      {visiblePermissionGroups.length === 0 ? (
+                        <AdminEmptyState
+                          title="No permissions match"
+                          description="Try a different word."
+                          className="py-8"
+                        />
+                      ) : (
+                        <div className="space-y-5 px-5 pb-5">
+                          {visiblePermissionGroups.map(([category, matching, all]) => {
+                            const grantedInCategory = all.filter((p) =>
+                              effectivePerms.has(p.name ?? "")
+                            ).length;
+                            const allGranted = grantedInCategory === all.length;
+                            return (
+                              <fieldset key={category}>
+                                <div className="mb-2 flex items-center gap-3">
+                                  <legend className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/45">
+                                    {category}
+                                    <span className="ml-2 tabular-nums text-white/30">
+                                      {grantedInCategory}/{all.length}
+                                    </span>
+                                  </legend>
+                                  <span className="h-px flex-1 bg-white/[0.07]" aria-hidden />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCategoryPermissions(role, all, !allGranted)
+                                    }
+                                    className="text-xs text-white/55 transition-colors hover:text-white"
+                                  >
+                                    {allGranted ? "Clear all" : "Grant all"}
+                                  </button>
+                                </div>
+                                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+                                  {matching.map((perm) => {
+                                    const permName = perm.name ?? "";
+                                    const checked = effectivePerms.has(permName);
+                                    return (
+                                      <label
+                                        key={permName}
+                                        className={cn(
+                                          "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors",
+                                          checked
+                                            ? "border-primary/30 bg-primary/10"
+                                            : "border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.06]"
+                                        )}
+                                      >
+                                        <Switch
+                                          checked={checked}
+                                          onCheckedChange={() =>
+                                            togglePermissionLocal(role, permName)
+                                          }
+                                          className="mt-0.5 data-[state=checked]:bg-primary"
+                                        />
+                                        <span className="min-w-0">
+                                          <span className="block break-words text-sm text-white">
+                                            {permName}
+                                          </span>
+                                          {perm.description && (
+                                            <span className="mt-0.5 block text-xs text-white/50">
+                                              {perm.description}
+                                            </span>
+                                          )}
+                                        </span>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              </fieldset>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {changeCount > 0 && (
+                        <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-white/[0.1] bg-neutral-950/70 px-5 py-3 backdrop-blur-md">
+                          <p className="mr-auto flex items-center gap-2 text-xs text-amber-200/90">
+                            <span className="size-1.5 rounded-full bg-amber-300" aria-hidden />
+                            {changeCount} unsaved {changeCount === 1 ? "change" : "changes"}
+                          </p>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => discardPermissions(role)}
+                            disabled={savingPerms}
+                          >
+                            Discard
+                          </Button>
+                          <Button
+                            variant="default"
+                            size="sm"
+                            onClick={() => savePermissions(role)}
+                            disabled={savingPerms}
+                          >
+                            {savingPerms ? "Saving..." : "Save Permissions"}
+                          </Button>
+                        </div>
                       )}
                     </div>
-                    <div className="space-y-4">
-                      {Array.from(groupedPermissions.entries())
-                        .sort(([a], [b]) => a.localeCompare(b))
-                        .map(([category, perms]) => (
-                          <div key={category}>
-                            <div className="mb-2 text-xs font-medium uppercase text-white/50">
-                              {category}
-                            </div>
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                              {perms.map((perm) => {
-                                const permName = perm.name ?? "";
-                                const checked =
-                                  effectivePerms.has(permName);
-                                return (
-                                  <label
-                                    key={permName}
-                                    className="flex cursor-pointer items-center gap-2 rounded bg-white/5 px-2 py-1.5 text-sm"
-                                  >
-                                    <Switch
-                                      checked={checked}
-                                      onCheckedChange={() =>
-                                        togglePermissionLocal(role, permName)
-                                      }
-                                      className="data-[state=checked]:bg-primary"
-                                    />
-                                    <span className="text-white/90">
-                                      {permName}
-                                    </span>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                )}
-              </Card>
-            );
-          })}
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <AdminTableFooter
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalCount={pagination.totalCount}
+            totalPages={pagination.totalPages}
+            noun="roles"
+            onPageChange={(p) => setPagination((prev) => ({ ...prev, page: p }))}
+          />
         </div>
       )}
 
       <Sheet
-        open={createOpen}
+        open={sheetOpen}
         onOpenChange={(open) => {
-          if (open) setCreateOpen(true);
-          else closeCreateSheet();
+          if (!open) closeSheet();
         }}
       >
         <SheetContent side="right" variant="glass" className="sm:max-w-md">
-          <SheetHeader className="pr-10">
-            <SheetTitle>Create Role</SheetTitle>
+          <AdminSheetHeader>
+            <SheetTitle>
+              {isEditing ? `Edit ${selectedRole?.name ?? "role"}` : "Create Role"}
+            </SheetTitle>
             <SheetDescription>
-              Add a new role with name and optional initial permissions.
+              {isEditing
+                ? "Change how this role looks and where it ranks. Permissions are edited on the role itself."
+                : "Name the role, then grant permissions once it exists."}
             </SheetDescription>
-          </SheetHeader>
-          <div className="flex-1 space-y-4 overflow-y-auto px-4">
-            <div>
-              <label className="text-sm font-medium text-white/80">Name</label>
+          </AdminSheetHeader>
+          <AdminSheetBody className="pt-4">
+            {!isEditing && form.initialPermissions.length > 0 && (
+              <AdminNotice tone="info">
+                This role starts with {form.initialPermissions.length} permissions copied
+                from the role you duplicated.
+              </AdminNotice>
+            )}
+            <AdminFormField label="Name">
               <Input
                 variant="glass"
-                value={createForm.name}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, name: e.target.value }))
-                }
-                placeholder="Role name"
-                className="mt-1 text-white placeholder:text-white/50"
+                value={form.name}
+                onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+                placeholder="Curator"
+                className="text-white placeholder:text-white/45"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Description
-              </label>
-              <Input
+            </AdminFormField>
+            <AdminFormField label="Description" optional>
+              <Textarea
                 variant="glass"
-                value={createForm.description}
+                rows={3}
+                value={form.description}
                 onChange={(e) =>
-                  setCreateForm((prev) => ({
-                    ...prev,
-                    description: e.target.value,
-                  }))
+                  setForm((prev) => ({ ...prev, description: e.target.value }))
                 }
-                placeholder="Role description"
-                className="mt-1 text-white placeholder:text-white/50"
+                placeholder="What this role is for"
+                className="text-white placeholder:text-white/45"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">Priority</label>
+            </AdminFormField>
+            <AdminFormField
+              label="Priority"
+              hint="Higher numbers outrank lower ones when two roles disagree."
+            >
               <Input
                 variant="glass"
                 type="number"
-                value={createForm.priority}
+                value={form.priority}
                 onChange={(e) =>
-                  setCreateForm((prev) => ({
+                  setForm((prev) => ({
                     ...prev,
                     priority: parseInt(e.target.value, 10) || 100,
                   }))
                 }
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">Color</label>
-              <div className="mt-1 flex items-center gap-2">
-                <input
-                  type="color"
-                  value={createForm.color}
-                  onChange={(e) =>
-                    setCreateForm((prev) => ({ ...prev, color: e.target.value }))
-                  }
-                  className="h-10 w-10 cursor-pointer rounded border-2 border-white/20 bg-transparent"
-                />
-                <Input
-                  variant="glass"
-                  value={createForm.color}
-                  onChange={(e) =>
-                    setCreateForm((prev) => ({ ...prev, color: e.target.value }))
-                  }
-                  className="flex-1 font-mono text-sm text-white"
-                />
-              </div>
-            </div>
-          </div>
-          <SheetFooter className="sm:flex-row sm:justify-end">
-            <Button variant="glass" onClick={closeCreateSheet} className="text-white">
+            </AdminFormField>
+            <AdminFormField label="Color" hint="Shown next to the role name across the admin panel.">
+              <AdminColorInput
+                value={form.color}
+                fallback={DEFAULT_COLOR}
+                onChange={(color) => setForm((prev) => ({ ...prev, color }))}
+              />
+            </AdminFormField>
+          </AdminSheetBody>
+          <AdminSheetFooter>
+            <Button variant="outline" onClick={closeSheet}>
               Cancel
             </Button>
             <Button
-              variant="glass"
-              onClick={handleCreate}
-              className="text-white"
-              disabled={saving || !createForm.name.trim()}
+              variant="default"
+              onClick={isEditing ? handleUpdate : handleCreate}
+              disabled={saving || !form.name.trim()}
             >
-              {saving ? "Creating..." : "Create Role"}
+              {saving
+                ? isEditing
+                  ? "Saving..."
+                  : "Creating..."
+                : isEditing
+                  ? "Save changes"
+                  : "Create Role"}
             </Button>
-          </SheetFooter>
+          </AdminSheetFooter>
         </SheetContent>
       </Sheet>
-
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent variant="glass">
-          <DialogHeader>
-            <DialogTitle>Edit Role: {selectedRole?.name}</DialogTitle>
-            <DialogDescription>Update role details.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-white/80">Name</label>
-              <Input
-                variant="glass"
-                value={editForm.name}
-                onChange={(e) =>
-                  setEditForm((prev) => ({ ...prev, name: e.target.value }))
-                }
-                placeholder="Role name"
-                className="mt-1 text-white"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Description
-              </label>
-              <Input
-                variant="glass"
-                value={editForm.description}
-                onChange={(e) =>
-                  setEditForm((prev) => ({
-                    ...prev,
-                    description: e.target.value,
-                  }))
-                }
-                placeholder="Role description"
-                className="mt-1 text-white"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">Priority</label>
-              <Input
-                variant="glass"
-                type="number"
-                value={editForm.priority}
-                onChange={(e) =>
-                  setEditForm((prev) => ({
-                    ...prev,
-                    priority: parseInt(e.target.value, 10) || 100,
-                  }))
-                }
-                className="mt-1 text-white"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">Color</label>
-              <div className="mt-1 flex items-center gap-2">
-                <input
-                  type="color"
-                  value={editForm.color}
-                  onChange={(e) =>
-                    setEditForm((prev) => ({ ...prev, color: e.target.value }))
-                  }
-                  className="h-10 w-10 cursor-pointer rounded border-2 border-white/20 bg-transparent"
-                />
-                <Input
-                  variant="glass"
-                  value={editForm.color}
-                  onChange={(e) =>
-                    setEditForm((prev) => ({ ...prev, color: e.target.value }))
-                  }
-                  className="flex-1 text-white font-mono text-sm"
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setEditOpen(false)}
-              className="border-white/20 text-white"
-            >
-              Cancel
-            </Button>
-            <Button onClick={handleUpdate} disabled={saving}>
-              {saving ? "Saving..." : "Save"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent variant="glass">
           <DialogHeader>
             <DialogTitle>Delete Role</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete the role{" "}
-              <strong>{selectedRole?.name}</strong>? This action cannot be undone.
+              Delete <strong>{selectedRole?.name}</strong>? This cannot be undone.
+              {(selectedRole?.userCount ?? 0) > 0 &&
+                ` ${selectedRole?.userCount} ${selectedRole?.userCount === 1 ? "user has" : "users have"} this role.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteOpen(false)}
-              className="border-white/20 text-white"
-            >
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>
               Cancel
             </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={saving}
-            >
+            <Button variant="destructive" onClick={handleDelete} disabled={saving}>
               {saving ? "Deleting..." : "Delete"}
             </Button>
           </DialogFooter>

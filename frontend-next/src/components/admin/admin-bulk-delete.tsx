@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
+import { AdminFormField } from "@/components/admin/kit";
 import {
   Dialog,
   DialogContent,
@@ -79,32 +80,27 @@ export function AdminBulkDeleteDialog({
           </DialogDescription>
         </DialogHeader>
         {step === 1 ? (
-          <div>
-            <label className="text-sm font-medium text-white/80">
-              Confirmation text
-            </label>
+          <AdminFormField label="Confirmation text">
             <Input
               variant="glass"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               placeholder={confirmPhrase}
-              className="mt-1 text-white"
+              className="font-mono text-white"
             />
-          </div>
+          </AdminFormField>
         ) : (
-          <div>
-            <label className="text-sm font-medium text-white/80">
-              Admin password
-            </label>
+          <AdminFormField label="Admin password">
             <Input
               variant="glass"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter admin password"
-              className="mt-1 text-white"
+              autoComplete="current-password"
+              className="text-white"
             />
-          </div>
+          </AdminFormField>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => handleOpenChange(false)}>
@@ -156,17 +152,18 @@ export function BulkDeleteOperationRow({
 
   return (
     <>
-      <div className="flex items-center justify-between py-4 border-t border-white/10 first:border-t-0 first:pt-0">
-        <div>
-          <p className="font-medium text-white">{title}</p>
-          <p className="text-sm text-white/60">{description}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-white/[0.07] py-4 last:border-b-0">
+        <div className="min-w-0 flex-1 basis-64">
+          <p className="text-sm font-medium text-white">{title}</p>
+          <p className="mt-0.5 text-pretty text-[13px] text-white/55">{description}</p>
         </div>
         <Button
           variant="destructive"
+          size="sm"
           onClick={() => setOpen(true)}
-          className="text-white shrink-0 ml-4"
+          className="shrink-0 text-white"
         >
-          <Trash2 className="h-4 w-4 mr-2" />
+          <Trash2 className="size-4" />
           {buttonLabel}
         </Button>
       </div>

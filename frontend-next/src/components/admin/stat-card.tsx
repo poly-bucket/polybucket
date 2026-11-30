@@ -8,6 +8,7 @@ interface StatCardProps {
   icon: LucideIcon;
   value: React.ReactNode;
   label: string;
+  hint?: React.ReactNode;
   colorClass?: string;
   className?: string;
 }
@@ -16,21 +17,27 @@ export function StatCard({
   icon: Icon,
   value,
   label,
-  colorClass = "text-blue-400",
+  hint,
+  colorClass = "text-sky-300",
   className,
 }: StatCardProps) {
   return (
     <div
       className={cn(
-        "rounded-lg border border-white/10 glass-bg p-4",
+        "relative min-w-0 overflow-hidden rounded-xl glass-bg p-4",
         className
       )}
     >
-      <div className="mb-2 flex items-center space-x-2">
-        <Icon className={cn("h-5 w-5", colorClass)} />
-        <div className={cn("text-2xl font-bold", colorClass)}>{value}</div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="truncate font-mono text-[11px] uppercase tracking-[0.14em] text-white/50">
+          {label}
+        </p>
+        <Icon className={cn("size-4 shrink-0", colorClass)} aria-hidden />
       </div>
-      <div className="text-sm text-white/60">{label}</div>
+      <p className="mt-3 truncate text-3xl font-semibold tabular-nums tracking-tight text-white">
+        {value}
+      </p>
+      {hint && <p className="mt-1 truncate text-xs text-white/50">{hint}</p>}
     </div>
   );
 }

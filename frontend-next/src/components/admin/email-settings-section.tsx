@@ -3,14 +3,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Eye, Lock, Mail, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { SettingsSection } from "@/components/settings/settings-section";
-import { SettingsToggle } from "@/components/settings/settings-toggle";
-import { SettingsField } from "@/components/settings/settings-field";
-import { SettingsFooter } from "@/components/settings/settings-footer";
+import {
+  AdminErrorState,
+  AdminField,
+  AdminNotice,
+  AdminSection,
+  AdminSectionFooter,
+  AdminSectionSkeleton,
+  AdminSubheading,
+  AdminToggle,
+  StatusPill,
+} from "@/components/admin/kit";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
 import { Badge } from "@/components/ui/badge";
-import { ProfileSettingsFormSkeleton } from "@/components/ui/skeletons";
 import {
   Select,
   SelectContent,
@@ -249,15 +255,10 @@ export function EmailSettingsSection({
   };
 
   if (loading || !form) {
-    return (
-      <SettingsSection title={title} description={description}>
-        {error ? (
-          <div className="py-6 text-center text-red-400">{error}</div>
-        ) : (
-          <ProfileSettingsFormSkeleton />
-        )}
-      </SettingsSection>
-    );
+    if (error) {
+      return <AdminErrorState message={error} onRetry={load} />;
+    }
+    return <AdminSectionSkeleton rows={5} />;
   }
 
   const smtpEnabled = form.transport === "Smtp";
@@ -273,45 +274,46 @@ export function EmailSettingsSection({
     : null;
 
   return (
-    <SettingsSection title={title} description={description}>
-      {error && (
-        <div
-          role="alert"
-          className="mb-3 rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-3 text-sm text-red-400"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        {settings?.isConfigured ? (
-          <Badge className="bg-emerald-500/20 text-emerald-300">Delivering email</Badge>
+    <AdminSection
+      icon={Mail}
+      title={title}
+      description={description}
+      status={
+        settings?.isConfigured ? (
+          <StatusPill tone="success">Delivering email</StatusPill>
         ) : (
-          <Badge className="bg-white/10 text-white/70">
+          <StatusPill tone={form.transport === "Disabled" ? "neutral" : "warning"}>
             {form.transport === "Disabled" ? "Email disabled" : "Needs attention"}
-          </Badge>
+          </StatusPill>
+        )
+      }
+    >
+      <div className="space-y-3 pt-4">
+        {error && <AdminNotice tone="danger">{error}</AdminNotice>}
+
+        {managed.size > 0 && (
+          <AdminNotice tone="info">
+            Some fields are set through environment variables (the Email__* settings) and
+            can only be changed there.
+          </AdminNotice>
         )}
-        <span className="text-white/60">
+
+        {settings && settings.validationErrors.length > 0 && !dirty && (
+          <AdminNotice tone="warning" title="Fix these before email can send">
+            <ul className="list-disc space-y-0.5 pl-4">
+              {settings.validationErrors.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          </AdminNotice>
+        )}
+
+        <p className="text-xs text-white/50">
           {lastTest ? `Last successful test: ${lastTest}` : "No successful test yet"}
-        </span>
+        </p>
       </div>
 
-      {managed.size > 0 && (
-        <p className="mb-3 text-xs text-white/60">
-          Some fields are set through environment variables (the Email__* settings) and
-          can only be changed there.
-        </p>
-      )}
-
-      {settings && settings.validationErrors.length > 0 && !dirty && (
-        <ul className="mb-3 list-disc pl-5 text-sm text-amber-300">
-          {settings.validationErrors.map((message) => (
-            <li key={message}>{message}</li>
-          ))}
-        </ul>
-      )}
-
-      <SettingsField label="Delivery method" description="Log only writes emails to the server log instead of sending them">
+      <AdminField label="Delivery method" description="Log only writes emails to the server log instead of sending them">
         <div className="flex items-center">
           <Select
             value={form.transport}
@@ -331,11 +333,11 @@ export function EmailSettingsSection({
           </Select>
           {managedBadge("transport")}
         </div>
-      </SettingsField>
+      </AdminField>
 
       {smtpEnabled && (
         <>
-          <SettingsField label="Provider preset" description="Fills in the host, port, and security mode">
+          <AdminField label="Provider preset" description="Fills in the host, port, and security mode">
             <Select onValueChange={applyPreset}>
               <SelectTrigger variant="glass" aria-label="Provider preset">
                 <SelectValue placeholder="Choose a provider (optional)" />
@@ -349,9 +351,9 @@ export function EmailSettingsSection({
               </SelectContent>
             </Select>
             {presetHint && <p className="mt-2 text-xs text-white/60">{presetHint}</p>}
-          </SettingsField>
+          </AdminField>
 
-          <SettingsField label="SMTP host">
+          <AdminField label="SMTP host">
             <div className="flex items-center">
               <Input
                 variant="glass"
@@ -364,9 +366,9 @@ export function EmailSettingsSection({
               />
               {managedBadge("smtpHost")}
             </div>
-          </SettingsField>
+          </AdminField>
 
-          <SettingsField label="SMTP port">
+          <AdminField label="SMTP port">
             <div className="flex items-center">
               <Input
                 variant="glass"
@@ -379,9 +381,9 @@ export function EmailSettingsSection({
               />
               {managedBadge("smtpPort")}
             </div>
-          </SettingsField>
+          </AdminField>
 
-          <SettingsField label="Connection security">
+          <AdminField label="Connection security">
             <div className="flex items-center">
               <Select
                 value={form.smtpSecurity}
@@ -401,9 +403,9 @@ export function EmailSettingsSection({
               </Select>
               {managedBadge("smtpSecurity")}
             </div>
-          </SettingsField>
+          </AdminField>
 
-          <SettingsField label="SMTP username">
+          <AdminField label="SMTP username">
             <div className="flex items-center">
               <Input
                 variant="glass"
@@ -417,9 +419,9 @@ export function EmailSettingsSection({
               />
               {managedBadge("smtpUsername")}
             </div>
-          </SettingsField>
+          </AdminField>
 
-          <SettingsField
+          <AdminField
             label="SMTP password"
             description={
               settings?.hasPassword
@@ -451,9 +453,9 @@ export function EmailSettingsSection({
                 </Button>
               )}
             </div>
-          </SettingsField>
+          </AdminField>
 
-          <SettingsToggle
+          <AdminToggle
             label="Allow invalid TLS certificates"
             description="Only for internal relays with self-signed certificates"
             checked={form.allowInvalidCertificates}
@@ -465,7 +467,7 @@ export function EmailSettingsSection({
 
       {form.transport !== "Disabled" && (
         <>
-          <SettingsField label="From address">
+          <AdminField label="From address">
             <div className="flex items-center">
               <Input
                 variant="glass"
@@ -479,9 +481,9 @@ export function EmailSettingsSection({
               />
               {managedBadge("fromAddress")}
             </div>
-          </SettingsField>
+          </AdminField>
 
-          <SettingsField label="From name">
+          <AdminField label="From name">
             <div className="flex items-center">
               <Input
                 variant="glass"
@@ -494,9 +496,9 @@ export function EmailSettingsSection({
               />
               {managedBadge("fromName")}
             </div>
-          </SettingsField>
+          </AdminField>
 
-          <SettingsField label="Reply-To address" description="Optional; where replies to automated emails go">
+          <AdminField label="Reply-To address" description="Optional; where replies to automated emails go">
             <div className="flex items-center">
               <Input
                 variant="glass"
@@ -509,9 +511,9 @@ export function EmailSettingsSection({
               />
               {managedBadge("replyTo")}
             </div>
-          </SettingsField>
+          </AdminField>
 
-          <SettingsField
+          <AdminField
             label="Public site URL"
             description="Used to build links in emails, for example https://models.example.com"
           >
@@ -528,12 +530,12 @@ export function EmailSettingsSection({
               />
               {managedBadge("publicBaseUrl")}
             </div>
-          </SettingsField>
+          </AdminField>
         </>
       )}
 
       {showRequireVerification && (
-        <SettingsToggle
+        <AdminToggle
           label="Require email verification"
           description="New accounts must confirm their address. Needs a successful test email in the last 24 hours."
           checked={form.requireEmailVerification}
@@ -542,7 +544,7 @@ export function EmailSettingsSection({
         />
       )}
 
-      <SettingsFooter
+      <AdminSectionFooter
         onSave={save}
         onCancel={() => {
           if (settings) setForm(toEmailForm(settings));
@@ -553,7 +555,8 @@ export function EmailSettingsSection({
       />
 
       {form.transport !== "Disabled" && (
-        <div className="space-y-3 pt-4">
+        <div className="space-y-3">
+          <AdminSubheading className="mt-2">Send a test</AdminSubheading>
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-[240px] flex-1">
               <label htmlFor="email-test-recipient" className="text-sm font-medium text-white">
@@ -584,7 +587,7 @@ export function EmailSettingsSection({
               className="rounded-lg border border-white/10 bg-white/5 p-3"
               aria-label="Email test results"
             >
-              <p className={testResult.success ? "text-emerald-300" : "text-red-400"}>
+              <p className={testResult.success ? "text-emerald-300" : "text-red-300"}>
                 {testResult.message}
               </p>
               <ol className="mt-2 space-y-1 text-sm">
@@ -610,7 +613,8 @@ export function EmailSettingsSection({
       )}
 
       {showTemplatePreview && (
-        <div className="space-y-3 border-t border-white/10 pt-4 mt-4">
+        <div className="space-y-3">
+          <AdminSubheading className="mt-4">Preview templates</AdminSubheading>
           <div className="flex flex-wrap items-center gap-3">
             <Select value={previewKey} onValueChange={(v) => setPreviewKey(v as EmailTemplateKey)}>
               <SelectTrigger variant="glass" aria-label="Template to preview" className="w-[240px]">
@@ -644,6 +648,6 @@ export function EmailSettingsSection({
           )}
         </div>
       )}
-    </SettingsSection>
+    </AdminSection>
   );
 }

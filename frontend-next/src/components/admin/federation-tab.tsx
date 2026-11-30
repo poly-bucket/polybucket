@@ -1,12 +1,28 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Activity, Link2 } from "lucide-react";
-import { SettingsSection } from "@/components/settings/settings-section";
+import { Plus, Pencil, Trash2, Activity, Handshake, Link2, Network } from "lucide-react";
+import {
+  AdminEmptyState,
+  AdminErrorState,
+  AdminFormField,
+  AdminNotice,
+  AdminPageHeader,
+  AdminSection,
+  AdminTabs,
+  AdminTabsContent,
+  AdminTabsList,
+  AdminTabsTrigger,
+  AdminToggle,
+  StatusPill,
+  adminTableCellClass,
+  adminTableHeadClass,
+  adminTableRowClass,
+  type AdminTone,
+} from "@/components/admin/kit";
+import { useTabParam } from "@/lib/hooks/use-tab-param";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
-import { Switch } from "@/components/primitives/switch";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/primitives/tabs";
 import {
   Dialog,
   DialogContent,
@@ -38,18 +54,16 @@ import { FederationInstanceSection } from "./federation-instance-section";
 
 const HEALTH_COOLDOWN_MS = 10000;
 
-function statusBadgeClass(status?: string): string {
+function statusTone(status?: string): AdminTone {
   switch (status?.toLowerCase()) {
     case "active":
-      return "bg-green-500/20 text-green-400";
+      return "success";
     case "pending":
-      return "bg-yellow-500/20 text-yellow-400";
+      return "warning";
     case "error":
-      return "bg-red-500/20 text-red-400";
-    case "disabled":
-      return "bg-white/10 text-white/60";
+      return "danger";
     default:
-      return "bg-white/10 text-white/60";
+      return "neutral";
   }
 }
 
@@ -179,90 +193,86 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
   const list = instances ?? [];
 
   return (
-    <SettingsSection
+    <AdminSection
+      icon={Network}
       title="Federated Instances"
       description="Manage connected federation instances"
-    >
-      {!federationEnabled && (
-        <p className="text-sm text-white/60 mb-4">
-          Enable federation above to add or change peer instances.
-        </p>
-      )}
-      {error && (
-        <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-3 text-red-400 mb-4">
-          {error}
-        </div>
-      )}
-
-      <div className="flex justify-end mb-4">
+      actions={
         <Button
-          variant="glass"
+          variant="default"
+          size="sm"
           onClick={() => setAddOpen(true)}
           disabled={!federationEnabled}
         >
-          <Plus className="h-4 w-4 mr-2" />
+          <Plus className="size-4" />
           Add Instance
         </Button>
-      </div>
+      }
+      bodyClassName="space-y-4 pt-4"
+    >
+      {!federationEnabled && (
+        <AdminNotice tone="info">
+          Enable federation above to add or change peer instances.
+        </AdminNotice>
+      )}
+      {error && <AdminErrorState message={error} onRetry={refetch} />}
 
       {isLoading ? (
         <TableRowsSkeleton variant="default" rows={5} />
       ) : list.length === 0 ? (
-        <div className="rounded-lg border border-white/10 glass-bg p-8 text-center text-white/60">
-          No federated instances. Add one to enable federation.
+        <div className="rounded-xl border border-dashed border-white/15">
+          <AdminEmptyState
+            icon={Network}
+            title="No federated instances"
+            description="Add a peer instance to share catalogs with another PolyBucket server."
+          />
         </div>
       ) : (
-        <div className="rounded-lg border border-white/10 overflow-hidden">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-white/10 bg-white/5">
-                <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                  Name
-                </th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                  Base URL
-                </th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                  Status
-                </th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                  Last Sync
-                </th>
-                <th className="text-right py-3 px-4 text-sm font-medium text-white/80">
-                  Actions
+        <div className="overflow-x-auto rounded-xl border border-white/10 bg-black/10">
+          <table className="w-full text-sm">
+            <thead className="bg-black/15">
+              <tr className="border-b border-white/[0.08]">
+                <th className={adminTableHeadClass}>Name</th>
+                <th className={adminTableHeadClass}>Base URL</th>
+                <th className={adminTableHeadClass}>Status</th>
+                <th className={adminTableHeadClass}>Last Sync</th>
+                <th className={`${adminTableHeadClass} text-right`}>
+                  <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
             <tbody>
               {list.map((inst) => (
-                <tr
-                  key={inst.id}
-                  className="border-b border-white/5 hover:bg-white/5"
-                >
-                  <td className="py-3 px-4 text-white">{inst.name}</td>
-                  <td className="py-3 px-4 text-white/80 font-mono text-sm">
+                <tr key={inst.id} className={adminTableRowClass}>
+                  <td className={`${adminTableCellClass} font-medium text-white`}>
+                    {inst.name}
+                  </td>
+                  <td className={`${adminTableCellClass} font-mono text-sm text-white/75`}>
                     {inst.baseUrl}
                   </td>
-                  <td className="py-3 px-4">
-                    <span
-                      className={`rounded px-2 py-1 text-xs ${statusBadgeClass(
-                        inst.isEnabled === false ? "disabled" : inst.status
-                      )}`}
+                  <td className={adminTableCellClass}>
+                    <StatusPill
+                      tone={
+                        inst.isEnabled === false
+                          ? "neutral"
+                          : statusTone(inst.status)
+                      }
                     >
                       {inst.isEnabled === false
                         ? "Disabled"
                         : inst.status ?? "Unknown"}
-                    </span>
+                    </StatusPill>
                   </td>
-                  <td className="py-3 px-4 text-white/60 text-sm">
+                  <td className={`${adminTableCellClass} text-sm text-white/55`}>
                     {formatDate(inst.lastSyncAt)}
                   </td>
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex justify-end gap-2">
+                  <td className={`${adminTableCellClass} text-right`}>
+                    <div className="flex justify-end gap-1">
                       <Button
                         variant="ghost"
                         size="icon"
                         title="Health check"
+                        aria-label={`Check health of ${inst.name}`}
                         onClick={() => runHealthCheck(inst)}
                         disabled={
                           healthInstanceId === inst.id ||
@@ -275,6 +285,7 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label={`Edit ${inst.name}`}
                         onClick={() => openEdit(inst)}
                         disabled={!federationEnabled}
                         className="text-white/80 hover:text-white"
@@ -284,6 +295,7 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label={`Delete ${inst.name}`}
                         onClick={() => setDeleteTarget(inst)}
                         disabled={!federationEnabled}
                         className="text-red-400 hover:text-red-300"
@@ -308,63 +320,50 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-white/80">Name</label>
-              <Input
+            <AdminFormField label="Name">
+<Input
                 variant="glass"
                 value={addForm.name}
                 onChange={(e) => setAddForm((p) => ({ ...p, name: e.target.value }))}
                 placeholder="Instance name"
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Base URL
-              </label>
-              <Input
+</AdminFormField>
+            <AdminFormField label="Base URL">
+<Input
                 variant="glass"
                 value={addForm.baseUrl}
                 onChange={(e) =>
                   setAddForm((p) => ({ ...p, baseUrl: e.target.value }))
                 }
                 placeholder="https://example.com"
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Description
-              </label>
-              <Input
+</AdminFormField>
+            <AdminFormField label="Description">
+<Input
                 variant="glass"
                 value={addForm.description}
                 onChange={(e) =>
                   setAddForm((p) => ({ ...p, description: e.target.value }))
                 }
                 placeholder="Optional"
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Public Key
-              </label>
-              <Input
+</AdminFormField>
+            <AdminFormField label="Public Key">
+<Input
                 variant="glass"
                 value={addForm.publicKey}
                 onChange={(e) =>
                   setAddForm((p) => ({ ...p, publicKey: e.target.value }))
                 }
                 placeholder="Optional"
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Shared Secret
-              </label>
-              <Input
+</AdminFormField>
+            <AdminFormField label="Shared Secret">
+<Input
                 variant="glass"
                 type="password"
                 value={addForm.sharedSecret}
@@ -372,25 +371,23 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                   setAddForm((p) => ({ ...p, sharedSecret: e.target.value }))
                 }
                 placeholder="Write-only, never displayed"
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch
-                checked={addForm.isEnabled}
-                onCheckedChange={(v: boolean) =>
-                  setAddForm((p) => ({ ...p, isEnabled: v }))
-                }
-              />
-              <label className="text-sm text-white/80">Enabled</label>
-            </div>
+</AdminFormField>
+            <AdminToggle
+              label="Enabled"
+              checked={addForm.isEnabled}
+              onCheckedChange={(v: boolean) =>
+                setAddForm((p) => ({ ...p, isEnabled: v }))
+              }
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddOpen(false)}>
               Cancel
             </Button>
             <Button
-              variant="glass"
+              variant="default"
               onClick={handleCreate}
               disabled={
                 createMutation.isLoading ||
@@ -416,59 +413,50 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-white/80">Name</label>
-              <Input
+            <AdminFormField label="Name">
+<Input
                 variant="glass"
                 value={editForm.name}
                 onChange={(e) =>
                   setEditForm((p) => ({ ...p, name: e.target.value }))
                 }
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Base URL
-              </label>
-              <Input
+</AdminFormField>
+            <AdminFormField label="Base URL">
+<Input
                 variant="glass"
                 value={editForm.baseUrl}
                 onChange={(e) =>
                   setEditForm((p) => ({ ...p, baseUrl: e.target.value }))
                 }
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Description
-              </label>
-              <Input
+</AdminFormField>
+            <AdminFormField label="Description">
+<Input
                 variant="glass"
                 value={editForm.description}
                 onChange={(e) =>
                   setEditForm((p) => ({ ...p, description: e.target.value }))
                 }
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch
-                checked={editForm.isEnabled}
-                onCheckedChange={(v: boolean) =>
-                  setEditForm((p) => ({ ...p, isEnabled: v }))
-                }
-              />
-              <label className="text-sm text-white/80">Enabled</label>
-            </div>
+</AdminFormField>
+            <AdminToggle
+              label="Enabled"
+              checked={editForm.isEnabled}
+              onCheckedChange={(v: boolean) =>
+                setEditForm((p) => ({ ...p, isEnabled: v }))
+              }
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditTarget(null)}>
               Cancel
             </Button>
             <Button
-              variant="glass"
+              variant="default"
               onClick={handleUpdate}
               disabled={updateMutation.isLoading}
             >
@@ -503,7 +491,7 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </SettingsSection>
+    </AdminSection>
   );
 }
 
@@ -537,34 +525,35 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
   };
 
   return (
-    <SettingsSection
+    <AdminSection
+      icon={Handshake}
       title="Handshakes"
       description="Initiate federation handshakes with remote instances"
-    >
-      {!federationEnabled && (
-        <p className="text-sm text-white/60 mb-4">
-          Enable federation above to initiate handshakes.
-        </p>
-      )}
-      <div className="flex justify-end mb-4">
+      actions={
         <Button
-          variant="glass"
+          variant="default"
+          size="sm"
           onClick={() => setInitiateOpen(true)}
           disabled={!federationEnabled}
         >
-          <Link2 className="h-4 w-4 mr-2" />
+          <Link2 className="size-4" />
           Initiate Handshake
         </Button>
-      </div>
+      }
+      bodyClassName="space-y-4 pt-4"
+    >
+      {!federationEnabled && (
+        <AdminNotice tone="info">
+          Enable federation above to initiate handshakes.
+        </AdminNotice>
+      )}
 
-      <div className="rounded-lg border border-white/10 glass-bg p-6 text-center text-white/60">
-        <p className="mb-2">
-          Handshake history is not yet available. Initiate a handshake to connect
-          with a remote instance.
-        </p>
-        <p className="text-sm text-white/40">
-          Provide the remote instance base URL and name to begin.
-        </p>
+      <div className="rounded-xl border border-dashed border-white/15">
+        <AdminEmptyState
+          icon={Handshake}
+          title="Handshake history is not available yet"
+          description="Initiate a handshake with the remote instance base URL and name to connect."
+        />
       </div>
 
       <Dialog open={initiateOpen} onOpenChange={setInitiateOpen}>
@@ -577,37 +566,31 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Remote instance URL
-              </label>
-              <Input
+            <AdminFormField label="Remote instance URL">
+<Input
                 variant="glass"
                 value={remoteUrl}
                 onChange={(e) => setRemoteUrl(e.target.value)}
                 placeholder="https://remote.example.com"
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Remote instance name
-              </label>
-              <Input
+</AdminFormField>
+            <AdminFormField label="Remote instance name">
+<Input
                 variant="glass"
                 value={remoteName}
                 onChange={(e) => setRemoteName(e.target.value)}
                 placeholder="Optional"
-                className="mt-1 text-white"
+                className="text-white"
               />
-            </div>
+</AdminFormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setInitiateOpen(false)}>
               Cancel
             </Button>
             <Button
-              variant="glass"
+              variant="default"
               onClick={handleInitiate}
               disabled={initiating || !remoteUrl.trim()}
             >
@@ -616,37 +599,42 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </SettingsSection>
+    </AdminSection>
   );
 }
 
+const FEDERATION_TABS = ["instances", "handshakes"] as const;
+
 export function FederationTab() {
   const [federationEnabled, setFederationEnabled] = useState(false);
+  const [activeTab, setActiveTab] = useTabParam("instances", FEDERATION_TABS);
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-white">Federation</h2>
-
-      <FederationInstanceSection
-        onFederationEnabledChange={setFederationEnabled}
+    <div className="min-w-0">
+      <AdminPageHeader
+        eyebrow="Admin / Network"
+        title="Federation"
+        description="Connect this instance to other PolyBucket servers and share catalogs."
       />
 
-      <Tabs defaultValue="instances" className="w-full">
-        <TabsList variant="glass">
-          <TabsTrigger variant="glass" value="instances">
-            Instances
-          </TabsTrigger>
-          <TabsTrigger variant="glass" value="handshakes">
-            Handshakes
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent variant="glass" value="instances">
+      <div className="mb-6">
+        <FederationInstanceSection
+          onFederationEnabledChange={setFederationEnabled}
+        />
+      </div>
+
+      <AdminTabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <AdminTabsList aria-label="Federation sections">
+          <AdminTabsTrigger value="instances">Instances</AdminTabsTrigger>
+          <AdminTabsTrigger value="handshakes">Handshakes</AdminTabsTrigger>
+        </AdminTabsList>
+        <AdminTabsContent value="instances">
           <InstancesTab federationEnabled={federationEnabled} />
-        </TabsContent>
-        <TabsContent variant="glass" value="handshakes">
+        </AdminTabsContent>
+        <AdminTabsContent value="handshakes">
           <HandshakesTab federationEnabled={federationEnabled} />
-        </TabsContent>
-      </Tabs>
+        </AdminTabsContent>
+      </AdminTabs>
     </div>
   );
 }

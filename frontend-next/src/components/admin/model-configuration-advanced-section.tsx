@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/primitives/button";
-import { SettingsToggle } from "@/components/settings/settings-toggle";
+import { AdminToggle } from "@/components/admin/kit";
 import type { ModelConfigurationSettingsData } from "@/lib/api/client";
 
 type ToggleDef = {
@@ -64,7 +64,7 @@ export function ModelConfigurationAdvancedSection({
       {open && (
         <div className="space-y-4">
           {ENFORCED_TOGGLES.map(({ key, label, description }) => (
-            <SettingsToggle
+            <AdminToggle
               key={key}
               label={label}
               description={description}

@@ -1,22 +1,74 @@
 "use client";
 
+import Link from "next/link";
 import {
-  FileIcon,
+  Box,
+  Boxes,
+  Files,
   HardDrive,
-  TrendingUp,
-  Eye,
-  EyeOff,
-  List,
-  CloudUpload,
+  PieChart,
+  RefreshCw,
+  Trophy,
+  Upload,
+  Clock,
+  ShieldAlert,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/primitives/card";
-import { StatCard } from "@/components/admin/stat-card";
 import { Button } from "@/components/primitives/button";
+import { StatCard } from "@/components/admin/stat-card";
+import { SetupChecklist } from "@/components/admin/setup-checklist";
+import {
+  AdminEmptyState,
+  AdminErrorState,
+  AdminNotice,
+  AdminPageHeader,
+  AdminSection,
+} from "@/components/admin/kit";
 import { DashboardSkeleton } from "@/components/ui/skeletons";
 import { useAdminQuery } from "@/lib/hooks/use-admin-query";
 import { formatDate } from "@/lib/utils/format";
 import { getAdminModelStatistics } from "@/lib/services/adminService";
-import type { GetAdminModelStatisticsResponse } from "@/lib/api/client";
+import { cn } from "@/lib/utils";
+
+const PAGE_HEADER = {
+  eyebrow: "Admin / Overview",
+  title: "Analytics Dashboard",
+  description: "How your library is growing and what needs your attention.",
+};
+
+interface VisibilitySlice {
+  key: string;
+  label: string;
+  count: number;
+  bar: string;
+  dot: string;
+}
+
+function percentOf(part: number, total: number): number {
+  if (total <= 0) return 0;
+  return (part / total) * 100;
+}
+
+function Definition({
+  term,
+  children,
+  hint,
+}: {
+  term: string;
+  children: React.ReactNode;
+  hint?: string;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-3">
+      <dt className="min-w-0">
+        <span className="text-sm text-white/80">{term}</span>
+        {hint && <span className="block text-xs text-white/45">{hint}</span>}
+      </dt>
+      <dd className="shrink-0 text-right text-sm font-medium tabular-nums text-white">
+        {children}
+      </dd>
+    </div>
+  );
+}
 
 export function DashboardTab() {
   const { data: statistics, isLoading, error, refetch } = useAdminQuery(
@@ -28,228 +80,311 @@ export function DashboardTab() {
     return <DashboardSkeleton />;
   }
 
+  const refreshButton = (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => refetch()}
+      aria-label="Refresh statistics"
+    >
+      <RefreshCw className="size-4" />
+      Refresh
+    </Button>
+  );
+
   if (error) {
     return (
       <div className="space-y-6">
-        <h2 className="text-2xl font-bold text-white">Analytics Dashboard</h2>
-        <Card variant="glass" className="border-white/20">
-          <CardContent className="py-6">
-            <div className="text-center text-red-400">
-              <p className="text-lg font-medium">{error}</p>
-              <Button
-                variant="outline"
-                onClick={() => refetch()}
-                className="mt-2"
-              >
-                Retry
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <AdminPageHeader {...PAGE_HEADER} />
+        <AdminErrorState message={error} onRetry={() => refetch()} />
       </div>
     );
   }
 
+  const totalModels = statistics?.totalModels ?? 0;
+  const slices: VisibilitySlice[] = [
+    {
+      key: "public",
+      label: "Public",
+      count: statistics?.publicModels ?? 0,
+      bar: "bg-emerald-400",
+      dot: "bg-emerald-400",
+    },
+    {
+      key: "unlisted",
+      label: "Unlisted",
+      count: statistics?.unlistedModels ?? 0,
+      bar: "bg-amber-300",
+      dot: "bg-amber-300",
+    },
+    {
+      key: "private",
+      label: "Private",
+      count: statistics?.privateModels ?? 0,
+      bar: "bg-sky-400",
+      dot: "bg-sky-400",
+    },
+  ];
+  const visibilityTotal = slices.reduce((sum, s) => sum + s.count, 0);
+  const pendingReview = statistics?.pendingReviewModels ?? 0;
+  const flagged = statistics?.flaggedModels ?? 0;
+  const aiGenerated = statistics?.aiGeneratedModels ?? 0;
+  const topUploaders = statistics?.topUploaders?.slice(0, 5) ?? [];
+  const fileTypes = statistics?.fileTypeDistribution?.slice(0, 8) ?? [];
+  const maxUploads = Math.max(1, ...topUploaders.map((u) => u.modelCount ?? 0));
+
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-white">Analytics Dashboard</h2>
+      <AdminPageHeader {...PAGE_HEADER} actions={refreshButton} />
 
-      <Card variant="glass" className="border-white/20">
-        <CardHeader>
-          <CardTitle className="text-white">Model Statistics Overview</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard
-              icon={FileIcon}
-              value={statistics?.totalModels?.toLocaleString() ?? 0}
-              label="Total Models"
-              colorClass="text-blue-400"
-            />
-            <StatCard
-              icon={HardDrive}
-              value={statistics?.totalFileSizeFormatted ?? "0 B"}
-              label="Total Storage Used"
-              colorClass="text-green-400"
-            />
-            <StatCard
-              icon={FileIcon}
-              value={statistics?.totalFiles?.toLocaleString() ?? 0}
-              label="Total Files"
-              colorClass="text-purple-400"
-            />
-            <StatCard
-              icon={TrendingUp}
-              value={statistics?.averageFilesPerModel?.toFixed(1) ?? "0"}
-              label="Avg Files/Model"
-              colorClass="text-orange-400"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card variant="glass" className="border-white/20">
-          <CardHeader>
-            <CardTitle className="text-white">Model Distribution</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <div className="flex justify-between items-center p-3 rounded-lg bg-white/5">
-                <div className="flex items-center space-x-2">
-                  <Eye className="h-4 w-4 text-green-400" />
-                  <span className="text-white">Public Models</span>
-                </div>
-                <span className="text-lg font-semibold text-green-400">
-                  {statistics?.publicModels ?? 0}
-                </span>
-              </div>
-              <div className="flex justify-between items-center p-3 rounded-lg bg-white/5">
-                <div className="flex items-center space-x-2">
-                  <EyeOff className="h-4 w-4 text-blue-400" />
-                  <span className="text-white">Private Models</span>
-                </div>
-                <span className="text-lg font-semibold text-blue-400">
-                  {statistics?.privateModels ?? 0}
-                </span>
-              </div>
-              <div className="flex justify-between items-center p-3 rounded-lg bg-white/5">
-                <div className="flex items-center space-x-2">
-                  <List className="h-4 w-4 text-yellow-400" />
-                  <span className="text-white">Unlisted Models</span>
-                </div>
-                <span className="text-lg font-semibold text-yellow-400">
-                  {statistics?.unlistedModels ?? 0}
-                </span>
-              </div>
-              <div className="flex justify-between items-center p-3 rounded-lg bg-white/5">
-                <div className="flex items-center space-x-2">
-                  <CloudUpload className="h-4 w-4 text-red-400" />
-                  <span className="text-white">AI Generated</span>
-                </div>
-                <span className="text-lg font-semibold text-red-400">
-                  {statistics?.aiGeneratedModels ?? 0}
-                </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card variant="glass" className="border-white/20">
-          <CardHeader>
-            <CardTitle className="text-white">Recent Activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-lg bg-white/5">
-                <div>
-                  <div className="text-white font-medium">Last Model Uploaded</div>
-                  <div className="text-sm text-white/60">
-                    {formatDate(statistics?.lastModelUploaded)}
-                  </div>
-                </div>
-                <span className="text-sm text-white/40">Upload</span>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-lg bg-white/5">
-                <div>
-                  <div className="text-white font-medium">Last Model Updated</div>
-                  <div className="text-sm text-white/60">
-                    {formatDate(statistics?.lastModelUpdated)}
-                  </div>
-                </div>
-                <span className="text-sm text-white/40">Update</span>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-lg bg-white/5">
-                <div>
-                  <div className="text-white font-medium">Average File Size</div>
-                  <div className="text-sm text-white/60">
-                    {statistics?.averageFileSizeMB?.toFixed(2) ?? "0"} MB
-                  </div>
-                </div>
-                <span className="text-sm text-white/40">Size</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {statistics?.topUploaders && statistics.topUploaders.length > 0 && (
-        <Card variant="glass" className="border-white/20">
-          <CardHeader>
-            <CardTitle className="text-white">Top Uploaders</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {statistics.topUploaders.slice(0, 5).map((uploader, index) => (
-                <div
-                  key={uploader.userId}
-                  className="flex items-center justify-between p-3 rounded-lg bg-white/5"
-                >
-                  <div className="flex items-center space-x-3">
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500 text-sm font-bold text-white">
-                      {index + 1}
-                    </div>
-                    <div>
-                      <div className="font-medium text-white">
-                        {uploader.username}
-                      </div>
-                      <div className="text-sm text-white/60">
-                        {uploader.modelCount} models
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-sm text-white/40">
-                    {uploader.totalFileSizeFormatted}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+      {(pendingReview > 0 || flagged > 0) && (
+        <AdminNotice
+          tone="warning"
+          title="Moderation needs attention"
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link href="/moderation/models">Open model queue</Link>
+            </Button>
+          }
+        >
+          {[
+            pendingReview > 0 &&
+              `${pendingReview.toLocaleString()} ${pendingReview === 1 ? "model is" : "models are"} waiting for review`,
+            flagged > 0 &&
+              `${flagged.toLocaleString()} ${flagged === 1 ? "model is" : "models are"} flagged`,
+          ]
+            .filter(Boolean)
+            .join(" and ")}
+          .
+        </AdminNotice>
       )}
 
-      {statistics?.fileTypeDistribution &&
-        statistics.fileTypeDistribution.length > 0 && (
-          <Card variant="glass" className="border-white/20">
-            <CardHeader>
-              <CardTitle className="text-white">
-                File Type Distribution
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {statistics.fileTypeDistribution.slice(0, 8).map((fileType, index) => (
-                  <div
-                    key={`filetype-${index}-${fileType.fileExtension ?? "unknown"}`}
-                    className="flex items-center justify-between p-3 rounded-lg bg-white/5"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-500 text-sm font-bold text-white">
-                        {index + 1}
-                      </div>
-                      <div>
-                        <div className="font-medium text-white">
-                          {(fileType.fileExtension ?? "Unknown").toUpperCase()}
-                        </div>
-                        <div className="text-sm text-white/60">
-                          {fileType.count} files
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-sm text-white/40">
-                        {fileType.totalSizeFormatted}
-                      </div>
-                      <div className="text-xs text-white/30">
-                        {fileType.percentage?.toFixed(1)}%
-                      </div>
-                    </div>
-                  </div>
-                ))}
+      <SetupChecklist />
+
+      <section aria-labelledby="admin-stats-heading">
+        <h3
+          id="admin-stats-heading"
+          className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-white/45"
+        >
+          Model Statistics Overview
+        </h3>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            icon={Boxes}
+            value={totalModels.toLocaleString()}
+            label="Total Models"
+            hint={`${(statistics?.publicModels ?? 0).toLocaleString()} public`}
+            colorClass="text-sky-300"
+          />
+          <StatCard
+            icon={HardDrive}
+            value={statistics?.totalFileSizeFormatted ?? "0 B"}
+            label="Total Storage Used"
+            hint={`${(statistics?.averageFileSizeMB ?? 0).toFixed(2)} MB per file on average`}
+            colorClass="text-emerald-300"
+          />
+          <StatCard
+            icon={Files}
+            value={(statistics?.totalFiles ?? 0).toLocaleString()}
+            label="Total Files"
+            hint="Across every model"
+            colorClass="text-violet-300"
+          />
+          <StatCard
+            icon={Box}
+            value={(statistics?.averageFilesPerModel ?? 0).toFixed(1)}
+            label="Avg Files/Model"
+            hint={
+              aiGenerated > 0
+                ? `${aiGenerated.toLocaleString()} AI-generated`
+                : "No AI-generated models"
+            }
+            colorClass="text-amber-300"
+          />
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <AdminSection
+          className="lg:col-span-3"
+          icon={PieChart}
+          title="Model Distribution"
+          description="Who can see the models on this instance."
+        >
+          {visibilityTotal === 0 ? (
+            <AdminEmptyState
+              icon={Upload}
+              title="No models yet"
+              description="Once people upload models, you will see how they break down by visibility here."
+              action={
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/models/upload">Upload a model</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <div className="space-y-5 pt-3">
+              <div
+                className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-white/10"
+                role="img"
+                aria-label={slices
+                  .map((s) => `${s.count} ${s.label.toLowerCase()}`)
+                  .join(", ")}
+              >
+                {slices
+                  .filter((s) => s.count > 0)
+                  .map((s) => (
+                    <div
+                      key={s.key}
+                      className={cn("h-full first:rounded-l-full last:rounded-r-full", s.bar)}
+                      style={{ width: `${percentOf(s.count, visibilityTotal)}%` }}
+                    />
+                  ))}
               </div>
-            </CardContent>
-          </Card>
-        )}
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {slices.map((s) => (
+                  <li key={s.key} className="rounded-lg bg-white/[0.04] px-3 py-2.5">
+                    <p className="flex items-center gap-2 text-xs text-white/60">
+                      <span className={cn("size-2 rounded-full", s.dot)} aria-hidden />
+                      {s.label}
+                    </p>
+                    <p className="mt-1 flex items-baseline gap-2">
+                      <span className="text-xl font-semibold tabular-nums text-white">
+                        {s.count.toLocaleString()}
+                      </span>
+                      <span className="font-mono text-xs tabular-nums text-white/45">
+                        {percentOf(s.count, visibilityTotal).toFixed(0)}%
+                      </span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <dl className="divide-y divide-white/[0.07] border-t border-white/[0.07]">
+                <Definition term="AI-generated" hint="Models marked as AI-generated by their authors">
+                  {aiGenerated.toLocaleString()}
+                </Definition>
+                <Definition term="Awaiting review" hint="Waiting in the moderation queue">
+                  {pendingReview.toLocaleString()}
+                </Definition>
+              </dl>
+            </div>
+          )}
+        </AdminSection>
+
+        <AdminSection
+          className="lg:col-span-2"
+          icon={Clock}
+          title="Recent Activity"
+          description="The latest movement in the library."
+        >
+          <dl className="divide-y divide-white/[0.07]">
+            <Definition term="Last model uploaded">
+              {formatDate(statistics?.lastModelUploaded)}
+            </Definition>
+            <Definition term="Last model updated">
+              {formatDate(statistics?.lastModelUpdated)}
+            </Definition>
+            <Definition term="Average file size">
+              {statistics?.averageFileSizeMB?.toFixed(2) ?? "0"} MB
+            </Definition>
+          </dl>
+        </AdminSection>
+      </div>
+
+      {fileTypes.length > 0 && (
+        <AdminSection
+          icon={Files}
+          title="File Type Distribution"
+          description="Which formats take up the most room."
+        >
+          <ul className="divide-y divide-white/[0.06]">
+            {fileTypes.map((fileType, index) => {
+              const percentage = fileType.percentage ?? 0;
+              return (
+                <li
+                  key={`filetype-${index}-${fileType.fileExtension ?? "unknown"}`}
+                  className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-4 py-3"
+                >
+                  <span className="truncate font-mono text-sm uppercase text-white">
+                    {(fileType.fileExtension ?? "Unknown").replace(/^\./, "")}
+                  </span>
+                  <div
+                    className="h-2 overflow-hidden rounded-full bg-white/10"
+                    role="img"
+                    aria-label={`${percentage.toFixed(1)} percent of files`}
+                  >
+                    <div
+                      className="h-full rounded-full bg-violet-400/80"
+                      style={{ width: `${Math.min(100, percentage)}%` }}
+                    />
+                  </div>
+                  <span className="text-right text-xs tabular-nums text-white/55">
+                    <span className="text-white/80">
+                      {(fileType.count ?? 0).toLocaleString()} files
+                    </span>
+                    <span className="mx-1.5 text-white/25">·</span>
+                    {fileType.totalSizeFormatted}
+                    <span className="ml-2 font-mono text-white/40">
+                      {percentage.toFixed(1)}%
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </AdminSection>
+      )}
+
+      {topUploaders.length > 0 && (
+        <AdminSection
+          icon={Trophy}
+          title="Top Uploaders"
+          description="The members who have shared the most models."
+        >
+          <ol className="divide-y divide-white/[0.06]">
+            {topUploaders.map((uploader, index) => (
+              <li
+                key={uploader.userId}
+                className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-4 py-3"
+              >
+                <span className="font-mono text-xs tabular-nums text-white/40">
+                  {index + 1}
+                </span>
+                <div className="min-w-0">
+                  <Link
+                    href={`/profile/${uploader.username}`}
+                    className="truncate text-sm font-medium text-white hover:underline"
+                  >
+                    {uploader.username}
+                  </Link>
+                  <div className="mt-1.5 h-1 max-w-48 overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-sky-400/80"
+                      style={{
+                        width: `${percentOf(uploader.modelCount ?? 0, maxUploads)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+                <span className="text-right text-xs tabular-nums text-white/55">
+                  <span className="text-white/80">
+                    {(uploader.modelCount ?? 0).toLocaleString()} models
+                  </span>
+                  <span className="mx-1.5 text-white/25">·</span>
+                  {uploader.totalFileSizeFormatted}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </AdminSection>
+      )}
+
+      {pendingReview === 0 && flagged === 0 && totalModels > 0 && (
+        <p className="flex items-center gap-2 text-xs text-white/45">
+          <ShieldAlert className="size-3.5" aria-hidden />
+          Nothing is waiting in the moderation queue.
+        </p>
+      )}
     </div>
   );
 }

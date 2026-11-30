@@ -1,9 +1,19 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { SettingsSection } from "@/components/settings/settings-section";
+import { Check, Palette, Pipette, RotateCcw, SwatchBook as Swatches } from "lucide-react";
+import {
+  AdminColorInput,
+  AdminEmptyState,
+  AdminNotice,
+  AdminPageHeader,
+  AdminSection,
+  AdminSectionFooter,
+  AdminSubheading,
+  StatusPill,
+} from "@/components/admin/kit";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/primitives/button";
-import { Input } from "@/components/primitives/input";
 import {
   getPresetThemes,
   activatePresetTheme,
@@ -37,6 +47,13 @@ const COLOR_CONFIG_LABELS: Record<string, string> = {
   backgroundSecondaryColor: "Background secondary",
   backgroundTertiaryColor: "Background tertiary",
 };
+
+const COLOR_GROUPS = [
+  { label: "Primary", prefix: "primary" },
+  { label: "Secondary", prefix: "secondary" },
+  { label: "Accent", prefix: "accent" },
+  { label: "Background", prefix: "background" },
+];
 
 export function ThemeTab() {
   const {
@@ -141,43 +158,89 @@ export function ThemeTab() {
   }
 
   const currentName = activeTheme?.name ?? "Default";
+  const colorEntries = Object.entries(localConfig).filter(([k]) =>
+    k.toLowerCase().includes("color")
+  );
+  const colorGroups = COLOR_GROUPS.map((group) => ({
+    ...group,
+    entries: colorEntries.filter(([k]) => k.toLowerCase().startsWith(group.prefix)),
+  }));
+  const groupedKeys = new Set(colorGroups.flatMap((g) => g.entries.map(([k]) => k)));
+  const otherEntries = colorEntries.filter(([k]) => !groupedKeys.has(k));
+
+  const renderColor = (key: string, value: string) => {
+    const hex = value.startsWith("#") ? value : `#${value}`;
+    const label = COLOR_CONFIG_LABELS[key] ?? key;
+    return (
+      <div key={key} className="space-y-1.5">
+        <span className="block text-[13px] text-white/65">{label}</span>
+        <AdminColorInput
+          value={hex}
+          label={label}
+          onChange={(next) => handleColorChange(key, next)}
+        />
+      </div>
+    );
+  };
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-white">Theme</h2>
+    <div className="min-w-0 space-y-6">
+      <AdminPageHeader
+        eyebrow="Admin / Appearance"
+        title="Theme"
+        description="Pick a preset or tune individual colors. Changes preview live across the site."
+      />
 
-      {themesError && (
-        <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-3 text-red-400">
-          {themesError}
-        </div>
-      )}
+      {themesError && <AdminNotice tone="danger">{themesError}</AdminNotice>}
 
-      <SettingsSection
+      <AdminSection
+        icon={Palette}
         title="Active Theme"
         description="Current theme and reset options"
-      >
-        <div className="flex items-center justify-between py-4">
-          <div>
-            <p className="font-medium text-white">{currentName}</p>
-            <p className="text-sm text-white/60">
-              {activeTheme?.description ?? "Site appearance"}
-            </p>
-          </div>
+        actions={
           <Button
-            variant="glass"
+            variant="outline"
+            size="sm"
             onClick={() => resetMutation.mutate(undefined)}
             disabled={resetMutation.isLoading}
           >
+            <RotateCcw className="size-4" />
             {resetMutation.isLoading ? "Resetting..." : "Reset theme configuration"}
           </Button>
+        }
+      >
+        <div className="pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <p className="text-lg font-semibold text-white">{currentName}</p>
+            <p className="text-sm text-white/55">
+              {activeTheme?.description ?? "Site appearance"}
+            </p>
+          </div>
+          {colorEntries.length > 0 && (
+            <div
+              className="mt-4 flex h-10 overflow-hidden rounded-lg ring-1 ring-inset ring-white/15"
+              role="img"
+              aria-label="Current palette"
+            >
+              {colorEntries.map(([key, value]) => (
+                <span
+                  key={key}
+                  className="flex-1"
+                  style={{ backgroundColor: value.startsWith("#") ? value : `#${value}` }}
+                  title={COLOR_CONFIG_LABELS[key] ?? key}
+                />
+              ))}
+            </div>
+          )}
         </div>
-      </SettingsSection>
+      </AdminSection>
 
-      <SettingsSection
+      <AdminSection
+        icon={Swatches}
         title="Preset Themes"
         description="Select a theme to apply"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-3">
           {themeList.map((t) => {
             const isActive = t.isActive ?? activeTheme?.id === t.id;
             return (
@@ -186,107 +249,90 @@ export function ThemeTab() {
                 type="button"
                 onClick={() => setThemeMutation.mutate(t)}
                 disabled={setThemeMutation.isLoading || t.id === undefined}
-                className={`rounded-lg border p-4 text-left transition-all ${
+                aria-pressed={isActive}
+                className={cn(
+                  "group overflow-hidden rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60",
                   isActive
-                    ? "border-white/40 glass-bg ring-2 ring-white/30"
-                    : "border-white/10 glass-bg hover:border-white/20"
-                }`}
+                    ? "border-primary/60 bg-white/[0.07]"
+                    : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"
+                )}
               >
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="flex gap-1">
-                    <div
-                      className="h-4 w-4 rounded"
-                      style={{
-                        backgroundColor: t.colors?.primary ?? "#6366f1",
-                      }}
-                    />
-                    <div
-                      className="h-4 w-4 rounded"
-                      style={{
-                        backgroundColor: t.colors?.secondary ?? "#8b5cf6",
-                      }}
-                    />
-                    <div
-                      className="h-4 w-4 rounded"
-                      style={{
-                        backgroundColor: t.colors?.accent ?? "#06b6d4",
-                      }}
-                    />
+                <div className="flex h-12" aria-hidden>
+                  <span
+                    className="flex-[2]"
+                    style={{ backgroundColor: t.colors?.primary ?? "#6366f1" }}
+                  />
+                  <span
+                    className="flex-1"
+                    style={{ backgroundColor: t.colors?.secondary ?? "#8b5cf6" }}
+                  />
+                  <span
+                    className="flex-1"
+                    style={{ backgroundColor: t.colors?.accent ?? "#06b6d4" }}
+                  />
+                </div>
+                <div className="space-y-1 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-medium text-white">{t.name}</span>
+                    {isActive && (
+                      <StatusPill tone="accent" icon={Check}>
+                        Active
+                      </StatusPill>
+                    )}
                   </div>
-                  <span className="font-medium text-white">{t.name}</span>
-                  {isActive && (
-                    <span className="text-xs rounded bg-white/20 px-2 py-0.5 text-white">
-                      Active
-                    </span>
+                  {t.description && (
+                    <p className="line-clamp-2 text-xs text-white/55">
+                      {t.description}
+                    </p>
                   )}
                 </div>
-                {t.description && (
-                  <p className="text-xs text-white/60 line-clamp-2">
-                    {t.description}
-                  </p>
-                )}
               </button>
             );
           })}
         </div>
         {themeList.length === 0 && (
-          <div className="rounded-lg border border-white/10 glass-bg p-6 text-center text-white/60">
-            No themes available.
-          </div>
+          <AdminEmptyState
+            icon={Swatches}
+            title="No themes available"
+            description="Preset themes appear here once the API returns them."
+          />
         )}
-      </SettingsSection>
+      </AdminSection>
 
-      <SettingsSection
+      <AdminSection
+        icon={Pipette}
         title="Custom Colors"
         description="Override theme colors (live preview)"
       >
-        <div className="space-y-4">
-          {Object.entries(localConfig)
-            .filter(([k]) => k.toLowerCase().includes("color"))
-            .map(([key, value]) => {
-              const hex = value.startsWith("#") ? value : `#${value}`;
-              return (
-                <div key={key} className="flex items-center gap-4">
-                  <input
-                    type="color"
-                    value={hex}
-                    onChange={(e) => handleColorChange(key, e.target.value)}
-                    className="h-10 w-14 rounded cursor-pointer border-0 bg-transparent"
-                  />
-                  <Input
-                    variant="glass"
-                    value={hex}
-                    onChange={(e) => handleColorChange(key, e.target.value)}
-                    className="text-white font-mono flex-1 max-w-[140px]"
-                  />
-                  <span className="text-sm text-white/50 truncate max-w-[200px]">
-                    {COLOR_CONFIG_LABELS[key] ?? key}
-                  </span>
-                </div>
-              );
-            })}
-        </div>
-        {Object.keys(localConfig).filter((k) =>
-          k.toLowerCase().includes("color")
-        ).length === 0 && (
-          <p className="text-white/60 text-sm">
+        {colorEntries.length === 0 ? (
+          <p className="pt-4 text-sm text-white/60">
             Select a preset theme to customize colors.
           </p>
+        ) : (
+          <>
+            {[...colorGroups, { label: "Other", prefix: "", entries: otherEntries }]
+              .filter((g) => g.entries.length > 0)
+              .map((g) => (
+                <div key={g.label}>
+                  <AdminSubheading>{g.label}</AdminSubheading>
+                  <div className="grid gap-4 py-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {g.entries.map(([key, value]) => renderColor(key, value))}
+                  </div>
+                </div>
+              ))}
+            <AdminSectionFooter className="mt-0">
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleSaveColors}
+                disabled={updateConfigMutation.isLoading}
+              >
+                {updateConfigMutation.isLoading ? "Saving..." : "Save Colors"}
+              </Button>
+            </AdminSectionFooter>
+          </>
         )}
-        {Object.keys(localConfig).filter((k) =>
-          k.toLowerCase().includes("color")
-        ).length > 0 && (
-          <div className="mt-4">
-            <Button
-              variant="glass"
-              onClick={handleSaveColors}
-              disabled={updateConfigMutation.isLoading}
-            >
-              {updateConfigMutation.isLoading ? "Saving..." : "Save Colors"}
-            </Button>
-          </div>
-        )}
-      </SettingsSection>
+      </AdminSection>
 
       <FontAwesomeSettingsSection />
     </div>

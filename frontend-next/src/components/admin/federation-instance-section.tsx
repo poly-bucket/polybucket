@@ -1,10 +1,8 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { SettingsSection } from "@/components/settings/settings-section";
-import { SettingsToggle } from "@/components/settings/settings-toggle";
-import { SettingsField } from "@/components/settings/settings-field";
-import { SettingsFooter } from "@/components/settings/settings-footer";
+import { Network } from "lucide-react";
+import { AdminField, AdminNotice, AdminSection, AdminSectionFooter, AdminSectionSkeleton, AdminToggle } from "@/components/admin/kit";
 import { Input } from "@/components/primitives/input";
 import {
   getSiteSettings,
@@ -13,7 +11,6 @@ import {
 } from "@/lib/services/adminService";
 import type { SiteSettingsData } from "@/lib/services/siteSettingsTypes";
 import { toast } from "sonner";
-import { ProfileSettingsFormSkeleton } from "@/components/ui/skeletons";
 import { getEmailSettings } from "@/lib/services/emailService";
 import Link from "next/link";
 
@@ -103,7 +100,7 @@ export function FederationInstanceSection({
   };
 
   if (loading) {
-    return <ProfileSettingsFormSkeleton />;
+    return <AdminSectionSkeleton rows={4} />;
   }
 
   if (!form) {
@@ -111,43 +108,44 @@ export function FederationInstanceSection({
   }
 
   return (
-    <SettingsSection
+    <AdminSection
+      icon={Network}
       title="This instance"
       description="How this PolyBucket node identifies itself in the federation network"
     >
-      <SettingsToggle
+      <AdminToggle
         label="Enable federation"
         description="Allow peering with other PolyBucket instances"
         checked={form.enableFederation ?? false}
         onCheckedChange={(v) => patch({ enableFederation: v })}
       />
       {missingPublicUrl && (
-        <p className="text-sm text-amber-400/90 mb-2">
+        <AdminNotice tone="warning" title="Public site URL missing" className="my-2">
           Peer instances need a public site URL. Set it in{" "}
-          <Link href="/admin/system" className="underline hover:text-amber-300">
+          <Link href="/admin/system?tab=email" className="underline hover:text-white">
             Admin → System (Email)
           </Link>{" "}
           (or configure Instance:BaseUrl on the server). Until then, catalog and
           handshake peer endpoints return 503.
-        </p>
+        </AdminNotice>
       )}
-      <SettingsField label="Instance name">
+      <AdminField label="Instance name">
         <Input
           variant="glass"
           value={form.instanceName ?? ""}
           onChange={(e) => patch({ instanceName: e.target.value })}
           className="text-white"
         />
-      </SettingsField>
-      <SettingsField label="Instance description">
+      </AdminField>
+      <AdminField label="Instance description">
         <Input
           variant="glass"
           value={form.instanceDescription ?? ""}
           onChange={(e) => patch({ instanceDescription: e.target.value })}
           className="text-white"
         />
-      </SettingsField>
-      <SettingsField label="Admin contact email">
+      </AdminField>
+      <AdminField label="Admin contact email">
         <Input
           variant="glass"
           type="email"
@@ -155,8 +153,8 @@ export function FederationInstanceSection({
           onChange={(e) => patch({ adminContact: e.target.value })}
           className="text-white"
         />
-      </SettingsField>
-      <SettingsFooter onSave={save} isSaving={saving} isDirty={isDirty} />
-    </SettingsSection>
+      </AdminField>
+      <AdminSectionFooter onSave={save} isSaving={saving} isDirty={isDirty} />
+    </AdminSection>
   );
 }

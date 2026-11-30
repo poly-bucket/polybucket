@@ -515,3 +515,32 @@ body {
   mask-image: radial-gradient(ellipse at center, black 55%, transparent 100%);
   -webkit-mask-image: radial-gradient(ellipse at center, black 55%, transparent 100%);
 }
+
+.admin-plate {
+  position: relative;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.admin-plate-grid {
+  position: absolute;
+  inset: -1rem -1rem 0 -1rem;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(to right, rgb(255 255 255 / 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.03) 1px, transparent 1px);
+  background-size: 64px 64px, 64px 64px, 16px 16px, 16px 16px;
+  mask-image: radial-gradient(ellipse 75% 140% at 0% 0%, black 0%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 140% at 0% 0%, black 0%, transparent 72%);
+}
+
+.admin-ruler {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgb(0 0 0 / 0.35) 0,
+    rgb(0 0 0 / 0.35) 1px,
+    transparent 1px,
+    transparent 8px
+  );
+}

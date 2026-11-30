@@ -1,13 +1,22 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { SettingsSection } from "@/components/settings/settings-section";
-import { SettingsToggle } from "@/components/settings/settings-toggle";
-import { SettingsField } from "@/components/settings/settings-field";
-import { SettingsFooter } from "@/components/settings/settings-footer";
-import { Button } from "@/components/primitives/button";
+import { Boxes, FileUp } from "lucide-react";
+import {
+  AdminField,
+  AdminNotice,
+  AdminPageHeader,
+  AdminSection,
+  AdminSectionFooter,
+  AdminSubheading,
+  AdminTabs,
+  AdminTabsContent,
+  AdminTabsList,
+  AdminTabsTrigger,
+  AdminToggle,
+} from "@/components/admin/kit";
+import { useTabParam } from "@/lib/hooks/use-tab-param";
 import { Input } from "@/components/primitives/input";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/primitives/tabs";
 import {
   getModelConfigurationSettings,
   updateModelConfigurationSettings,
@@ -39,6 +48,17 @@ import {
 import { toast } from "sonner";
 import Link from "next/link";
 import { AllowedFileTypesTable } from "./allowed-file-types-table";
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const exponent = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(1024)),
+    units.length - 1
+  );
+  const value = bytes / Math.pow(1024, exponent);
+  return `${value >= 10 || exponent === 0 ? Math.round(value) : value.toFixed(1)} ${units[exponent]}`;
+}
 
 function ConfigurationTab() {
   const [modelConfig, setModelConfig] =
@@ -140,19 +160,17 @@ function ConfigurationTab() {
 
   return (
     <div className="space-y-6">
-      {error && (
-        <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-3 text-red-400">
-          {error}
-        </div>
-      )}
+      {error && <AdminNotice tone="danger">{error}</AdminNotice>}
 
-      <SettingsSection
+      <AdminSection
+        icon={Boxes}
         title="Model Configuration"
         description="Upload behavior and content rules (moderation workflow is under Moderation → Settings)"
       >
         {modelConfig && (
           <>
-            <SettingsToggle
+            <AdminSubheading>Uploads and access</AdminSubheading>
+            <AdminToggle
               label="Allow anonymous uploads"
               description="Unauthenticated users can upload models"
               checked={modelConfig.allowAnonUploads ?? false}
@@ -160,7 +178,7 @@ function ConfigurationTab() {
                 handleConfigChange({ allowAnonUploads: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Allow anonymous downloads"
               description="Unauthenticated users can download public models"
               checked={modelConfig.allowAnonDownloads ?? false}
@@ -168,7 +186,7 @@ function ConfigurationTab() {
                 handleConfigChange({ allowAnonDownloads: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Enable model versioning"
               description="Allow multiple versions per model"
               checked={modelConfig.enableModelVersioning ?? false}
@@ -176,7 +194,8 @@ function ConfigurationTab() {
                 handleConfigChange({ enableModelVersioning: v })
               }
             />
-            <SettingsField label="Site-wide model limit">
+            <AdminSubheading>Limits</AdminSubheading>
+            <AdminField label="Site-wide model limit" controlClassName="md:max-w-40">
               <Input
                 variant="glass"
                 type="number"
@@ -188,8 +207,8 @@ function ConfigurationTab() {
                 }
                 className="text-white"
               />
-            </SettingsField>
-            <SettingsField label="Max models per user">
+            </AdminField>
+            <AdminField label="Max models per user" controlClassName="md:max-w-40">
               <Input
                 variant="glass"
                 type="number"
@@ -201,8 +220,8 @@ function ConfigurationTab() {
                 }
                 className="text-white"
               />
-            </SettingsField>
-            <SettingsField label="Min description length">
+            </AdminField>
+            <AdminField label="Min description length" controlClassName="md:max-w-40">
               <Input
                 variant="glass"
                 type="number"
@@ -214,8 +233,8 @@ function ConfigurationTab() {
                 }
                 className="text-white"
               />
-            </SettingsField>
-            <SettingsField label="Max description length">
+            </AdminField>
+            <AdminField label="Max description length" controlClassName="md:max-w-40">
               <Input
                 variant="glass"
                 type="number"
@@ -227,8 +246,8 @@ function ConfigurationTab() {
                 }
                 className="text-white"
               />
-            </SettingsField>
-            <SettingsField label="Max tags per model">
+            </AdminField>
+            <AdminField label="Max tags per model" controlClassName="md:max-w-40">
               <Input
                 variant="glass"
                 type="number"
@@ -240,8 +259,8 @@ function ConfigurationTab() {
                 }
                 className="text-white"
               />
-            </SettingsField>
-            <SettingsField label="Max categories per model">
+            </AdminField>
+            <AdminField label="Max categories per model" controlClassName="md:max-w-40">
               <Input
                 variant="glass"
                 type="number"
@@ -253,57 +272,60 @@ function ConfigurationTab() {
                 }
                 className="text-white"
               />
-            </SettingsField>
-            <SettingsToggle
+            </AdminField>
+            <AdminSubheading>Content rules</AdminSubheading>
+            <AdminToggle
               label="Allow NSFW content"
               checked={modelConfig.allowNSFWContent ?? false}
               onCheckedChange={(v) =>
                 handleConfigChange({ allowNSFWContent: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Allow AI-generated content"
               checked={modelConfig.allowAIGeneratedContent ?? true}
               onCheckedChange={(v) =>
                 handleConfigChange({ allowAIGeneratedContent: v })
               }
             />
-            <SettingsToggle
+            <AdminSubheading>Required when uploading</AdminSubheading>
+            <AdminToggle
               label="Require model description"
               checked={modelConfig.requireModelDescription ?? true}
               onCheckedChange={(v) =>
                 handleConfigChange({ requireModelDescription: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Require model tags"
               checked={modelConfig.requireModelTags ?? false}
               onCheckedChange={(v) =>
                 handleConfigChange({ requireModelTags: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Require thumbnail"
               checked={modelConfig.requireThumbnail ?? false}
               onCheckedChange={(v) =>
                 handleConfigChange({ requireThumbnail: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Require category selection"
               checked={modelConfig.requireCategorySelection ?? false}
               onCheckedChange={(v) =>
                 handleConfigChange({ requireCategorySelection: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Require license selection"
               checked={modelConfig.requireLicenseSelection ?? true}
               onCheckedChange={(v) =>
                 handleConfigChange({ requireLicenseSelection: v })
               }
             />
-            <SettingsToggle
+            <AdminSubheading>Community features</AdminSubheading>
+            <AdminToggle
               label="Enable comments"
               checked={modelConfig.enableModelComments ?? true}
               onCheckedChange={(v) =>
@@ -311,7 +333,7 @@ function ConfigurationTab() {
               }
             />
             {!(modelConfig.enableModelComments ?? true) && (
-              <SettingsField
+              <AdminField
                 label="When comments are disabled"
                 description="Read-only shows existing comments without user posting. Hidden removes comments from the site."
               >
@@ -329,23 +351,23 @@ function ConfigurationTab() {
                     <SelectItem value="Hidden">Hidden</SelectItem>
                   </SelectContent>
                 </Select>
-              </SettingsField>
+              </AdminField>
             )}
-            <SettingsToggle
+            <AdminToggle
               label="Enable likes"
               checked={modelConfig.enableModelLikes ?? true}
               onCheckedChange={(v) =>
                 handleConfigChange({ enableModelLikes: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Enable downloads"
               checked={modelConfig.enableModelDownloads ?? true}
               onCheckedChange={(v) =>
                 handleConfigChange({ enableModelDownloads: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Enable collections"
               checked={modelConfig.enableModelCollections ?? true}
               onCheckedChange={(v) =>
@@ -353,7 +375,7 @@ function ConfigurationTab() {
               }
             />
             {!(modelConfig.enableModelCollections ?? true) && (
-              <SettingsField
+              <AdminField
                 label="When collections are disabled"
                 description="Read-only keeps existing collections visible. Hidden blocks collection pages and tools."
               >
@@ -371,7 +393,7 @@ function ConfigurationTab() {
                     <SelectItem value="Hidden">Hidden</SelectItem>
                   </SelectContent>
                 </Select>
-              </SettingsField>
+              </AdminField>
             )}
             {showAdvancedOptions && (
               <ModelConfigurationAdvancedSection
@@ -379,19 +401,32 @@ function ConfigurationTab() {
                 onChange={handleConfigChange}
               />
             )}
-            <SettingsFooter
+            <AdminSectionFooter
               onSave={saveModelConfig}
               isSaving={savingConfig}
               isDirty={configDirty}
             />
           </>
         )}
-      </SettingsSection>
+      </AdminSection>
 
-      <SettingsSection title="Site Model Settings" description="File upload and site-wide model settings">
+      <AdminSection
+        icon={FileUp}
+        title="Site Model Settings"
+        description="File upload and site-wide model settings"
+      >
         {siteSettings && (
           <>
-            <SettingsField label="Max file size (bytes)" description="Maximum file size for uploads">
+            <AdminSubheading>Files</AdminSubheading>
+            <AdminField
+              label="Max file size (bytes)"
+              description={`Maximum file size for uploads${
+                siteSettings.maxFileSizeBytes
+                  ? `. Currently ${formatBytes(siteSettings.maxFileSizeBytes)}.`
+                  : "."
+              }`}
+              controlClassName="md:max-w-56"
+            >
               <Input
                 variant="glass"
                 type="number"
@@ -403,8 +438,8 @@ function ConfigurationTab() {
                 }
                 className="text-white"
               />
-            </SettingsField>
-            <SettingsField label="Max files per upload" description="Maximum number of files per model upload">
+            </AdminField>
+            <AdminField label="Max files per upload" description="Maximum number of files per model upload" controlClassName="md:max-w-40">
               <Input
                 variant="glass"
                 type="number"
@@ -416,25 +451,26 @@ function ConfigurationTab() {
                 }
                 className="text-white"
               />
-            </SettingsField>
+            </AdminField>
             <AllowedFileTypesTable
               onDerivedAllowedFileTypesChange={syncDerivedAllowedFileTypes}
             />
-            <SettingsToggle
+            <AdminToggle
               label="Enable file compression"
               checked={siteSettings.enableFileCompression ?? false}
               onCheckedChange={(v) =>
                 handleSiteChange({ enableFileCompression: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Auto-generate previews"
               checked={siteSettings.autoGeneratePreviews ?? false}
               onCheckedChange={(v) =>
                 handleSiteChange({ autoGeneratePreviews: v })
               }
             />
-            <SettingsField
+            <AdminSubheading>Visibility</AdminSubheading>
+            <AdminField
               label="Default privacy (new uploads on site)"
               description="Site default before per-model overrides"
             >
@@ -453,8 +489,8 @@ function ConfigurationTab() {
                   <SelectItem value="Unlisted">Unlisted</SelectItem>
                 </SelectContent>
               </Select>
-            </SettingsField>
-            <SettingsToggle
+            </AdminField>
+            <AdminToggle
               label="Allow public browsing"
               description="When off, the site requires sign-in to browse"
               checked={siteSettings.allowPublicBrowsing ?? true}
@@ -462,7 +498,7 @@ function ConfigurationTab() {
                 handleSiteChange({ allowPublicBrowsing: v })
               }
             />
-            <SettingsToggle
+            <AdminToggle
               label="Require login for upload"
               checked={siteSettings.requireLoginForUpload ?? false}
               onCheckedChange={(v) =>
@@ -476,59 +512,61 @@ function ConfigurationTab() {
               </Link>
               .
             </p>
-            <SettingsFooter
+            <AdminSectionFooter
               onSave={saveSiteSettings}
               isSaving={savingSite}
               isDirty={siteDirty}
             />
           </>
         )}
-      </SettingsSection>
+      </AdminSection>
     </div>
   );
 }
 
-export function ModelsTab() {
-  return (
-    <div className="min-w-0 space-y-6">
-      <h2 className="text-2xl font-bold text-white">Model Settings</h2>
+const MODEL_TABS = [
+  "configuration",
+  "categories",
+  "file-types",
+  "moderation",
+  "bulk",
+] as const;
 
-      <Tabs defaultValue="configuration" className="w-full min-w-0">
-        <div className="w-full min-w-0 overflow-x-auto pb-1">
-          <TabsList variant="glass" className="inline-flex w-max">
-            <TabsTrigger variant="glass" value="configuration">
-              Configuration
-            </TabsTrigger>
-            <TabsTrigger variant="glass" value="categories">
-              Categories
-            </TabsTrigger>
-            <TabsTrigger variant="glass" value="file-types">
-              File Types
-            </TabsTrigger>
-            <TabsTrigger variant="glass" value="moderation">
-              Moderation
-            </TabsTrigger>
-            <TabsTrigger variant="glass" value="bulk">
-              Bulk Operations
-            </TabsTrigger>
-          </TabsList>
-        </div>
-        <TabsContent variant="glass" value="configuration">
+export function ModelsTab() {
+  const [activeTab, setActiveTab] = useTabParam("configuration", MODEL_TABS);
+
+  return (
+    <div className="min-w-0">
+      <AdminPageHeader
+        eyebrow="Admin / Content"
+        title="Model Settings"
+        description="Decide what people can upload, how it is organized, and which files are accepted."
+      />
+
+      <AdminTabs value={activeTab} onValueChange={setActiveTab} className="w-full min-w-0">
+        <AdminTabsList aria-label="Model settings sections">
+          <AdminTabsTrigger value="configuration">Configuration</AdminTabsTrigger>
+          <AdminTabsTrigger value="categories">Categories</AdminTabsTrigger>
+          <AdminTabsTrigger value="file-types">File Types</AdminTabsTrigger>
+          <AdminTabsTrigger value="moderation">Moderation</AdminTabsTrigger>
+          <AdminTabsTrigger value="bulk">Bulk Operations</AdminTabsTrigger>
+        </AdminTabsList>
+        <AdminTabsContent value="configuration">
           <ConfigurationTab />
-        </TabsContent>
-        <TabsContent variant="glass" value="categories">
+        </AdminTabsContent>
+        <AdminTabsContent value="categories">
           <CategoriesSection />
-        </TabsContent>
-        <TabsContent variant="glass" value="file-types">
+        </AdminTabsContent>
+        <AdminTabsContent value="file-types">
           <FileTypesSection />
-        </TabsContent>
-        <TabsContent variant="glass" value="moderation">
+        </AdminTabsContent>
+        <AdminTabsContent value="moderation">
           <ModerationActionsSection />
-        </TabsContent>
-        <TabsContent variant="glass" value="bulk">
+        </AdminTabsContent>
+        <AdminTabsContent value="bulk">
           <BulkOperationsTab />
-        </TabsContent>
-      </Tabs>
+        </AdminTabsContent>
+      </AdminTabs>
     </div>
   );
 }

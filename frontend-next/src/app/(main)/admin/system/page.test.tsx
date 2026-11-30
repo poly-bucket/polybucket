@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "@/test/test-utils";
 import AdminSystemPage from "./page";
 
@@ -89,7 +90,7 @@ describe("AdminSystemPage", () => {
     });
   });
 
-  it("renders Setup Status section", async () => {
+  it("renders Setup Status section on the General tab", async () => {
     // Arrange
     render(<AdminSystemPage />);
 
@@ -100,11 +101,14 @@ describe("AdminSystemPage", () => {
     });
   });
 
-  it("renders Email Configuration and Email Outbox sections", async () => {
+  it("renders Email Configuration and Email Outbox sections on the Email tab", async () => {
     // Arrange
+    const user = userEvent.setup();
     render(<AdminSystemPage />);
 
     // Act
+    await user.click(screen.getByRole("tab", { name: "Email" }));
+
     // Assert
     await waitFor(() => {
       expect(screen.getByText("Email Configuration")).toBeInTheDocument();
@@ -112,18 +116,45 @@ describe("AdminSystemPage", () => {
     });
   });
 
-  it("fetches data on mount", async () => {
+  it("renders Token Settings on the Sessions tab", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    render(<AdminSystemPage />);
+
+    // Act
+    await user.click(screen.getByRole("tab", { name: "Sessions" }));
+
+    // Assert
+    await waitFor(() => {
+      expect(screen.getByText("Token Settings")).toBeInTheDocument();
+    });
+  });
+
+  it("fetches general data on mount", async () => {
     // Arrange
     render(<AdminSystemPage />);
 
     // Act
     // Assert
     await waitFor(() => {
-      expect(mockGetEmailSettings).toHaveBeenCalled();
-      expect(mockGetEmailOutbox).toHaveBeenCalled();
       expect(mockGetTokenSettings).toHaveBeenCalled();
       expect(mockGetSetupStatus).toHaveBeenCalled();
       expect(mockGetSiteSettings).toHaveBeenCalled();
+    });
+  });
+
+  it("fetches email data after opening the Email tab", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    render(<AdminSystemPage />);
+
+    // Act
+    await user.click(screen.getByRole("tab", { name: "Email" }));
+
+    // Assert
+    await waitFor(() => {
+      expect(mockGetEmailSettings).toHaveBeenCalled();
+      expect(mockGetEmailOutbox).toHaveBeenCalled();
     });
   });
 });

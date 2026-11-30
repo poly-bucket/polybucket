@@ -3,7 +3,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { Input } from "@/components/primitives/input";
 import { Button } from "@/components/primitives/button";
-import { SettingsSection } from "@/components/settings/settings-section";
+import { Download, Link2, Store } from "lucide-react";
+import {
+  AdminEmptyState,
+  AdminSearchInput,
+  AdminSection,
+  AdminToolbar,
+} from "@/components/admin/kit";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { TableRowsSkeleton } from "@/components/ui/skeletons";
 import { DataTablePagination } from "@/components/primitives/pagination";
 import {
   browseMarketplacePlugins,
@@ -88,86 +102,112 @@ export function MarketplacePluginsSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsSection
+      <AdminSection
+        icon={Link2}
         title="Marketplace connection"
         description="PolyBucket loads the plugin catalog from this standalone marketplace URL"
       >
-        <div className="flex flex-col gap-3 md:flex-row">
+        <div className="flex flex-col gap-3 pt-4 md:flex-row">
           <Input
+            variant="glass"
+            aria-label="Marketplace URL"
             value={baseUrlDraft}
             onChange={(e) => setBaseUrlDraft(e.target.value)}
             placeholder="http://localhost:5001"
-            className="border-white/20 bg-white/5 text-white"
+            className="font-mono text-sm text-white"
           />
-          <Button variant="outline" onClick={handleSaveBaseUrl}>
+          <Button
+            variant="default"
+            onClick={handleSaveBaseUrl}
+            disabled={!baseUrlDraft.trim() || baseUrlDraft.trim() === baseUrl}
+          >
             Save URL
           </Button>
         </div>
         {baseUrl ? (
-          <p className="text-xs text-white/50 mt-2">Active catalog: {baseUrl}</p>
+          <p className="mt-2 font-mono text-xs text-white/50">Active catalog: {baseUrl}</p>
         ) : null}
-      </SettingsSection>
+      </AdminSection>
 
-      <SettingsSection title="Browse marketplace" description="Install approved plugins onto this instance">
-        <div className="mb-4 flex flex-col gap-3 md:flex-row">
-          <Input
+      <AdminSection
+        icon={Store}
+        title="Browse marketplace"
+        description="Install approved plugins onto this instance"
+        bodyClassName="space-y-4 pt-4"
+      >
+        <AdminToolbar>
+          <AdminSearchInput
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
+            onChange={(value) => {
+              setSearch(value);
               setPage(1);
             }}
             placeholder="Search plugins"
-            className="border-white/20 bg-white/5 text-white md:max-w-sm"
           />
-          <select
-            value={targetFilter}
-            onChange={(e) => {
-              setTargetFilter(e.target.value);
+          <Select
+            value={targetFilter || "all"}
+            onValueChange={(value) => {
+              setTargetFilter(value === "all" ? "" : value);
               setPage(1);
             }}
-            className="h-9 rounded-md border border-white/20 bg-white/5 px-3 text-sm text-white"
           >
-            <option value="">All targets</option>
-            <option value="frontend">Frontend</option>
-            <option value="api">API</option>
-          </select>
-        </div>
+            <SelectTrigger
+              variant="glass"
+              aria-label="Filter by target"
+              className="w-full text-white sm:w-44"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent variant="glass">
+              <SelectItem value="all">All targets</SelectItem>
+              <SelectItem value="frontend">Frontend</SelectItem>
+              <SelectItem value="api">API</SelectItem>
+            </SelectContent>
+          </Select>
+        </AdminToolbar>
 
         {loading ? (
-          <p className="text-white/60">Loading marketplace plugins…</p>
+          <TableRowsSkeleton variant="default" rows={4} />
         ) : plugins.length === 0 ? (
-          <p className="text-white/60">No plugins matched your filters.</p>
+          <div className="rounded-xl border border-dashed border-white/15">
+            <AdminEmptyState
+              icon={Store}
+              title="No plugins matched your filters"
+              description="Clear the search or check the marketplace URL above."
+            />
+          </div>
         ) : (
-          <div className="space-y-3">
+          <ul className="space-y-3">
             {plugins.map((plugin) => (
-              <div
+              <li
                 key={plugin.id}
-                className="flex flex-col gap-3 rounded-lg border border-white/10 glass-bg p-4 md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-4 md:flex-row md:items-center md:justify-between"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="font-medium text-white">{plugin.name}</p>
                   <p className="text-sm text-white/60">{plugin.description}</p>
-                  <p className="mt-1 text-xs text-white/40">
+                  <p className="mt-1 font-mono text-xs text-white/40">
                     v{plugin.version} · {plugin.category}
                     {plugin.targets?.length ? ` · ${plugin.targets.join(", ")}` : ""}
                   </p>
                 </div>
                 <Button
-                  variant="glass"
+                  variant="default"
+                  size="sm"
+                  className="shrink-0"
                   disabled={installingId === plugin.id}
                   onClick={() => handleInstall(plugin)}
                 >
+                  <Download className="size-4" />
                   {installingId === plugin.id ? "Installing…" : "Install"}
                 </Button>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
 
-        <div className="mt-4">
-          <DataTablePagination page={page} totalPages={totalPages} onPageChange={setPage} />
-        </div>
-      </SettingsSection>
+        <DataTablePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+      </AdminSection>
     </div>
   );
 }

@@ -1,10 +1,8 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { SettingsSection } from "@/components/settings/settings-section";
-import { SettingsToggle } from "@/components/settings/settings-toggle";
-import { SettingsField } from "@/components/settings/settings-field";
-import { SettingsFooter } from "@/components/settings/settings-footer";
+import { Sparkles } from "lucide-react";
+import { AdminField, AdminNotice, AdminSection, AdminSectionFooter, AdminSectionSkeleton, AdminSubheading, AdminToggle, StatusPill } from "@/components/admin/kit";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
 import {
@@ -14,7 +12,6 @@ import {
   type AdminFontAwesomeSettings,
 } from "@/lib/services/adminService";
 import { toast } from "sonner";
-import { ProfileSettingsFormSkeleton } from "@/components/ui/skeletons";
 
 export function FontAwesomeSettingsSection() {
   const [base, setBase] = useState<AdminFontAwesomeSettings | null>(null);
@@ -84,7 +81,7 @@ export function FontAwesomeSettingsSection() {
   };
 
   if (loading) {
-    return <ProfileSettingsFormSkeleton />;
+    return <AdminSectionSkeleton rows={4} />;
   }
 
   if (!form) {
@@ -92,26 +89,38 @@ export function FontAwesomeSettingsSection() {
   }
 
   return (
-    <SettingsSection
+    <AdminSection
+      icon={Sparkles}
       title="Font Awesome Pro"
       description="Optional Pro kit for richer icons across the UI"
+      status={
+        form.isProEnabled ? (
+          <StatusPill tone={form.isLicenseValid === false ? "danger" : "success"}>
+            {form.isLicenseValid === false ? "License invalid" : "Pro enabled"}
+          </StatusPill>
+        ) : (
+          <StatusPill tone="neutral">Free icons</StatusPill>
+        )
+      }
     >
-      <SettingsToggle
+      <AdminSubheading>Icons</AdminSubheading>
+      <AdminToggle
         label="Enable Font Awesome Pro"
         checked={form.isProEnabled ?? false}
         onCheckedChange={(v) => patch({ isProEnabled: v })}
       />
-      <SettingsToggle
+      <AdminToggle
         label="Use Pro icons"
         checked={form.useProIcons ?? true}
         onCheckedChange={(v) => patch({ useProIcons: v })}
       />
-      <SettingsToggle
+      <AdminToggle
         label="Fallback to free icons"
         checked={form.fallbackToFree ?? true}
         onCheckedChange={(v) => patch({ fallbackToFree: v })}
       />
-      <SettingsField label="Pro license key">
+      <AdminSubheading>License</AdminSubheading>
+      <AdminField label="Pro license key">
         <Input
           variant="glass"
           type="password"
@@ -124,24 +133,25 @@ export function FontAwesomeSettingsSection() {
               : "••••••••"
           }
         />
-      </SettingsField>
-      <SettingsField label="Pro kit URL">
+      </AdminField>
+      <AdminField label="Pro kit URL">
         <Input
           variant="glass"
           value={form.proKitUrl ?? ""}
           onChange={(e) => patch({ proKitUrl: e.target.value })}
           className="text-white"
         />
-      </SettingsField>
-      <div className="flex gap-2">
-        <Button variant="outline" onClick={testLicense} disabled={testing}>
+      </AdminField>
+      {form.isLicenseValid === false && form.licenseErrorMessage && (
+        <AdminNotice tone="danger" className="mt-2">
+          {form.licenseErrorMessage}
+        </AdminNotice>
+      )}
+      <AdminSectionFooter onSave={save} isSaving={saving} isDirty={isDirty}>
+        <Button variant="outline" size="sm" onClick={testLicense} disabled={testing}>
           {testing ? "Testing…" : "Test license"}
         </Button>
-      </div>
-      {form.isLicenseValid === false && form.licenseErrorMessage && (
-        <p className="text-sm text-red-400">{form.licenseErrorMessage}</p>
-      )}
-      <SettingsFooter onSave={save} isSaving={saving} isDirty={isDirty} />
-    </SettingsSection>
+      </AdminSectionFooter>
+    </AdminSection>
   );
 }

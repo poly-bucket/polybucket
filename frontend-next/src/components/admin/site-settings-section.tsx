@@ -1,10 +1,16 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { SettingsSection } from "@/components/settings/settings-section";
-import { SettingsToggle } from "@/components/settings/settings-toggle";
-import { SettingsField } from "@/components/settings/settings-field";
-import { SettingsFooter } from "@/components/settings/settings-footer";
+import { Globe } from "lucide-react";
+import {
+  AdminErrorState,
+  AdminField,
+  AdminSection,
+  AdminSectionFooter,
+  AdminSectionSkeleton,
+  AdminSubheading,
+  AdminToggle,
+} from "@/components/admin/kit";
 import { Input } from "@/components/primitives/input";
 import {
   Select,
@@ -20,7 +26,6 @@ import {
 } from "@/lib/services/adminService";
 import type { SiteSettingsData } from "@/lib/services/siteSettingsTypes";
 import { toast } from "sonner";
-import { ProfileSettingsFormSkeleton } from "@/components/ui/skeletons";
 
 const LANGUAGES = [
   { value: "en", label: "English" },
@@ -80,72 +85,66 @@ export function SiteSettingsSection() {
   };
 
   if (loading) {
-    return <ProfileSettingsFormSkeleton />;
+    return <AdminSectionSkeleton rows={4} />;
   }
 
   if (!form) {
-    return null;
+    return (
+      <AdminErrorState
+        message={error ?? "Site settings are unavailable."}
+        onRetry={load}
+      />
+    );
   }
 
   return (
-    <SettingsSection
+    <AdminSection
+      icon={Globe}
       title="Site identity & access"
-      description="Public site information and who can browse or register"
+      description="What visitors see, and who is allowed in."
     >
-      {error && (
-        <div className="mb-4 rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-3 text-red-400">
-          {error}
-        </div>
-      )}
-      <SettingsField label="Site name" description="Shown in titles and emails">
+      <AdminSubheading>Identity</AdminSubheading>
+      <AdminField label="Site name" description="Shown in browser titles and emails.">
         <Input
           variant="glass"
           value={form.siteName ?? ""}
           onChange={(e) => patch({ siteName: e.target.value })}
           className="text-white"
         />
-      </SettingsField>
-      <SettingsField label="Site description" description="Short tagline for your instance">
+      </AdminField>
+      <AdminField
+        label="Site description"
+        description="A short tagline for your instance."
+      >
         <Input
           variant="glass"
           value={form.siteDescription ?? ""}
           onChange={(e) => patch({ siteDescription: e.target.value })}
           className="text-white"
         />
-      </SettingsField>
-      <SettingsField label="Contact email" description="Public contact for this instance">
+      </AdminField>
+      <AdminField
+        label="Contact email"
+        description="Where visitors can reach whoever runs this instance."
+      >
         <Input
           variant="glass"
           type="email"
           value={form.contactEmail ?? ""}
           onChange={(e) => patch({ contactEmail: e.target.value })}
-          className="text-white"
+          placeholder="hello@example.com"
+          className="text-white placeholder:text-white/40"
         />
-      </SettingsField>
-      <SettingsToggle
-        label="Allow public browsing"
-        description="When off, visitors must sign in to view the site"
-        checked={form.allowPublicBrowsing ?? true}
-        onCheckedChange={(v) => patch({ allowPublicBrowsing: v })}
-      />
-      <SettingsToggle
-        label="Allow user registration"
-        description="Let new users create accounts"
-        checked={form.allowUserRegistration ?? false}
-        onCheckedChange={(v) => patch({ allowUserRegistration: v })}
-      />
-      <SettingsToggle
-        label="Disable email subsystem"
-        description="Turn off outbound email for this site (overrides SMTP configuration)"
-        checked={form.disableEmailSettings ?? false}
-        onCheckedChange={(v) => patch({ disableEmailSettings: v })}
-      />
-      <SettingsField label="Default language" description="Default locale for new sessions">
+      </AdminField>
+      <AdminField
+        label="Default language"
+        description="The language new visitors see first."
+      >
         <Select
           value={form.defaultLanguage ?? "en"}
           onValueChange={(v) => patch({ defaultLanguage: v })}
         >
-          <SelectTrigger variant="glass">
+          <SelectTrigger variant="glass" className="w-full text-white">
             <SelectValue />
           </SelectTrigger>
           <SelectContent variant="glass">
@@ -156,14 +155,36 @@ export function SiteSettingsSection() {
             ))}
           </SelectContent>
         </Select>
-      </SettingsField>
-      <SettingsToggle
+      </AdminField>
+
+      <AdminSubheading>Access</AdminSubheading>
+      <AdminToggle
+        label="Allow public browsing"
+        description="Turn this off to make visitors sign in before they can see anything."
+        checked={form.allowPublicBrowsing ?? true}
+        onCheckedChange={(v) => patch({ allowPublicBrowsing: v })}
+      />
+      <AdminToggle
+        label="Allow user registration"
+        description="Let new people create their own accounts. When off, you add users by hand."
+        checked={form.allowUserRegistration ?? false}
+        onCheckedChange={(v) => patch({ allowUserRegistration: v })}
+      />
+
+      <AdminSubheading>Admin preferences</AdminSubheading>
+      <AdminToggle
+        label="Disable email subsystem"
+        description="Stops all outgoing email, even when SMTP is configured."
+        checked={form.disableEmailSettings ?? false}
+        onCheckedChange={(v) => patch({ disableEmailSettings: v })}
+      />
+      <AdminToggle
         label="Show advanced options in admin"
-        description="When on, shows the Advanced model policies block on Admin → Models → Configuration"
+        description="Adds the advanced model policies block under Models → Configuration."
         checked={form.showAdvancedOptions ?? false}
         onCheckedChange={(v) => patch({ showAdvancedOptions: v })}
       />
-      <SettingsFooter onSave={save} isSaving={saving} isDirty={isDirty} />
-    </SettingsSection>
+      <AdminSectionFooter onSave={save} isSaving={saving} isDirty={isDirty} />
+    </AdminSection>
   );
 }

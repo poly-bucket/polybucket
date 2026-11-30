@@ -1,6 +1,7 @@
 "use client";
 
-import { SettingsSection } from "@/components/settings/settings-section";
+import { TriangleAlert } from "lucide-react";
+import { AdminNotice, AdminSection } from "@/components/admin/kit";
 import { BulkDeleteOperationRow } from "@/components/admin/admin-bulk-delete";
 import {
   deleteAllCategories,
@@ -31,10 +32,15 @@ export function BulkOperationsTab() {
   };
 
   return (
-    <SettingsSection
+    <AdminSection
+      icon={TriangleAlert}
+      tone="danger"
       title="Bulk Operations"
       description="Dangerous operations that affect site-wide content for all users"
     >
+      <AdminNotice tone="danger" className="mt-4">
+        Every action here is permanent. Each one asks you to type a phrase and enter your admin password first.
+      </AdminNotice>
       <BulkDeleteOperationRow
         title="Delete all models"
         description="Permanently delete every model on the site. This cannot be undone."
@@ -97,6 +103,6 @@ export function BulkOperationsTab() {
           )
         }
       />
-    </SettingsSection>
+    </AdminSection>
   );
 }

@@ -1,8 +1,27 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Pencil } from "lucide-react";
-import { SettingsSection } from "@/components/settings/settings-section";
+import { FileType2, Pencil } from "lucide-react";
+import {
+  AdminBulkBar,
+  AdminEmptyState,
+  AdminErrorState,
+  AdminFormField,
+  AdminNotice,
+  AdminSearchInput,
+  AdminSection,
+  AdminSheetBody,
+  AdminSheetFooter,
+  AdminSheetHeader,
+  AdminSubheading,
+  AdminTableFooter,
+  AdminToggle,
+  AdminToolbar,
+  adminCheckboxClass,
+  adminTableCellClass,
+  adminTableHeadClass,
+  adminTableRowClass,
+} from "@/components/admin/kit";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
 import { Switch } from "@/components/primitives/switch";
@@ -10,8 +29,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
-  SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
@@ -29,10 +46,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { SettingsField } from "@/components/settings/settings-field";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/glass/textarea";
-import { DataTablePagination } from "@/components/primitives/pagination";
 import {
   getFileSettings,
   updateFileSettings,
@@ -83,7 +98,7 @@ type EditFormState = {
 
 function boolBadge(value?: boolean) {
   return value ? (
-    <Badge variant="outline" className="border-emerald-500/40 text-emerald-300">
+    <Badge variant="outline" className="border-emerald-400/40 text-emerald-300">
       Yes
     </Badge>
   ) : (
@@ -304,56 +319,68 @@ export function FileTypesSection() {
   };
 
   return (
-    <SettingsSection
+    <AdminSection
       className="min-w-0"
+      icon={FileType2}
       title="File Types"
       description="Configure allowed file types for model uploads"
+      bodyClassName="space-y-4 pt-4"
     >
-      {error && (
-        <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-3 text-red-400 mb-4">
-          {error}
-        </div>
-      )}
+      {error && <AdminErrorState message={error} onRetry={refetch} />}
 
       {fileSettings && fileSettings.allowedFileTypesInSync === false && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-amber-200 text-sm">
-            Site allowed file types are out of sync with enabled file types in
-            this table. Upload config uses the file types table; sync to update
-            the legacy site string.
-          </p>
-          <Button
-            variant="glass"
-            size="sm"
-            onClick={() => void syncMutation.mutate(undefined)}
-            disabled={syncMutation.isLoading}
-            className="text-white shrink-0"
-          >
-            {syncMutation.isLoading ? "Syncing..." : "Sync now"}
-          </Button>
-        </div>
+        <AdminNotice
+          tone="warning"
+          title="Allowed file types are out of sync"
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void syncMutation.mutate(undefined)}
+              disabled={syncMutation.isLoading}
+            >
+              {syncMutation.isLoading ? "Syncing..." : "Sync now"}
+            </Button>
+          }
+        >
+          Site allowed file types are out of sync with enabled file types in
+          this table. Upload config uses the file types table; sync to update
+          the legacy site string.
+        </AdminNotice>
       )}
 
-      <div className="flex flex-wrap gap-2 mb-4">
-        <Button
-          type="button"
-          variant={categoryFilter === "All" ? "glass" : "outline"}
-          size="sm"
-          className="text-white"
-          onClick={() => {
-            setCategoryFilter("All");
-            setPage(1);
-          }}
-        >
-          All
-        </Button>
-        {tabCategories.map((cat) => (
+      <AdminToolbar>
+        <AdminSearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Search file types..."
+        />
+        <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+          <SelectTrigger
+            variant="glass"
+            aria-label="File types per page"
+            className="w-[140px] text-white"
+          >
+            <SelectValue placeholder="Page size" />
+          </SelectTrigger>
+          <SelectContent variant="glass">
+            {PAGE_SIZE_OPTIONS.map((size) => (
+              <SelectItem key={size} value={String(size)}>
+                {size} per page
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </AdminToolbar>
+
+      <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-1.5">
+        {["All", ...tabCategories].map((cat) => (
           <Button
             key={cat}
             type="button"
-            variant={categoryFilter === cat ? "glass" : "outline"}
+            variant={categoryFilter === cat ? "default" : "ghost"}
             size="sm"
-            className="text-white"
+            aria-pressed={categoryFilter === cat}
             onClick={() => {
               setCategoryFilter(cat);
               setPage(1);
@@ -364,295 +391,214 @@ export function FileTypesSection() {
         ))}
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {selectedIds.size > 0 && (
-            <>
-              <Button
-                variant="glass"
-                size="sm"
-                onClick={() => handleBulk(true)}
-                disabled={bulkMutation.isLoading}
-                className="text-white"
-              >
-                Enable selected ({selectedIds.size})
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleBulk(false)}
-                disabled={bulkMutation.isLoading}
-                className="text-white"
-              >
-                Disable selected ({selectedIds.size})
-              </Button>
-            </>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            variant="glass"
-            placeholder="Search file types..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full sm:w-64 text-white"
-          />
-          <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
-            <SelectTrigger variant="glass" className="w-[140px] text-white">
-              <SelectValue placeholder="Page size" />
-            </SelectTrigger>
-            <SelectContent variant="glass">
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <SelectItem key={size} value={String(size)}>
-                  {size} per page
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+      <AdminBulkBar
+        count={selectedIds.size}
+        noun={selectedIds.size === 1 ? "file type" : "file types"}
+        onClear={() => setSelectedIds(new Set())}
+      >
+        <Button
+          variant="default"
+          size="sm"
+          onClick={() => handleBulk(true)}
+          disabled={bulkMutation.isLoading}
+        >
+          Enable selected ({selectedIds.size})
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => handleBulk(false)}
+          disabled={bulkMutation.isLoading}
+        >
+          Disable selected ({selectedIds.size})
+        </Button>
+      </AdminBulkBar>
 
       {isLoading ? (
         <TableRowsSkeleton variant="default" rows={6} />
       ) : fileTypes.length === 0 ? (
-        <div className="text-center text-white/60 py-8 rounded-lg border border-white/10 glass-bg">
-          No file types match your filters.
+        <div className="rounded-xl border border-dashed border-white/15">
+          <AdminEmptyState
+            icon={FileType2}
+            title="No file types match your filters"
+            description="Clear the search or pick a different category."
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchInput("");
+                  setCategoryFilter("All");
+                  setPage(1);
+                }}
+              >
+                Clear filters
+              </Button>
+            }
+          />
         </div>
       ) : (
         <AdminScrollTable
           tableClassName="min-w-[28rem] lg:min-w-[42rem] xl:min-w-[64rem]"
           footer={
-            totalCount > 0 ? (
-              <div className="border-t border-white/10 px-4 py-3 bg-white/5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="text-sm text-white/60">
-                    Showing {(page - 1) * pageSize + 1} to{" "}
-                    {Math.min(page * pageSize, totalCount)} of {totalCount}{" "}
-                    file types
-                  </div>
-                  {totalPages > 1 && (
-                    <DataTablePagination
-                      page={page}
-                      totalPages={totalPages}
-                      onPageChange={(p) => {
-                        setPage(p);
-                        setSelectedIds(new Set());
-                      }}
-                    />
-                  )}
-                </div>
-              </div>
-            ) : undefined
+            <AdminTableFooter
+              page={page}
+              pageSize={pageSize}
+              totalCount={totalCount}
+              totalPages={totalPages}
+              noun="file types"
+              onPageChange={(p) => {
+                setPage(p);
+                setSelectedIds(new Set());
+              }}
+            />
           }
         >
-              <thead>
-                <tr className="border-b border-white/10 bg-white/5">
-                  <th className="w-12 py-3 px-4">
+          <thead className="bg-black/15">
+            <tr className="border-b border-white/[0.08]">
+              <th className={cn(adminTableHeadClass, "w-12")}>
+                <input
+                  type="checkbox"
+                  aria-label="Select all file types on this page"
+                  checked={allOnPageSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someOnPageSelected;
+                  }}
+                  onChange={toggleSelectAllOnPage}
+                  className={adminCheckboxClass}
+                />
+              </th>
+              <th className={adminTableHeadClass}>Extension</th>
+              <th className={adminTableHeadClass}>Display Name</th>
+              <th className={adminTableHeadClass}>Enabled</th>
+              <th className={cn(adminTableHeadClass, colLg)}>Max Size</th>
+              <th className={cn(adminTableHeadClass, colLg)}>Max / Upload</th>
+              <th className={cn(adminTableHeadClass, "min-w-[10rem]", colXl)}>Description</th>
+              <th className={cn(adminTableHeadClass, colLg)}>Preview</th>
+              <th className={cn(adminTableHeadClass, colLg)}>Compress</th>
+              <th className={adminTableHeadClass}>Category</th>
+              <th className={cn(adminTableHeadClass, colXl)}>MIME</th>
+              <th className={cn(adminTableHeadClass, "min-w-[8rem]", colXl)}>Created by</th>
+              <th className={cn(adminTableHeadClass, colXl)}>Created</th>
+              <th className={cn(adminTableHeadClass, "text-right")}>
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {fileTypes.map((ft) => {
+              const rowId = ft.id ?? "";
+              const createdByTitle = [ft.createdByUsername, ft.createdByEmail]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <tr key={rowId} className={adminTableRowClass}>
+                  <td className={adminTableCellClass}>
                     <input
                       type="checkbox"
-                      aria-label="Select all file types on this page"
-                      checked={allOnPageSelected}
-                      ref={(el) => {
-                        if (el) el.indeterminate = someOnPageSelected;
-                      }}
-                      onChange={toggleSelectAllOnPage}
-                      className="h-4 w-4 rounded border-white/30 bg-white/10 accent-purple-500"
+                      aria-label={`Select ${ft.fileExtension}`}
+                      checked={rowId ? selectedIds.has(rowId) : false}
+                      disabled={!rowId}
+                      onChange={() => rowId && toggleRowSelection(rowId)}
+                      className={adminCheckboxClass}
                     />
-                  </th>
-                  <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                    Extension
-                  </th>
-                  <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                    Display Name
-                  </th>
-                  <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                    Enabled
-                  </th>
-                  <th
+                  </td>
+                  <td className={cn(adminTableCellClass, "font-mono text-white")}>
+                    {ft.fileExtension}
+                  </td>
+                  <td className={cn(adminTableCellClass, "text-white")}>
+                    {ft.displayName ?? ft.fileExtension}
+                  </td>
+                  <td className={adminTableCellClass}>
+                    <Switch
+                      aria-label={`Enable ${ft.fileExtension}`}
+                      checked={ft.enabled ?? true}
+                      onCheckedChange={(v) => requestEnabledChange(ft, v)}
+                      className="data-[state=checked]:bg-primary"
+                    />
+                  </td>
+                  <td
                     className={cn(
-                      "text-left py-3 px-4 text-sm font-medium text-white/80",
+                      adminTableCellClass,
+                      "font-mono text-sm tabular-nums text-white/60",
                       colLg
                     )}
                   >
-                    Max Size
-                  </th>
-                  <th
+                    {formatBytes(ft.maxFileSizeBytes)}
+                  </td>
+                  <td
                     className={cn(
-                      "text-left py-3 px-4 text-sm font-medium text-white/80",
+                      adminTableCellClass,
+                      "font-mono text-sm tabular-nums text-white/60",
                       colLg
                     )}
                   >
-                    Max / Upload
-                  </th>
-                  <th
+                    {ft.maxPerUpload ?? "—"}
+                  </td>
+                  <td
                     className={cn(
-                      "text-left py-3 px-4 text-sm font-medium text-white/80 min-w-[10rem]",
+                      adminTableCellClass,
+                      "max-w-xs truncate text-sm text-white/65",
+                      colXl
+                    )}
+                    title={ft.description || undefined}
+                  >
+                    {ft.description?.trim() ? ft.description : "—"}
+                  </td>
+                  <td className={cn(adminTableCellClass, colLg)}>
+                    {boolBadge(ft.requiresPreview)}
+                  </td>
+                  <td className={cn(adminTableCellClass, colLg)}>
+                    {boolBadge(ft.isCompressible)}
+                  </td>
+                  <td className={cn(adminTableCellClass, "text-sm text-white/80")}>
+                    {ft.category || "—"}
+                  </td>
+                  <td
+                    className={cn(
+                      adminTableCellClass,
+                      "max-w-[8rem] truncate font-mono text-xs text-white/55",
+                      colXl
+                    )}
+                    title={ft.mimeType || undefined}
+                  >
+                    {ft.mimeType ?? "—"}
+                  </td>
+                  <td
+                    className={cn(adminTableCellClass, "text-sm", colXl)}
+                    title={createdByTitle || undefined}
+                  >
+                    <div className="text-white">{ft.createdByUsername || "Unknown"}</div>
+                    {ft.createdByEmail ? (
+                      <div className="max-w-[8rem] truncate text-xs text-white/50">
+                        {ft.createdByEmail}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td
+                    className={cn(
+                      adminTableCellClass,
+                      "whitespace-nowrap text-sm text-white/55",
                       colXl
                     )}
                   >
-                    Description
-                  </th>
-                  <th
-                    className={cn(
-                      "text-left py-3 px-4 text-sm font-medium text-white/80",
-                      colLg
-                    )}
-                  >
-                    Preview
-                  </th>
-                  <th
-                    className={cn(
-                      "text-left py-3 px-4 text-sm font-medium text-white/80",
-                      colLg
-                    )}
-                  >
-                    Compress
-                  </th>
-                  <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                    Category
-                  </th>
-                  <th
-                    className={cn(
-                      "text-left py-3 px-4 text-sm font-medium text-white/80",
-                      colXl
-                    )}
-                  >
-                    MIME
-                  </th>
-                  <th
-                    className={cn(
-                      "text-left py-3 px-4 text-sm font-medium text-white/80 min-w-[8rem]",
-                      colXl
-                    )}
-                  >
-                    Created by
-                  </th>
-                  <th
-                    className={cn(
-                      "text-left py-3 px-4 text-sm font-medium text-white/80",
-                      colXl
-                    )}
-                  >
-                    Created
-                  </th>
-                  <th className="text-right py-3 px-4 text-sm font-medium text-white/80">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {fileTypes.map((ft) => {
-                  const rowId = ft.id ?? "";
-                  const createdByTitle = [ft.createdByUsername, ft.createdByEmail]
-                    .filter(Boolean)
-                    .join(" · ");
-                  return (
-                    <tr
-                      key={rowId}
-                      className="border-b border-white/5 hover:bg-white/5"
+                    {formatDate(ft.createdAt)}
+                  </td>
+                  <td className={cn(adminTableCellClass, "text-right")}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Edit ${ft.fileExtension}`}
+                      onClick={() => openEdit(ft)}
+                      className="text-white/70 hover:text-white"
                     >
-                      <td className="py-3 px-4">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${ft.fileExtension}`}
-                          checked={rowId ? selectedIds.has(rowId) : false}
-                          disabled={!rowId}
-                          onChange={() => rowId && toggleRowSelection(rowId)}
-                          className="h-4 w-4 rounded border-white/30 bg-white/10 accent-purple-500"
-                        />
-                      </td>
-                      <td className="py-3 px-4 text-white font-mono">
-                        {ft.fileExtension}
-                      </td>
-                      <td className="py-3 px-4 text-white">
-                        {ft.displayName ?? ft.fileExtension}
-                      </td>
-                      <td className="py-3 px-4">
-                        <Switch
-                          checked={ft.enabled ?? true}
-                          onCheckedChange={(v) =>
-                            requestEnabledChange(ft, v)
-                          }
-                        />
-                      </td>
-                      <td
-                        className={cn(
-                          "py-3 px-4 text-white/60 text-sm",
-                          colLg
-                        )}
-                      >
-                        {formatBytes(ft.maxFileSizeBytes)}
-                      </td>
-                      <td
-                        className={cn(
-                          "py-3 px-4 text-white/60 text-sm",
-                          colLg
-                        )}
-                      >
-                        {ft.maxPerUpload ?? "—"}
-                      </td>
-                      <td
-                        className={cn(
-                          "py-3 px-4 text-white/70 text-sm max-w-xs line-clamp-2",
-                          colXl
-                        )}
-                        title={ft.description || undefined}
-                      >
-                        {ft.description?.trim() ? ft.description : "—"}
-                      </td>
-                      <td className={cn("py-3 px-4", colLg)}>
-                        {boolBadge(ft.requiresPreview)}
-                      </td>
-                      <td className={cn("py-3 px-4", colLg)}>
-                        {boolBadge(ft.isCompressible)}
-                      </td>
-                      <td className="py-3 px-4 text-white/80 text-sm">
-                        {ft.category || "—"}
-                      </td>
-                      <td
-                        className={cn(
-                          "py-3 px-4 text-white/60 text-sm max-w-[8rem] truncate",
-                          colXl
-                        )}
-                        title={ft.mimeType || undefined}
-                      >
-                        {ft.mimeType ?? "—"}
-                      </td>
-                      <td
-                        className={cn("py-3 px-4 text-sm", colXl)}
-                        title={createdByTitle || undefined}
-                      >
-                        <div className="text-white">
-                          {ft.createdByUsername || "Unknown"}
-                        </div>
-                        {ft.createdByEmail ? (
-                          <div className="text-white/50 text-xs truncate max-w-[8rem]">
-                            {ft.createdByEmail}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td
-                        className={cn(
-                          "py-3 px-4 text-white/60 text-sm",
-                          colXl
-                        )}
-                      >
-                        {formatDate(ft.createdAt)}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEdit(ft)}
-                          className="text-white/80 hover:text-white"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
+                      <Pencil className="size-4" />
+                    </Button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
         </AdminScrollTable>
       )}
 
@@ -663,25 +609,27 @@ export function FileTypesSection() {
         }}
       >
         <SheetContent side="right" variant="glass" className="sm:max-w-md">
-          <SheetHeader className="pr-10">
+          <AdminSheetHeader>
             <SheetTitle>Edit File Type</SheetTitle>
             <SheetDescription>
               Update file type configuration for uploads.
             </SheetDescription>
-          </SheetHeader>
+          </AdminSheetHeader>
           {editForm && editTarget && (
-            <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
-              <SettingsField label="Extension">
+            <AdminSheetBody className="pb-4 pt-4">
+              <AdminSubheading className="pt-0">Identity</AdminSubheading>
+              <AdminFormField label="Extension">
                 <Input
                   variant="glass"
                   value={editTarget.fileExtension ?? ""}
                   readOnly
-                  className="text-white/70"
+                  className="font-mono text-white/70"
                 />
-              </SettingsField>
-              <SettingsField
+              </AdminFormField>
+              <AdminFormField
                 label="Display name"
-                description="Shown in upload UI and admin lists."
+                hint="Shown in upload UI and admin lists."
+                error={validation.displayName}
               >
                 <Input
                   variant="glass"
@@ -696,68 +644,8 @@ export function FileTypesSection() {
                     validation.displayName && "border-red-500/50"
                   )}
                 />
-                {validation.displayName && (
-                  <p className="text-red-400 text-xs mt-1">
-                    {validation.displayName}
-                  </p>
-                )}
-              </SettingsField>
-              <SettingsField
-                label="Enabled"
-                description="When on, this type is included in upload config (GetFileConfig)."
-              >
-                <Switch
-                  checked={editForm.enabled}
-                  onCheckedChange={(v) =>
-                    setEditForm((p) => (p ? { ...p, enabled: v } : p))
-                  }
-                />
-              </SettingsField>
-              <SettingsField
-                label="Max file size (MB)"
-                description={`Stored as bytes on the server. ${editForm.maxSizeMb ? `≈ ${displayMbToBytes(parseFloat(editForm.maxSizeMb) || 0).toLocaleString()} bytes` : ""}`}
-              >
-                <Input
-                  variant="glass"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={editForm.maxSizeMb}
-                  onChange={(e) =>
-                    setEditForm((p) =>
-                      p ? { ...p, maxSizeMb: e.target.value } : p
-                    )
-                  }
-                  className="text-white"
-                />
-                {validation.maxSizeMb && (
-                  <p className="text-red-400 text-xs mt-1">
-                    {validation.maxSizeMb}
-                  </p>
-                )}
-              </SettingsField>
-              <SettingsField
-                label="Max per upload"
-                description="Maximum files of this type allowed in one upload batch (1–100)."
-              >
-                <Input
-                  variant="glass"
-                  type="number"
-                  value={editForm.maxPerUpload}
-                  onChange={(e) =>
-                    setEditForm((p) =>
-                      p ? { ...p, maxPerUpload: e.target.value } : p
-                    )
-                  }
-                  className="text-white"
-                />
-                {validation.maxPerUpload && (
-                  <p className="text-red-400 text-xs mt-1">
-                    {validation.maxPerUpload}
-                  </p>
-                )}
-              </SettingsField>
-              <SettingsField label="MIME type">
+              </AdminFormField>
+              <AdminFormField label="MIME type" error={validation.mimeType}>
                 <Input
                   variant="glass"
                   value={editForm.mimeType}
@@ -766,15 +654,14 @@ export function FileTypesSection() {
                       p ? { ...p, mimeType: e.target.value } : p
                     )
                   }
-                  className="text-white"
+                  className="font-mono text-sm text-white"
                 />
-                {validation.mimeType && (
-                  <p className="text-red-400 text-xs mt-1">
-                    {validation.mimeType}
-                  </p>
-                )}
-              </SettingsField>
-              <SettingsField label="Description">
+              </AdminFormField>
+              <AdminFormField
+                label="Description"
+                optional
+                error={validation.description}
+              >
                 <Textarea
                   variant="glass"
                   value={editForm.description}
@@ -786,17 +673,104 @@ export function FileTypesSection() {
                   rows={3}
                   className="text-white"
                 />
-                {validation.description && (
-                  <p className="text-red-400 text-xs mt-1">
-                    {validation.description}
-                  </p>
-                )}
-              </SettingsField>
-              <SettingsField
-                label="Requires preview"
-                description="Upload flow may require a preview or thumbnail for this type."
-              >
-                <Switch
+              </AdminFormField>
+
+              <AdminSubheading>Limits</AdminSubheading>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <AdminFormField
+                  label="Max file size (MB)"
+                  hint={
+                    editForm.maxSizeMb
+                      ? `≈ ${displayMbToBytes(parseFloat(editForm.maxSizeMb) || 0).toLocaleString()} bytes`
+                      : "Stored as bytes on the server."
+                  }
+                  error={validation.maxSizeMb}
+                >
+                  <Input
+                    variant="glass"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editForm.maxSizeMb}
+                    onChange={(e) =>
+                      setEditForm((p) =>
+                        p ? { ...p, maxSizeMb: e.target.value } : p
+                      )
+                    }
+                    className="text-white"
+                  />
+                </AdminFormField>
+                <AdminFormField
+                  label="Max per upload"
+                  hint="Files of this type per batch (1–100)."
+                  error={validation.maxPerUpload}
+                >
+                  <Input
+                    variant="glass"
+                    type="number"
+                    value={editForm.maxPerUpload}
+                    onChange={(e) =>
+                      setEditForm((p) =>
+                        p ? { ...p, maxPerUpload: e.target.value } : p
+                      )
+                    }
+                    className="text-white"
+                  />
+                </AdminFormField>
+              </div>
+
+              <AdminSubheading>Upload picker</AdminSubheading>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <AdminFormField label="Category" hint="Groups types in the upload picker.">
+                  <Select
+                    value={editForm.category}
+                    onValueChange={(v) =>
+                      setEditForm((p) => (p ? { ...p, category: v } : p))
+                    }
+                  >
+                    <SelectTrigger variant="glass" className="w-full text-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent variant="glass">
+                      {FILE_TYPE_CATEGORY_OPTIONS.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </AdminFormField>
+                <AdminFormField
+                  label="Priority"
+                  hint="Lower numbers appear first within a category."
+                >
+                  <Input
+                    variant="glass"
+                    type="number"
+                    value={editForm.priority}
+                    onChange={(e) =>
+                      setEditForm((p) =>
+                        p ? { ...p, priority: e.target.value } : p
+                      )
+                    }
+                    className="text-white"
+                  />
+                </AdminFormField>
+              </div>
+
+              <AdminSubheading>Behavior</AdminSubheading>
+              <div>
+                <AdminToggle
+                  label="Enabled"
+                  description="When on, this type is included in upload config (GetFileConfig)."
+                  checked={editForm.enabled}
+                  onCheckedChange={(v) =>
+                    setEditForm((p) => (p ? { ...p, enabled: v } : p))
+                  }
+                />
+                <AdminToggle
+                  label="Requires preview"
+                  description="Upload flow may require a preview or thumbnail for this type."
                   checked={editForm.requiresPreview}
                   onCheckedChange={(v) =>
                     setEditForm((p) =>
@@ -804,12 +778,9 @@ export function FileTypesSection() {
                     )
                   }
                 />
-              </SettingsField>
-              <SettingsField
-                label="Is compressible"
-                description="When site compression is enabled, large files of this type may be compressed."
-              >
-                <Switch
+                <AdminToggle
+                  label="Is compressible"
+                  description="When site compression is enabled, large files of this type may be compressed."
                   checked={editForm.isCompressible}
                   onCheckedChange={(v) =>
                     setEditForm((p) =>
@@ -817,86 +788,57 @@ export function FileTypesSection() {
                     )
                   }
                 />
-              </SettingsField>
-              <SettingsField
-                label="Category"
-                description="Groups types in the upload picker (with priority for order)."
-              >
-                <Select
-                  value={editForm.category}
-                  onValueChange={(v) =>
-                    setEditForm((p) => (p ? { ...p, category: v } : p))
-                  }
-                >
-                  <SelectTrigger variant="glass" className="text-white">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent variant="glass">
-                    {FILE_TYPE_CATEGORY_OPTIONS.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </SettingsField>
-              <SettingsField
-                label="Priority"
-                description="Lower numbers appear first within the same category."
-              >
-                <Input
-                  variant="glass"
-                  type="number"
-                  value={editForm.priority}
-                  onChange={(e) =>
-                    setEditForm((p) =>
-                      p ? { ...p, priority: e.target.value } : p
-                    )
-                  }
-                  className="text-white"
-                />
-              </SettingsField>
-              <SettingsField
-                label="Default type"
-                description="Seeded defaults; disabling may affect expected formats."
-              >
-                <Switch
+                <AdminToggle
+                  label="Default type"
+                  description="Seeded defaults; disabling may affect expected formats."
                   checked={editForm.isDefault}
                   onCheckedChange={(v) =>
                     setEditForm((p) => (p ? { ...p, isDefault: v } : p))
                   }
                 />
-              </SettingsField>
-              <div className="rounded-lg border border-white/10 bg-white/5 p-3 text-xs text-white/60 space-y-1">
-                <p>Created: {formatDate(editTarget.createdAt)}</p>
-                <p>
-                  Created by: {editTarget.createdByUsername ?? "Unknown"}
-                  {editTarget.createdByEmail
-                    ? ` (${editTarget.createdByEmail})`
-                    : ""}
-                </p>
+              </div>
+
+              <dl className="space-y-1 rounded-lg border border-white/10 bg-white/[0.04] p-3 text-xs text-white/60">
+                <div className="flex justify-between gap-3">
+                  <dt>Created</dt>
+                  <dd className="text-right text-white/75">{formatDate(editTarget.createdAt)}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt>Created by</dt>
+                  <dd className="text-right text-white/75">
+                    {editTarget.createdByUsername ?? "Unknown"}
+                    {editTarget.createdByEmail
+                      ? ` (${editTarget.createdByEmail})`
+                      : ""}
+                  </dd>
+                </div>
                 {editTarget.updatedAt ? (
-                  <p>Updated: {formatDate(editTarget.updatedAt)}</p>
+                  <div className="flex justify-between gap-3">
+                    <dt>Updated</dt>
+                    <dd className="text-right text-white/75">{formatDate(editTarget.updatedAt)}</dd>
+                  </div>
                 ) : null}
                 {editTarget.updatedByUsername ? (
-                  <p>Updated by: {editTarget.updatedByUsername}</p>
+                  <div className="flex justify-between gap-3">
+                    <dt>Updated by</dt>
+                    <dd className="text-right text-white/75">{editTarget.updatedByUsername}</dd>
+                  </div>
                 ) : null}
-              </div>
-            </div>
+              </dl>
+            </AdminSheetBody>
           )}
-          <SheetFooter className="sm:flex-row sm:justify-end">
-            <Button variant="glass" onClick={closeEditSheet} className="text-white">
+          <AdminSheetFooter>
+            <Button variant="outline" onClick={closeEditSheet}>
               Cancel
             </Button>
             <Button
-              variant="glass"
+              variant="default"
               onClick={handleSave}
               disabled={updateMutation.isLoading || !validation.valid}
-              className="text-white"
             >
               {updateMutation.isLoading ? "Saving..." : "Save"}
             </Button>
-          </SheetFooter>
+          </AdminSheetFooter>
         </SheetContent>
       </Sheet>
 
@@ -948,6 +890,6 @@ export function FileTypesSection() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </SettingsSection>
+    </AdminSection>
   );
 }

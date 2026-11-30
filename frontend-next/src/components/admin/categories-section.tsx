@@ -1,8 +1,23 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Pencil, Trash2 } from "lucide-react";
-import { SettingsSection } from "@/components/settings/settings-section";
+import { Plus, Pencil, Tags, Trash2 } from "lucide-react";
+import {
+  AdminBulkBar,
+  AdminColorInput,
+  AdminEmptyState,
+  AdminErrorState,
+  AdminFormField,
+  AdminSection,
+  AdminSheetBody,
+  AdminSheetFooter,
+  AdminSheetHeader,
+  AdminTableFooter,
+  adminCheckboxClass,
+  adminTableCellClass,
+  adminTableHeadClass,
+  adminTableRowClass,
+} from "@/components/admin/kit";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
 import {
@@ -17,8 +32,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
-  SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
@@ -28,7 +41,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DataTablePagination } from "@/components/primitives/pagination";
 import {
   getCategories,
   createCategory,
@@ -70,11 +82,11 @@ function ColorCell({ color }: { color?: string | null }) {
   return (
     <div className="flex items-center gap-2 min-w-[7rem]">
       <span
-        className="h-6 w-6 shrink-0 rounded border border-white/20"
+        className="size-5 shrink-0 rounded-md ring-1 ring-inset ring-white/25"
         style={{ backgroundColor: color }}
         aria-hidden
       />
-      <span className="text-white/70 text-xs font-mono truncate">{color}</span>
+      <span className="truncate font-mono text-xs text-white/65">{color}</span>
     </div>
   );
 }
@@ -244,217 +256,200 @@ export function CategoriesSection() {
   };
 
   return (
-    <SettingsSection
+    <AdminSection
       className="min-w-0"
+      icon={Tags}
       title="Categories"
       description="Manage model categories for organization and filtering"
+      actions={
+        <Button variant="default" size="sm" onClick={() => setCreateOpen(true)}>
+          <Plus className="size-4" />
+          Create Category
+        </Button>
+      }
+      bodyClassName="space-y-4 pt-4"
     >
-      {error && (
-        <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-3 text-red-400 mb-4">
-          {error}
-        </div>
-      )}
+      {error && <AdminErrorState message={error} onRetry={refetch} />}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {selectedIds.size > 0 && (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <AdminBulkBar
+            count={selectedIds.size}
+            noun={selectedIds.size === 1 ? "category" : "categories"}
+            onClear={() => setSelectedIds(new Set())}
+          >
             <Button
               variant="destructive"
+              size="sm"
               onClick={() => setBulkDeleteOpen(true)}
               disabled={bulkDeleteMutation.isLoading}
             >
-              <Trash2 className="h-4 w-4 mr-2" />
+              <Trash2 className="size-4" />
               Delete selected ({selectedIds.size})
             </Button>
-          )}
+          </AdminBulkBar>
         </div>
-        <div className="flex flex-wrap items-center gap-2 justify-end">
-          <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
-            <SelectTrigger variant="glass" className="w-[140px] text-white">
-              <SelectValue placeholder="Page size" />
-            </SelectTrigger>
-            <SelectContent variant="glass">
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <SelectItem key={size} value={String(size)}>
-                  {size} per page
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button variant="glass" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create Category
-          </Button>
-        </div>
+        <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+          <SelectTrigger
+            variant="glass"
+            aria-label="Categories per page"
+            className="w-[140px] text-white"
+          >
+            <SelectValue placeholder="Page size" />
+          </SelectTrigger>
+          <SelectContent variant="glass">
+            {PAGE_SIZE_OPTIONS.map((size) => (
+              <SelectItem key={size} value={String(size)}>
+                {size} per page
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {isLoading ? (
         <TableRowsSkeleton variant="default" rows={5} />
       ) : categories.length === 0 ? (
-        <div className="text-center text-white/60 py-8 rounded-lg border border-white/10 glass-bg">
-          No categories yet. Create one to get started.
+        <div className="rounded-xl border border-dashed border-white/15">
+          <AdminEmptyState
+            icon={Tags}
+            title="No categories yet"
+            description="Categories let people browse and filter models. Create a few before you invite users, such as Miniatures, Props, or Tools."
+            action={
+              <Button variant="default" size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="size-4" />
+                Create your first category
+              </Button>
+            }
+          />
         </div>
       ) : (
         <AdminScrollTable
           tableClassName="min-w-[28rem] lg:min-w-[40rem] xl:min-w-[52rem]"
           footer={
-            totalCount > 0 ? (
-              <div className="border-t border-white/10 px-4 py-3 bg-white/5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="text-sm text-white/60">
-                    Showing {(page - 1) * pageSize + 1} to{" "}
-                    {Math.min(page * pageSize, totalCount)} of {totalCount}{" "}
-                    categories
-                  </div>
-                  {totalPages > 1 && (
-                    <DataTablePagination
-                      page={page}
-                      totalPages={totalPages}
-                      onPageChange={(p) => {
-                        setPage(p);
-                        setSelectedIds(new Set());
-                      }}
-                    />
-                  )}
-                </div>
-              </div>
-            ) : undefined
+            <AdminTableFooter
+              page={page}
+              pageSize={pageSize}
+              totalCount={totalCount}
+              totalPages={totalPages}
+              noun="categories"
+              onPageChange={(p) => {
+                setPage(p);
+                setSelectedIds(new Set());
+              }}
+            />
           }
         >
-            <thead>
-              <tr className="border-b border-white/10 bg-white/5">
-                <th className="w-12 py-3 px-4">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all categories on this page"
-                    checked={allOnPageSelected}
-                    ref={(el) => {
-                      if (el) {
-                        el.indeterminate = someOnPageSelected;
-                      }
-                    }}
-                    onChange={toggleSelectAllOnPage}
-                    className="h-4 w-4 rounded border-white/30 bg-white/10 accent-purple-500"
-                  />
-                </th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                  Name
-                </th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                  Color
-                </th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-white/80">
-                  Icon
-                </th>
-                <th
-                  className={cn(
-                    "text-left py-3 px-4 text-sm font-medium text-white/80 min-w-[12rem]",
-                    colLg
-                  )}
-                >
-                  Description
-                </th>
-                <th
-                  className={cn(
-                    "text-left py-3 px-4 text-sm font-medium text-white/80 min-w-[10rem]",
-                    colXl
-                  )}
-                >
-                  Created by
-                </th>
-                <th
-                  className={cn(
-                    "text-left py-3 px-4 text-sm font-medium text-white/80",
-                    colXl
-                  )}
-                >
-                  Created
-                </th>
-                <th className="text-right py-3 px-4 text-sm font-medium text-white/80">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {categories.map((c) => {
-                const rowId = c.id ?? "";
-                const createdByTitle = [c.createdByUsername, c.createdByEmail]
-                  .filter(Boolean)
-                  .join(" · ");
-                return (
-                  <tr
-                    key={rowId}
-                    className="border-b border-white/5 hover:bg-white/5"
+          <thead className="bg-black/15">
+            <tr className="border-b border-white/[0.08]">
+              <th className={cn(adminTableHeadClass, "w-12")}>
+                <input
+                  type="checkbox"
+                  aria-label="Select all categories on this page"
+                  checked={allOnPageSelected}
+                  ref={(el) => {
+                    if (el) {
+                      el.indeterminate = someOnPageSelected;
+                    }
+                  }}
+                  onChange={toggleSelectAllOnPage}
+                  className={adminCheckboxClass}
+                />
+              </th>
+              <th className={adminTableHeadClass}>Name</th>
+              <th className={adminTableHeadClass}>Color</th>
+              <th className={adminTableHeadClass}>Icon</th>
+              <th className={cn(adminTableHeadClass, colLg)}>Description</th>
+              <th className={cn(adminTableHeadClass, colXl)}>Created by</th>
+              <th className={cn(adminTableHeadClass, colXl)}>Created</th>
+              <th className={cn(adminTableHeadClass, "text-right")}>
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {categories.map((c) => {
+              const rowId = c.id ?? "";
+              const createdByTitle = [c.createdByUsername, c.createdByEmail]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <tr key={rowId} className={adminTableRowClass}>
+                  <td className={adminTableCellClass}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${c.name}`}
+                      checked={rowId ? selectedIds.has(rowId) : false}
+                      disabled={!rowId}
+                      onChange={() => rowId && toggleRowSelection(rowId)}
+                      className={adminCheckboxClass}
+                    />
+                  </td>
+                  <td className={cn(adminTableCellClass, "font-medium text-white")}>
+                    {c.name}
+                  </td>
+                  <td className={adminTableCellClass}>
+                    <ColorCell color={c.color} />
+                  </td>
+                  <td className={adminTableCellClass}>
+                    <IconCell icon={c.icon} />
+                  </td>
+                  <td
+                    className={cn(
+                      adminTableCellClass,
+                      "max-w-xs truncate text-sm text-white/65",
+                      colLg
+                    )}
+                    title={c.description || undefined}
                   >
-                    <td className="py-3 px-4">
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${c.name}`}
-                        checked={rowId ? selectedIds.has(rowId) : false}
-                        disabled={!rowId}
-                        onChange={() => rowId && toggleRowSelection(rowId)}
-                        className="h-4 w-4 rounded border-white/30 bg-white/10 accent-purple-500"
-                      />
-                    </td>
-                    <td className="py-3 px-4 text-white">{c.name}</td>
-                    <td className="py-3 px-4">
-                      <ColorCell color={c.color} />
-                    </td>
-                    <td className="py-3 px-4">
-                      <IconCell icon={c.icon} />
-                    </td>
-                    <td
-                      className={cn(
-                        "py-3 px-4 text-white/70 text-sm max-w-xs line-clamp-2",
-                        colLg
-                      )}
-                      title={c.description || undefined}
-                    >
-                      {c.description?.trim() ? c.description : "—"}
-                    </td>
-                    <td
-                      className={cn("py-3 px-4 text-sm", colXl)}
-                      title={createdByTitle || undefined}
-                    >
-                      <div className="text-white">{c.createdByUsername || "Unknown"}</div>
-                      {c.createdByEmail ? (
-                        <div className="text-white/50 text-xs truncate max-w-[10rem]">
-                          {c.createdByEmail}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td
-                      className={cn(
-                        "py-3 px-4 text-white/60 text-sm",
-                        colXl
-                      )}
-                    >
-                      {formatDate(c.createdAt)}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEdit(c)}
-                          className="text-white/80 hover:text-white"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDeleteTarget(c)}
-                          className="text-red-400 hover:text-red-300"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                    {c.description?.trim() ? c.description : "—"}
+                  </td>
+                  <td
+                    className={cn(adminTableCellClass, "text-sm", colXl)}
+                    title={createdByTitle || undefined}
+                  >
+                    <div className="text-white">{c.createdByUsername || "Unknown"}</div>
+                    {c.createdByEmail ? (
+                      <div className="max-w-[10rem] truncate text-xs text-white/50">
+                        {c.createdByEmail}
                       </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
+                    ) : null}
+                  </td>
+                  <td
+                    className={cn(
+                      adminTableCellClass,
+                      "whitespace-nowrap text-sm text-white/55",
+                      colXl
+                    )}
+                  >
+                    {formatDate(c.createdAt)}
+                  </td>
+                  <td className={cn(adminTableCellClass, "text-right")}>
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Edit ${c.name}`}
+                        onClick={() => openEdit(c)}
+                        className="text-white/70 hover:text-white"
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete ${c.name}`}
+                        onClick={() => setDeleteTarget(c)}
+                        className="text-red-300/80 hover:text-red-300"
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
         </AdminScrollTable>
       )}
 
@@ -466,37 +461,35 @@ export function CategoriesSection() {
         }}
       >
         <SheetContent side="right" variant="glass" className="sm:max-w-md">
-          <SheetHeader className="pr-10">
+          <AdminSheetHeader>
             <SheetTitle>Create Category</SheetTitle>
             <SheetDescription>
-              Enter a name for the new category.
+              Name the category. You can add a color and description afterwards.
             </SheetDescription>
-          </SheetHeader>
-          <div className="flex-1 space-y-4 overflow-y-auto px-4">
-            <div>
-              <label className="text-sm font-medium text-white/80">Name</label>
+          </AdminSheetHeader>
+          <AdminSheetBody className="pt-4">
+            <AdminFormField label="Name">
               <Input
                 variant="glass"
                 value={createName}
                 onChange={(e) => setCreateName(e.target.value)}
                 placeholder="Category name"
-                className="mt-1 text-white placeholder:text-white/50"
+                className="text-white placeholder:text-white/50"
               />
-            </div>
-          </div>
-          <SheetFooter className="sm:flex-row sm:justify-end">
-            <Button variant="glass" onClick={closeCreateSheet} className="text-white">
+            </AdminFormField>
+          </AdminSheetBody>
+          <AdminSheetFooter>
+            <Button variant="outline" onClick={closeCreateSheet}>
               Cancel
             </Button>
             <Button
-              variant="glass"
+              variant="default"
               onClick={handleCreate}
-              className="text-white"
               disabled={createMutation.isLoading || !createName.trim()}
             >
               {createMutation.isLoading ? "Creating..." : "Create Category"}
             </Button>
-          </SheetFooter>
+          </AdminSheetFooter>
         </SheetContent>
       </Sheet>
 
@@ -507,68 +500,53 @@ export function CategoriesSection() {
         }}
       >
         <SheetContent side="right" variant="glass" className="sm:max-w-md">
-          <SheetHeader className="pr-10">
+          <AdminSheetHeader>
             <SheetTitle>Edit Category</SheetTitle>
             <SheetDescription>
               Update the category name, description, and color.
             </SheetDescription>
-          </SheetHeader>
-          <div className="flex-1 space-y-4 overflow-y-auto px-4">
-            <div>
-              <label className="text-sm font-medium text-white/80">Name</label>
+          </AdminSheetHeader>
+          <AdminSheetBody className="pt-4">
+            <AdminFormField label="Name">
               <Input
                 variant="glass"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 placeholder="Category name"
-                className="mt-1 text-white placeholder:text-white/50"
+                className="text-white placeholder:text-white/50"
               />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">
-                Description
-              </label>
+            </AdminFormField>
+            <AdminFormField label="Description" optional>
               <Textarea
                 variant="glass"
                 value={editDescription}
                 onChange={(e) => setEditDescription(e.target.value)}
                 placeholder="Describe this category"
                 rows={4}
-                className="mt-1 text-white placeholder:text-white/50"
+                className="text-white placeholder:text-white/50"
+              />
+            </AdminFormField>
+            <div className="space-y-1.5">
+              <span className="block text-sm font-medium text-white">Color</span>
+              <AdminColorInput
+                value={editColor}
+                onChange={setEditColor}
+                fallback={DEFAULT_EDIT_COLOR}
               />
             </div>
-            <div>
-              <label className="text-sm font-medium text-white/80">Color</label>
-              <div className="mt-1 flex items-center gap-2">
-                <input
-                  type="color"
-                  value={colorForPicker(editColor)}
-                  onChange={(e) => setEditColor(e.target.value)}
-                  className="h-10 w-10 cursor-pointer rounded border-2 border-white/20 bg-transparent"
-                />
-                <Input
-                  variant="glass"
-                  value={editColor}
-                  onChange={(e) => setEditColor(e.target.value)}
-                  className="flex-1 text-white font-mono text-sm"
-                  placeholder="#6366f1"
-                />
-              </div>
-            </div>
-          </div>
-          <SheetFooter className="sm:flex-row sm:justify-end">
-            <Button variant="glass" onClick={closeEditSheet} className="text-white">
+          </AdminSheetBody>
+          <AdminSheetFooter>
+            <Button variant="outline" onClick={closeEditSheet}>
               Cancel
             </Button>
             <Button
-              variant="glass"
+              variant="default"
               onClick={handleUpdate}
-              className="text-white"
               disabled={updateMutation.isLoading || !editName.trim()}
             >
               {updateMutation.isLoading ? "Saving..." : "Save"}
             </Button>
-          </SheetFooter>
+          </AdminSheetFooter>
         </SheetContent>
       </Sheet>
 
@@ -623,6 +601,6 @@ export function CategoriesSection() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </SettingsSection>
+    </AdminSection>
   );
 }

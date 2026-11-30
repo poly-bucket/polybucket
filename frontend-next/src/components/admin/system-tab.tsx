@@ -1,12 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { ExternalLink, KeyRound, ListChecks, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { SettingsSection } from "@/components/settings/settings-section";
-import { SettingsToggle } from "@/components/settings/settings-toggle";
-import { SettingsField } from "@/components/settings/settings-field";
-import { SettingsFooter } from "@/components/settings/settings-footer";
+import { toast } from "sonner";
 import { Button } from "@/components/primitives/button";
 import { Input } from "@/components/primitives/input";
 import { EmailSettingsSection } from "@/components/admin/email-settings-section";
@@ -14,17 +11,106 @@ import { StorageSettingsSection } from "@/components/admin/storage-settings-sect
 import { SiteSettingsSection } from "@/components/admin/site-settings-section";
 import { EmailOutboxSection } from "@/components/admin/email-outbox-section";
 import {
+  AdminField,
+  AdminNotice,
+  AdminPageHeader,
+  AdminSection,
+  AdminSectionFooter,
+  AdminSectionSkeleton,
+  AdminTabs,
+  AdminTabsContent,
+  AdminTabsList,
+  AdminTabsTrigger,
+  AdminToggle,
+  StatusPill,
+} from "@/components/admin/kit";
+import {
   getTokenSettings,
   updateTokenSettings,
   getSetupStatus,
   getAdminApiErrorMessage,
 } from "@/lib/services/adminService";
 import type { TokenSettings } from "@/lib/api/client";
-import { SettingsSectionsSkeleton } from "@/components/ui/skeletons";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTabParam } from "@/lib/hooks/use-tab-param";
+import { cn } from "@/lib/utils";
+
+const TABS = ["general", "storage", "email", "sessions"] as const;
+
+function SetupStatusSection({
+  status,
+  loading,
+  onRefresh,
+}: {
+  status: {
+    isFirstTimeSetup?: boolean;
+    completedSteps?: number;
+    totalSteps?: number;
+  } | null;
+  loading: boolean;
+  onRefresh: () => void;
+}) {
+  const completed = status?.completedSteps ?? 0;
+  const total = status?.totalSteps ?? 0;
+  const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+  const incomplete = Boolean(status?.isFirstTimeSetup);
+
+  return (
+    <AdminSection
+      icon={ListChecks}
+      title="Setup Status"
+      description="Progress through the first-time setup wizard."
+      status={
+        loading ? null : (
+          <StatusPill tone={incomplete ? "warning" : "success"}>
+            {incomplete ? "Setup incomplete" : "Setup completed"}
+          </StatusPill>
+        )
+      }
+    >
+      <div className="pt-4">
+        <div className="mb-2 flex items-baseline justify-between text-sm">
+          <span className="text-white/70">Steps completed</span>
+          <span className="font-mono tabular-nums text-white">
+            {completed}/{total}
+          </span>
+        </div>
+        <div
+          className="admin-ruler h-1.5 overflow-hidden rounded-full bg-white/10"
+          role="progressbar"
+          aria-label="Setup wizard progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+        >
+          <div
+            className={cn(
+              "h-full rounded-full transition-[width] duration-500",
+              incomplete ? "bg-amber-300" : "bg-emerald-400"
+            )}
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/setup">
+              <ExternalLink className="size-4" />
+              {incomplete ? "Continue Setup" : "Access Setup"}
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onRefresh}>
+            <RefreshCw className="size-4" />
+            Refresh
+          </Button>
+        </div>
+      </div>
+    </AdminSection>
+  );
+}
 
 export function SystemTab() {
   const { refreshUserFromMe } = useAuth();
+  const [activeTab, setActiveTab] = useTabParam("general", TABS);
   const [tokenSettings, setTokenSettings] = useState<TokenSettings | null>(null);
   const [setupStatus, setSetupStatus] = useState<{
     isFirstTimeSetup?: boolean;
@@ -95,6 +181,7 @@ export function SystemTab() {
     try {
       await updateTokenSettings(tokenSettings);
       setTokenDirty(false);
+      toast.success("Token settings saved");
     } catch (err) {
       setTokenError(
         getAdminApiErrorMessage(err, "Failed to save token settings")
@@ -104,128 +191,123 @@ export function SystemTab() {
     }
   };
 
-  if (loading) {
-    return (
-      <SettingsSectionsSkeleton
-        sections={2}
-        togglesPerSection={4}
-        pageTitleWidth="w-56"
-      />
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-white">System Settings</h2>
+    <div className="min-w-0">
+      <AdminPageHeader
+        eyebrow="Admin / Configuration"
+        title="System Settings"
+        description="Name your instance, connect storage and email, and decide how long people stay signed in."
+      />
 
       {error && (
-        <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-3 text-red-400">
+        <AdminNotice tone="danger" className="mb-6">
           {error}
-        </div>
+        </AdminNotice>
       )}
 
-      <SiteSettingsSection />
+      <AdminTabs value={activeTab} onValueChange={setActiveTab}>
+        <AdminTabsList aria-label="System settings sections">
+          <AdminTabsTrigger value="general">General</AdminTabsTrigger>
+          <AdminTabsTrigger value="storage">Storage</AdminTabsTrigger>
+          <AdminTabsTrigger value="email">Email</AdminTabsTrigger>
+          <AdminTabsTrigger value="sessions">Sessions</AdminTabsTrigger>
+        </AdminTabsList>
 
-      <SettingsSection title="Setup Status" description="First-time setup progress">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-lg bg-white/5 p-4">
-            <div>
-              <p className="font-medium text-white">Setup status</p>
-              <p className="text-sm text-white/60">
-                {setupStatus?.isFirstTimeSetup
-                  ? "Setup incomplete"
-                  : "Setup completed"}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-medium text-white">
-                {setupStatus?.completedSteps ?? 0}/{setupStatus?.totalSteps ?? 0}
-              </p>
-              <p className="text-sm text-white/60">Steps completed</p>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <Link href="/setup">
-              <Button variant="outline" className="flex items-center gap-2">
-                <ExternalLink className="h-4 w-4" />
-                {setupStatus?.isFirstTimeSetup
-                  ? "Continue Setup"
-                  : "Access Setup"}
-              </Button>
-            </Link>
-            <Button variant="ghost" onClick={() => fetchData()}>
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Refresh
-            </Button>
-          </div>
-        </div>
-      </SettingsSection>
+        <AdminTabsContent value="general">
+          <SiteSettingsSection />
+          <SetupStatusSection
+            status={setupStatus}
+            loading={loading}
+            onRefresh={() => void fetchData()}
+          />
+        </AdminTabsContent>
 
-      <StorageSettingsSection />
+        <AdminTabsContent value="storage">
+          <StorageSettingsSection />
+        </AdminTabsContent>
 
-      <EmailSettingsSection />
+        <AdminTabsContent value="email">
+          <EmailSettingsSection />
+          <EmailOutboxSection />
+        </AdminTabsContent>
 
-      <EmailOutboxSection />
-
-      <SettingsSection title="Token Settings" description="JWT and session token configuration">
-        {tokenError && (
-          <div className="mb-4 rounded-lg border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-amber-200">
-            {tokenError}
-          </div>
-        )}
-        {tokenSettings ? (
-          <>
-            <SettingsField
-              label="Access token expiry (hours)"
-              description="How long access tokens remain valid"
+        <AdminTabsContent value="sessions">
+          {loading ? (
+            <AdminSectionSkeleton rows={3} />
+          ) : (
+            <AdminSection
+              icon={KeyRound}
+              title="Token Settings"
+              description="How long sign-in sessions last before people have to sign in again."
             >
-              <Input
-                variant="glass"
-                type="number"
-                value={tokenSettings.accessTokenExpiryHours ?? ""}
-                onChange={(e) =>
-                  handleTokenChange({
-                    accessTokenExpiryHours: parseInt(e.target.value, 10) || undefined,
-                  })
-                }
-                className="text-white"
-              />
-            </SettingsField>
-            <SettingsField
-              label="Refresh token expiry (days)"
-              description="How long refresh tokens remain valid"
-            >
-              <Input
-                variant="glass"
-                type="number"
-                value={tokenSettings.refreshTokenExpiryDays ?? ""}
-                onChange={(e) =>
-                  handleTokenChange({
-                    refreshTokenExpiryDays: parseInt(e.target.value, 10) || undefined,
-                  })
-                }
-                className="text-white"
-              />
-            </SettingsField>
-            <SettingsToggle
-              label="Enable refresh tokens"
-              checked={tokenSettings.enableRefreshTokens ?? false}
-              onCheckedChange={(v) =>
-                handleTokenChange({ enableRefreshTokens: v })
-              }
-            />
-            <SettingsFooter
-              onSave={saveToken}
-              isSaving={savingToken}
-              isDirty={tokenDirty}
-            />
-          </>
-        ) : (
-          !tokenError && (
-            <p className="text-sm text-white/60">Token settings are unavailable.</p>
-          )
-        )}
-      </SettingsSection>
+              {tokenError && (
+                <AdminNotice tone="warning" className="mt-3">
+                  {tokenError}
+                </AdminNotice>
+              )}
+              {tokenSettings ? (
+                <>
+                  <AdminField
+                    label="Access token expiry (hours)"
+                    description="How long one access token stays valid. A shorter window limits the damage if a token leaks."
+                    controlClassName="md:max-w-40"
+                  >
+                    <Input
+                      variant="glass"
+                      type="number"
+                      min={1}
+                      value={tokenSettings.accessTokenExpiryHours ?? ""}
+                      onChange={(e) =>
+                        handleTokenChange({
+                          accessTokenExpiryHours: parseInt(e.target.value, 10) || undefined,
+                        })
+                      }
+                      className="text-white"
+                    />
+                  </AdminField>
+                  <AdminField
+                    label="Refresh token expiry (days)"
+                    description="How long someone can stay signed in without visiting."
+                    controlClassName="md:max-w-40"
+                  >
+                    <Input
+                      variant="glass"
+                      type="number"
+                      min={1}
+                      value={tokenSettings.refreshTokenExpiryDays ?? ""}
+                      onChange={(e) =>
+                        handleTokenChange({
+                          refreshTokenExpiryDays: parseInt(e.target.value, 10) || undefined,
+                        })
+                      }
+                      className="text-white"
+                    />
+                  </AdminField>
+                  <AdminToggle
+                    label="Enable refresh tokens"
+                    description="Keep people signed in across visits. Turn off to end every session when its access token expires."
+                    checked={tokenSettings.enableRefreshTokens ?? false}
+                    onCheckedChange={(v) =>
+                      handleTokenChange({ enableRefreshTokens: v })
+                    }
+                  />
+                  <AdminSectionFooter
+                    onSave={saveToken}
+                    isSaving={savingToken}
+                    isDirty={tokenDirty}
+                  />
+                </>
+              ) : (
+                !tokenError && (
+                  <p className="py-6 text-sm text-white/60">
+                    Token settings are unavailable.
+                  </p>
+                )
+              )}
+            </AdminSection>
+          )}
+        </AdminTabsContent>
+      </AdminTabs>
     </div>
   );
 }
