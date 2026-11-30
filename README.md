@@ -1,7 +1,7 @@
-# PolyBucket
+# Polybucket
 
 <p align="center">
-  <img src="frontend-next/public/brand/logo-mark-full.png" alt="PolyBucket" width="280">
+  <img src="frontend-next/public/brand/logo-mark-full.png" alt="Polybucket" width="280">
 </p>
 
 <p align="center">
@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/TypeScript-5-3178c6" alt="TypeScript 5">
 </p>
 
-PolyBucket is a self-hosted library for 3D files. People upload models, find them, and download them. You run the site. You keep the database and the files.
+Polybucket is a self-hosted library for 3D files. People upload models, find them, and download them. You run the site. You keep the database and the files.
 
 The source is public under the [PolyForm Noncommercial License 1.0.0](LICENSE). That license permits noncommercial use.
 
@@ -34,9 +34,9 @@ The vector mark is [`frontend-next/public/brand/logo-mark-full.svg`](frontend-ne
 
 ## Status
 
-PolyBucket has been in development for many years. I work on it alone. It is my largest personal project, and the scope keeps growing.
+Polybucket has been in development for many years. I work on it alone. It is my largest personal project, and the scope keeps growing.
 
-I find many issues in the repository. A lot of the code came from heavy use of AI tools. That let the project grow. It also left a lot of work. I want pull requests, suggestions, and help. [Join the Discord](https://discord.gg/EX94hH5RYt).
+I find many issues in the repository. A lot of work remains. [Join the Discord](https://discord.gg/EX94hH5RYt) if you have a suggestion or need help setting up the application.
 
 ## Screenshots
 
@@ -95,11 +95,11 @@ Admins use the admin panel.
 - Set how long a sign-in session lasts.
 - Choose a theme preset, or edit colors.
 - See installed plugins, reload them, and open the marketplace tab. Sample plugins are in [`examples/plugins`](examples/plugins).
-- Turn federation on, add another PolyBucket instance, check its health, and start a handshake.
+- Turn federation on, add another Polybucket instance, check its health, and start a handshake.
 
 ## Compare
 
-| | PolyBucket | Thingiverse | Printables | Cults3D |
+| | Polybucket | Thingiverse | Printables | Cults3D |
 | --- | --- | --- | --- | --- |
 | You run the site | Yes | No | No | No |
 | You keep the database and the files | Yes | No | No | No |
@@ -204,7 +204,7 @@ Docker Compose is the supported way to run the full stack. Use the host projects
 Start PostgreSQL and S3-compatible storage first. Then start the API.
 
 ```bash
-dotnet run --project backend/PolyBucket.Api
+dotnet run --project backend/Polybucket.Api
 ```
 
 Start the UI in another terminal.

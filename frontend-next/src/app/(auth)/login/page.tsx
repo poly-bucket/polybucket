@@ -482,25 +482,28 @@ export default function LoginPage() {
           )}
 
           {phase === "credentials" && (
-            <div className="flex items-center justify-center gap-x-3 border-t border-white/10 bg-white/[0.02] px-4 text-center text-[13px] leading-5 sm:gap-x-4 sm:px-6 sm:text-sm">
+            <nav
+              aria-label="Account"
+              className="flex items-center justify-center gap-4 border-t border-white/10 bg-white/[0.02] px-4 text-[13px] sm:px-6 sm:text-sm"
+            >
               <Link
                 href="/forgot-password"
-                className="inline-flex min-h-11 items-center rounded-sm text-white/55 underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                className="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
               >
-                Forgot password?
+                Forgot password
               </Link>
               {registrationOpen === true && (
-                <p className="inline-flex min-h-11 items-center gap-1 text-white/60">
-                  <span>No account?</span>
+                <>
+                  <span aria-hidden className="h-3 w-px shrink-0 bg-white/40" />
                   <Link
                     href="/register"
                     className="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                   >
                     Create an account
                   </Link>
-                </p>
+                </>
               )}
-            </div>
+            </nav>
           )}
         </Card>
         </div>
