@@ -10,11 +10,33 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CircleAlert,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  LockKeyhole,
+  ShieldCheck,
+  Smartphone,
+  UserRound,
+} from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/primitives/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/primitives/card";
-import { Input } from "@/components/primitives/input";
+import { PrintLayersMark } from "@/components/auth/print-layers-mark";
+import { Alert } from "@/components/ui/glass/alert";
+import { Button } from "@/components/ui/glass/button";
+import { Card } from "@/components/ui/glass/card";
+import { Input } from "@/components/ui/glass/input";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+} from "@/components/ui/glass/input-otp";
+import { Label } from "@/components/ui/glass/label";
 import { cn } from "@/lib/utils";
 import type { LoginResult } from "@/contexts/AuthContext";
 import { isSafeInternalRedirect } from "@/lib/bff/safeRedirect";
@@ -22,8 +44,19 @@ import { fetchRegistrationStatus } from "@/lib/services/registrationService";
 
 type Phase = "credentials" | "twoFactor";
 
+const TOTP_LENGTH = 6;
+
 function normalizeTotpDigits(value: string): string {
-  return value.replace(/\D/g, "").slice(0, 6);
+  return value.replace(/\D/g, "").slice(0, TOTP_LENGTH);
+}
+
+function FormError({ message }: { message: string }) {
+  return (
+    <Alert className="flex items-start gap-2">
+      <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>{message}</span>
+    </Alert>
+  );
 }
 
 export default function LoginPage() {
@@ -112,36 +145,15 @@ export default function LoginPage() {
     setError(result.error ?? "Login failed");
   };
 
-  const handleTwoFactorSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const verifyTotp = async (code: string) => {
+    if (isSubmitting) {
+      return;
+    }
     setError(null);
     setCodeInputInvalid(false);
 
-    if (useBackupCode) {
-      const trimmed = backupCode.trim();
-      if (!trimmed) {
-        setError("Enter a backup code.");
-        setCodeInputInvalid(true);
-        return;
-      }
-      setIsSubmitting(true);
-      const result = await login(emailOrUsername, password, { backupCode: trimmed });
-      setIsSubmitting(false);
-      if (result.success) {
-        navigateAfterSuccess(result);
-        return;
-      }
-      if (result.requiresTwoFactor) {
-        setError("Sign in again and enter your password, then the backup code.");
-        return;
-      }
-      setError(result.error ?? "Verification failed");
-      setCodeInputInvalid(true);
-      return;
-    }
-
-    const digits = normalizeTotpDigits(totpCode);
-    if (digits.length !== 6) {
+    const digits = normalizeTotpDigits(code);
+    if (digits.length !== TOTP_LENGTH) {
       setError("Enter the 6-digit code from your authenticator app.");
       setCodeInputInvalid(true);
       return;
@@ -161,6 +173,42 @@ export default function LoginPage() {
     }
     setError(result.error ?? "Invalid code");
     setCodeInputInvalid(true);
+    setTotpCode("");
+    totpInputRef.current?.focus();
+  };
+
+  const verifyBackupCode = async () => {
+    setError(null);
+    setCodeInputInvalid(false);
+
+    const trimmed = backupCode.trim();
+    if (!trimmed) {
+      setError("Enter a backup code.");
+      setCodeInputInvalid(true);
+      return;
+    }
+    setIsSubmitting(true);
+    const result = await login(emailOrUsername, password, { backupCode: trimmed });
+    setIsSubmitting(false);
+    if (result.success) {
+      navigateAfterSuccess(result);
+      return;
+    }
+    if (result.requiresTwoFactor) {
+      setError("Sign in again and enter your password, then the backup code.");
+      return;
+    }
+    setError(result.error ?? "Verification failed");
+    setCodeInputInvalid(true);
+  };
+
+  const handleTwoFactorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (useBackupCode) {
+      await verifyBackupCode();
+      return;
+    }
+    await verifyTotp(totpCode);
   };
 
   const handleBackToCredentials = () => {
@@ -172,134 +220,162 @@ export default function LoginPage() {
     setCodeInputInvalid(false);
   };
 
-  const handleTotpChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setTotpCode(normalizeTotpDigits(e.target.value));
-    if (codeInputInvalid) {
-      setCodeInputInvalid(false);
-    }
+  const handleToggleBackupCode = () => {
+    setUseBackupCode((prev) => !prev);
+    setError(null);
+    setCodeInputInvalid(false);
   };
 
-  const handleTotpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    const text = e.clipboardData.getData("text");
-    setTotpCode(normalizeTotpDigits(text));
+  const handleTotpChange = (value: string) => {
+    setTotpCode(normalizeTotpDigits(value));
     if (codeInputInvalid) {
       setCodeInputInvalid(false);
     }
   };
 
   return (
-    <div className="w-full max-w-md space-y-8">
-      <div className="text-center">
-        <h1 className="text-3xl font-semibold text-white">Welcome Back</h1>
-        {phase === "twoFactor" && (
-          <p className="mt-2 text-sm text-white/60">
-            Two-step verification for <span className="text-white/80">{emailOrUsername}</span>
-          </p>
-        )}
-      </div>
+    <>
+      <div className="login-plate" aria-hidden />
 
-      <Card variant="glass" className="border-white/20">
-        <CardHeader>
-          <CardTitle>
-            {phase === "credentials" ? "Sign in" : "Authenticator code"}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <div className="relative mx-auto grid min-h-screen w-full max-w-[400px] grid-rows-[33dvh_auto_minmax(0,1fr)]">
+        <header className="flex flex-col items-center justify-end text-center">
+          <PrintLayersMark className="mb-5 size-16" />
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/45">Polybucket</p>
+          <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight text-white text-balance">
+            Welcome back
+          </h1>
+          <p className="mt-1.5 text-sm text-white/60">
+            {phase === "credentials"
+              ? "Sign in to your model library."
+              : "One more step to confirm it is you."}
+          </p>
+        </header>
+
+        <div className="flex w-full justify-center pt-6">
+          <Card
+            variant="glass"
+            className="w-full gap-0 border-white/15 py-0 shadow-[0_32px_64px_-32px_rgba(0,0,0,0.7)]"
+          >
           {phase === "credentials" ? (
-            <form onSubmit={handleCredentialsSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="emailOrUsername" className="mb-1.5 block text-sm font-medium text-white/80">
+            <form
+              key="credentials"
+              onSubmit={handleCredentialsSubmit}
+              className="space-y-5 p-5 sm:p-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300"
+            >
+              <div className="space-y-2">
+                <Label htmlFor="emailOrUsername" className="text-white/85">
                   Email or username
-                </label>
+                </Label>
                 <Input
                   id="emailOrUsername"
                   name="emailOrUsername"
                   type="text"
                   autoComplete="username"
-                  placeholder="Email or Username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="name@example.com"
                   value={emailOrUsername}
                   onChange={(e) => setEmailOrUsername(e.target.value)}
                   required
-                  className="border-white/20 bg-white/5 text-white placeholder:text-white/50"
+                  icon={<UserRound className="size-4 text-white/45" />}
+                  className="h-10"
                 />
               </div>
-              <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label htmlFor="password" className="block text-sm font-medium text-white/80">
-                    Password
-                  </label>
-                  <Link
-                    href="/forgot-password"
-                    className="text-sm text-primary underline-offset-4 hover:underline"
-                  >
-                    Forgot password?
-                  </Link>
-                </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="password" className="text-white/85">
+                  Password
+                </Label>
                 <div className="relative">
                   <Input
                     id="password"
                     name="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
-                    placeholder="Password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    className="border-white/20 bg-white/5 pr-10 text-white placeholder:text-white/50"
+                    icon={<LockKeyhole className="size-4 text-white/45" />}
+                    className="h-10 pr-10"
                   />
                   <button
                     type="button"
+                    tabIndex={-1}
                     aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 transition-colors hover:text-white"
+                    className="absolute right-1.5 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-white/55 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
                 </div>
               </div>
 
-              {error && (
-                <div
-                  className="rounded-md border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm text-red-300"
-                  role="alert"
-                >
-                  {error}
-                </div>
-              )}
+              {error && <FormError message={error} />}
 
-              <Button type="submit" disabled={isSubmitting} className="w-full">
-                {isSubmitting ? "Signing in…" : "Sign in"}
+              <Button
+                type="submit"
+                variant="default"
+                size="lg"
+                disabled={isSubmitting}
+                className="w-full font-semibold"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="animate-spin" aria-hidden />
+                    Signing in…
+                  </>
+                ) : (
+                  <>
+                    Sign in
+                    <ArrowRight aria-hidden />
+                  </>
+                )}
               </Button>
-
-              {registrationOpen === true && (
-                <p className="text-center text-sm text-white/60">
-                  No account?{" "}
-                  <Link href="/register" className="text-primary underline-offset-4 hover:underline">
-                    Create an account
-                  </Link>
-                </p>
-              )}
             </form>
           ) : (
-            <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
-              <p className="text-sm text-white/70">
-                {useBackupCode
-                  ? "Enter one of your saved backup codes."
-                  : "Open your authenticator app and enter the 6-digit code."}
-              </p>
+            <form
+              key="twoFactor"
+              onSubmit={handleTwoFactorSubmit}
+              className="space-y-6 p-5 sm:p-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-300"
+            >
+              <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary">
+                  {useBackupCode ? <KeyRound className="size-5" /> : <ShieldCheck className="size-5" />}
+                </span>
+                <div className="min-w-0">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-white/45">
+                    Step 2 of 2
+                  </p>
+                  <h2 className="mt-1 text-base font-semibold text-white">
+                    {useBackupCode ? "Enter a backup code" : "Enter your authenticator code"}
+                  </h2>
+                  <p className="mt-1 text-sm text-white/60">
+                    {useBackupCode ? (
+                      "Use one of the backup codes you saved when you turned on two-step verification."
+                    ) : (
+                      <>
+                        Open your authenticator app and enter the 6-digit code for{" "}
+                        <span className="break-all text-white/85">{emailOrUsername}</span>.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
 
               {useBackupCode ? (
-                <div>
-                  <label htmlFor="backupCode" className="mb-1.5 block text-sm font-medium text-white/80">
+                <div className="space-y-2">
+                  <Label htmlFor="backupCode" className="text-white/85">
                     Backup code
-                  </label>
+                  </Label>
                   <Input
                     ref={backupInputRef}
                     id="backupCode"
                     name="backupCode"
                     type="text"
                     autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
                     value={backupCode}
                     onChange={(e) => {
                       setBackupCode(e.target.value);
@@ -308,78 +384,127 @@ export default function LoginPage() {
                       }
                     }}
                     aria-invalid={codeInputInvalid}
+                    icon={<KeyRound className="size-4 text-white/45" />}
                     className={cn(
-                      "border-white/20 bg-white/5 text-white placeholder:text-white/50",
-                      codeInputInvalid && "border-red-500/60"
+                      "h-10 font-mono tracking-wider",
+                      codeInputInvalid && "border-red-400/70!"
                     )}
                   />
                 </div>
               ) : (
-                <div>
-                  <label htmlFor="totpCode" className="mb-1.5 block text-sm font-medium text-white/80">
+                <div className="space-y-2">
+                  <Label htmlFor="totpCode" className="sr-only">
                     Authentication code
-                  </label>
-                  <Input
+                  </Label>
+                  <InputOTP
                     ref={totpInputRef}
                     id="totpCode"
                     name="totpCode"
-                    type="text"
+                    maxLength={TOTP_LENGTH}
+                    pattern={REGEXP_ONLY_DIGITS}
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    maxLength={6}
                     value={totpCode}
                     onChange={handleTotpChange}
-                    onPaste={handleTotpPaste}
+                    onComplete={(value: string) => void verifyTotp(value)}
+                    pasteTransformer={normalizeTotpDigits}
                     aria-invalid={codeInputInvalid}
-                    className={cn(
-                      "border-white/20 bg-white/5 font-mono tracking-widest text-white placeholder:text-white/50",
-                      codeInputInvalid && "border-red-500/60"
-                    )}
-                  />
+                    containerClassName="justify-center"
+                  >
+                    <InputOTPGroup>
+                      {[0, 1, 2].map((index) => (
+                        <InputOTPSlot key={index} index={index} invalid={codeInputInvalid} />
+                      ))}
+                    </InputOTPGroup>
+                    <InputOTPSeparator />
+                    <InputOTPGroup>
+                      {[3, 4, 5].map((index) => (
+                        <InputOTPSlot key={index} index={index} invalid={codeInputInvalid} />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
+                  <p className="text-center text-xs text-white/45">
+                    The code is checked when you enter the last digit.
+                  </p>
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="text-sm text-primary underline-offset-4 hover:underline"
-                  onClick={() => {
-                    setUseBackupCode((prev) => !prev);
-                    setError(null);
-                    setCodeInputInvalid(false);
-                  }}
-                >
-                  {useBackupCode ? "Use authenticator app instead" : "Use a backup code instead"}
-                </button>
-              </div>
+              {error && <FormError message={error} />}
 
-              {error && (
-                <div
-                  className="rounded-md border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm text-red-300"
-                  role="alert"
-                >
-                  {error}
-                </div>
-              )}
-
-              <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-between">
-                <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto sm:min-w-[120px]">
-                  {isSubmitting ? "Verifying…" : "Verify"}
-                </Button>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   disabled={isSubmitting}
-                  className="w-full border-white/20 bg-transparent text-white hover:bg-white/10 sm:w-auto"
+                  className="text-white/75 hover:bg-white/10 hover:text-white"
                   onClick={handleBackToCredentials}
                 >
+                  <ArrowLeft aria-hidden />
                   Back
                 </Button>
+                <Button
+                  type="submit"
+                  variant="default"
+                  disabled={isSubmitting}
+                  className="font-semibold sm:flex-1"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="animate-spin" aria-hidden />
+                      Verifying…
+                    </>
+                  ) : (
+                    "Verify"
+                  )}
+                </Button>
+              </div>
+
+              <div className="border-t border-white/10 pt-4 text-center">
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-sm text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                  onClick={handleToggleBackupCode}
+                >
+                  {useBackupCode ? (
+                    <>
+                      <Smartphone className="size-4" aria-hidden />
+                      Use authenticator app instead
+                    </>
+                  ) : (
+                    <>
+                      <KeyRound className="size-4" aria-hidden />
+                      Use a backup code instead
+                    </>
+                  )}
+                </button>
               </div>
             </form>
           )}
-        </CardContent>
-      </Card>
-    </div>
+
+          {phase === "credentials" && (
+            <div className="flex items-center justify-center gap-x-3 border-t border-white/10 bg-white/[0.02] px-4 text-center text-[13px] leading-5 sm:gap-x-4 sm:px-6 sm:text-sm">
+              <Link
+                href="/forgot-password"
+                className="inline-flex min-h-11 items-center rounded-sm text-white/55 underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+              >
+                Forgot password?
+              </Link>
+              {registrationOpen === true && (
+                <p className="inline-flex min-h-11 items-center gap-1 text-white/60">
+                  <span>No account?</span>
+                  <Link
+                    href="/register"
+                    className="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                  >
+                    Create an account
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
+        </Card>
+        </div>
+      </div>
+    </>
   );
 }

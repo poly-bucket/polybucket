@@ -643,3 +643,74 @@ body {
   --bed-line: color-mix(in oklch, var(--plate-trace, var(--primary)) 10%, transparent);
   --bed-line-major: color-mix(in oklch, var(--plate-trace, var(--primary)) 22%, transparent);
 }
+
+.login-plate {
+  --bed-line: rgb(255 255 255 / 0.03);
+  --bed-line-major: rgb(255 255 255 / 0.07);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 40% 30% at 50% 38%, color-mix(in oklch, var(--primary) 10%, transparent), transparent 70%),
+    linear-gradient(to right, var(--bed-line-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bed-line-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--bed-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bed-line) 1px, transparent 1px);
+  background-size: 100% 100%, 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+  background-position: center;
+  mask-image: radial-gradient(ellipse 65% 60% at 50% 42%, black 25%, transparent 85%);
+  -webkit-mask-image: radial-gradient(ellipse 65% 60% at 50% 42%, black 25%, transparent 85%);
+}
+
+.print-mark {
+  color: rgb(255 255 255);
+}
+
+.print-mark .print-layer,
+.print-mark .print-mark-handle {
+  transform-box: fill-box;
+  animation: print-layer 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(120ms + var(--layer) * 75ms);
+}
+
+.print-mark .print-layer[data-pass="forward"] {
+  transform-origin: left center;
+}
+
+.print-mark .print-layer[data-pass="reverse"] {
+  transform-origin: right center;
+}
+
+.print-mark .print-mark-handle {
+  transform-origin: center bottom;
+  animation-name: print-handle;
+}
+
+@keyframes print-layer {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes print-handle {
+  from {
+    transform: scaleY(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .print-mark .print-layer,
+  .print-mark .print-mark-handle {
+    animation: none;
+  }
+}
