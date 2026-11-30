@@ -3,7 +3,6 @@
 import React from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
-  Home,
   Plus,
   User,
   Settings,
@@ -221,14 +220,6 @@ export const corePlugin: PluginDefinition = {
   name: "Core",
   contributions: {
     navItems: [
-      {
-        id: "dashboard",
-        label: "Dashboard",
-        href: "/dashboard",
-        icon: Home,
-        order: 0,
-        position: "left",
-      },
       {
         id: "upload-model",
         label: "Upload Model",

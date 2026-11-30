@@ -516,6 +516,48 @@ body {
   -webkit-mask-image: radial-gradient(ellipse at center, black 55%, transparent 100%);
 }
 
+.header-search {
+  isolation: isolate;
+  --bed-line: rgb(255 255 255 / 0.035);
+  --bed-line-major: rgb(255 255 255 / 0.075);
+}
+
+.header-search::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--bed-line-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bed-line-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--bed-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bed-line) 1px, transparent 1px);
+  background-size: 44px 44px, 44px 44px, 11px 11px, 11px 11px;
+  background-position: -1px -1px;
+  mask-image: linear-gradient(to right, transparent 0%, black 35%, black 65%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 35%, black 65%, transparent 100%);
+  opacity: 0.7;
+  transition: opacity 200ms ease;
+}
+
+.header-search:hover,
+.header-search:focus-visible {
+  --bed-line: color-mix(in oklch, var(--primary) 16%, transparent);
+  --bed-line-major: color-mix(in oklch, var(--primary) 38%, transparent);
+}
+
+.header-search:hover::before,
+.header-search:focus-visible::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-search::before {
+    transition: none;
+  }
+}
+
 .admin-plate {
   position: relative;
   border-bottom: 1px solid rgb(255 255 255 / 0.08);

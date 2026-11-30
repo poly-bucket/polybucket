@@ -11,6 +11,7 @@ import {
   type NotificationItem,
 } from "@/lib/services/notificationsService";
 import { ListRowSkeleton } from "@/components/ui/skeletons";
+import { Button } from "@/components/ui/glass/button";
 import { safeNotificationHref } from "@/lib/security/safeUrl";
 import { useUserLocale } from "@/lib/locale/user-locale";
 
@@ -146,16 +147,18 @@ export function NotificationBell() {
 
   return (
     <>
-      <button
+      <Button
         ref={anchorRef}
         type="button"
+        variant="ghost"
+        size="icon-lg"
         aria-label={label}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={toggle}
-        className="relative flex min-h-10 min-w-10 items-center justify-center rounded-md text-white/70 transition-[color,background-color,transform] duration-200 active:scale-[0.96] hover:bg-white/10 hover:text-white"
+        className="overflow-visible text-white/70 hover:bg-white/10 hover:text-white dark:hover:bg-white/10"
       >
-        <Bell className="h-4 w-4" strokeWidth={2} />
+        <Bell className="size-4" strokeWidth={2} />
         {unreadCount > 0 && (
           <span
             aria-hidden="true"
@@ -164,7 +167,7 @@ export function NotificationBell() {
             {badgeLabel(unreadCount)}
           </span>
         )}
-      </button>
+      </Button>
 
       {open &&
         portalRoot &&
