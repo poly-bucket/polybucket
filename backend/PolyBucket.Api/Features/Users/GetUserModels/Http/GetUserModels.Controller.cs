@@ -25,6 +25,11 @@ public class GetUserModelsController : ControllerBase
     /// Get user models by username.
     /// Returns public models for regular viewers and includes private models for the owner and admins.
     /// </summary>
+    /// <param name="username">The username of the model author.</param>
+    /// <param name="page">The page number. Starts at 1.</param>
+    /// <param name="pageSize">The number of models on each page.</param>
+    /// <param name="searchQuery">Optional text. Matches the model name or description.</param>
+    /// <param name="cancellationToken">The request cancellation token.</param>
     [HttpGet("{username}/models/public")]
     [ProducesResponseType(200, Type = typeof(GetUserModelsResult))]
     [ProducesResponseType(403)]
@@ -34,6 +39,7 @@ public class GetUserModelsController : ControllerBase
         [FromRoute] string username,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] string? searchQuery = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -45,6 +51,7 @@ public class GetUserModelsController : ControllerBase
                 Username = username,
                 Page = page,
                 PageSize = pageSize,
+                SearchQuery = searchQuery,
                 RequestingUserId = requestingUserId,
                 IsRequestingUserAdmin = User.IsInRole("Admin"),
                 IncludePrivate = User.IsInRole("Admin")

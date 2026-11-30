@@ -25,7 +25,7 @@ export interface IApiClient {
     getUserProfile_GetUserProfileByUsername(username: string,  cancelToken?: CancelToken): Promise<GetUserProfileResponse>;
     getUserPrinters_GetUserPrinters(userId: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, sortBy: string | null | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<GetUserPrintersResult>;
     getUserPrinters_GetUserPrintersByUsername(username: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, sortBy: string | null | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<GetUserPrintersResult>;
-    getUserModels_GetUserPublicModels(username: string, page: number | undefined, pageSize: number | undefined,  cancelToken?: CancelToken): Promise<GetUserModelsResult>;
+    getUserModels_GetUserPublicModels(username: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined,  cancelToken?: CancelToken): Promise<GetUserModelsResult>;
     getUserLikedModels_GetUserLikedModels(userId: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, sortBy: string | null | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<GetUserLikedModelsResult>;
     getUserLikedModels_GetUserLikedModelsByUsername(username: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, sortBy: string | null | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<GetUserLikedModelsResult>;
     getUserFollowing_GetFollowingByUserId(userId: string, page: number | undefined, pageSize: number | undefined,  cancelToken?: CancelToken): Promise<GetUserFollowingResult>;
@@ -1250,7 +1250,7 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<GetUserPrintersResult>(null as any);
     }
 
-    getUserModels_GetUserPublicModels(username: string, page: number | undefined, pageSize: number | undefined, cancelToken?: CancelToken): Promise<GetUserModelsResult> {
+    getUserModels_GetUserPublicModels(username: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, cancelToken?: CancelToken): Promise<GetUserModelsResult> {
         let url_ = this.baseUrl + "/api/users/models/{username}/models/public?";
         if (username === undefined || username === null)
             throw new globalThis.Error("The parameter 'username' must be defined.");
@@ -1263,6 +1263,8 @@ export class ApiClient implements IApiClient {
             throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
         else if (pageSize !== undefined)
             url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
+        if (searchQuery !== undefined && searchQuery !== null)
+            url_ += "searchQuery=" + encodeURIComponent("" + searchQuery) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: AxiosRequestConfig = {

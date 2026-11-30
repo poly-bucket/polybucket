@@ -76,10 +76,16 @@ export async function enrichOwnProfileFromMe(
 export async function fetchUserModels(
   username: string,
   page: number,
-  pageSize: number
+  pageSize: number,
+  search?: string
 ): Promise<GetUserModelsResult> {
   const client = ApiClientFactory.getApiClient();
-  return client.getUserModels_GetUserPublicModels(username, page, pageSize);
+  return client.getUserModels_GetUserPublicModels(
+    username,
+    page,
+    pageSize,
+    search || undefined
+  );
 }
 
 export async function fetchUserCollections(

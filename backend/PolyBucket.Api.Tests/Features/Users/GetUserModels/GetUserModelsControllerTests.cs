@@ -84,6 +84,26 @@ public class GetUserModelsControllerTests
         Assert.IsType<NotFoundObjectResult>(response.Result);
     }
 
+    [Fact(DisplayName = "When a search query is supplied, the models endpoint passes it to the service.")]
+    public async Task GetUserPublicModels_SearchQuery_PassesSearchToService()
+    {
+        // Arrange
+        var expected = new GetUserModelsResult { TotalCount = 0, Page = 1, PageSize = 12, TotalPages = 0 };
+        _serviceMock
+            .Setup(s => s.GetUserPublicModelsAsync(It.IsAny<GetUserModelsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+        _controller.WithUser(null);
+
+        // Act
+        var response = await _controller.GetUserPublicModels("maker", 1, 12, "bracket", CancellationToken.None);
+
+        // Assert
+        Assert.IsType<OkObjectResult>(response.Result);
+        _serviceMock.Verify(s => s.GetUserPublicModelsAsync(
+            It.Is<GetUserModelsQuery>(q => q.Username == "maker" && q.SearchQuery == "bracket" && q.PageSize == 12),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private void SetUser(Guid userId, bool isAdmin)
     {
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId.ToString()) };

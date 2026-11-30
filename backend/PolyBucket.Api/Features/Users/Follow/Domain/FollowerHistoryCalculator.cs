@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using PolyBucket.Api.Features.Users.Domain;
 using PolyBucket.Api.Features.Users.Follow.Repository;
 
 namespace PolyBucket.Api.Features.Users.Follow.Domain;
@@ -12,15 +13,9 @@ public static class FollowerHistoryCalculator
         DateTime windowStartUtc,
         DateTime windowEndUtcExclusive)
     {
-        var points = new List<FollowerHistoryRow>();
-        for (var day = windowStartUtc.Date; day < windowEndUtcExclusive.Date; day = day.AddDays(1))
-        {
-            var dayEnd = day.AddDays(1);
-            var count = follows.Count(f =>
-                f.CreatedAt < dayEnd && (f.DeletedAt == null || f.DeletedAt >= dayEnd));
-            points.Add(new FollowerHistoryRow { DateUtc = day, FollowerCount = count });
-        }
-
-        return points;
+        return DailyCountSeriesCalculator
+            .Build(follows, windowStartUtc, windowEndUtcExclusive)
+            .Select(p => new FollowerHistoryRow { DateUtc = p.DateUtc, FollowerCount = p.Count })
+            .ToList();
     }
 }

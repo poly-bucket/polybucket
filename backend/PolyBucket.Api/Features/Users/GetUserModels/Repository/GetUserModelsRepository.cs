@@ -5,12 +5,15 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Database.Entities.Models.Enums;
+using PolyBucket.Api.Features.Search.Repository;
 using PolyBucket.Api.Features.Users.GetUserModels.Domain;
 
 namespace PolyBucket.Api.Features.Users.GetUserModels.Repository;
 
 public class GetUserModelsRepository(PolyBucketDbContext dbContext) : IGetUserModelsRepository
 {
+    private const string LikeEscapeCharacter = "\\";
+
     public async Task<GetUserModelsResult> GetUserPublicModelsAsync(GetUserModelsQuery query, CancellationToken cancellationToken = default)
     {
         var user = await dbContext.Users
@@ -38,6 +41,14 @@ public class GetUserModelsRepository(PolyBucketDbContext dbContext) : IGetUserMo
         if (!includePrivate)
         {
             modelsQuery = modelsQuery.Where(m => m.Privacy == PrivacySettings.Public);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.SearchQuery))
+        {
+            var pattern = SearchQueryBuilder.ContainsPattern(query.SearchQuery.Trim());
+            modelsQuery = modelsQuery.Where(m =>
+                EF.Functions.ILike(m.Name, pattern, LikeEscapeCharacter) ||
+                (m.Description != null && EF.Functions.ILike(m.Description, pattern, LikeEscapeCharacter)));
         }
 
         var totalCount = await modelsQuery.CountAsync(cancellationToken);

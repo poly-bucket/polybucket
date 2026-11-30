@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef, type KeyboardEvent } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { notFound } from "next/navigation";
 import { Lock } from "lucide-react";
@@ -13,6 +13,7 @@ import {
 import { useProfileTabs, PluginBoundary } from "@/lib/plugins";
 import { ProfileHeader } from "./profile-header";
 import { ProfilePageSkeleton } from "@/components/ui/skeletons";
+import { cn } from "@/lib/utils";
 
 export function ProfilePageContent() {
   const params = useParams();
@@ -60,9 +61,14 @@ export function ProfilePageContent() {
 
   const refreshProfile = useCallback(() => {
     if (!idOrUsername) return;
-    fetchUserProfile(idOrUsername)
-      .then((data) => void applyProfile(data))
-      .catch(() => {});
+    void (async () => {
+      try {
+        const data = await fetchUserProfile(idOrUsername);
+        await applyProfile(data);
+      } catch {
+        // ignore refresh errors
+      }
+    })();
   }, [idOrUsername, applyProfile]);
 
   const handleSelectTab = useCallback(
@@ -72,13 +78,44 @@ export function ProfilePageContent() {
     [setUrlState]
   );
 
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const handleTabKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      if (profileTabs.length === 0) return;
+      const currentIndex = Math.max(
+        0,
+        profileTabs.findIndex((t) => t.id === activeTabId)
+      );
+      let nextIndex: number | null = null;
+      if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % profileTabs.length;
+      if (event.key === "ArrowLeft")
+        nextIndex = (currentIndex - 1 + profileTabs.length) % profileTabs.length;
+      if (event.key === "Home") nextIndex = 0;
+      if (event.key === "End") nextIndex = profileTabs.length - 1;
+      if (nextIndex === null) return;
+      event.preventDefault();
+      const nextTab = profileTabs[nextIndex];
+      handleSelectTab(nextTab.id);
+      tabRefs.current[nextTab.id]?.focus();
+    },
+    [profileTabs, activeTabId, handleSelectTab]
+  );
+
   useEffect(() => {
     if (!idOrUsername) return;
+
+    let cancelled = false;
     setLoading(true);
     setError(null);
-    fetchUserProfile(idOrUsername)
-      .then((data) => void applyProfile(data))
-      .catch((err: unknown) => {
+
+    void (async () => {
+      try {
+        const data = await fetchUserProfile(idOrUsername);
+        if (cancelled) return;
+        await applyProfile(data);
+      } catch (err: unknown) {
+        if (cancelled) return;
         const status = (err as { status?: number })?.status;
         if (status === 404) {
           notFound();
@@ -89,8 +126,16 @@ export function ProfilePageContent() {
           (err as { message?: string })?.message ??
           "Failed to load user profile";
         setError(msg);
-      })
-      .finally(() => setLoading(false));
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [idOrUsername, applyProfile]);
 
   if (!idOrUsername) {
@@ -98,7 +143,7 @@ export function ProfilePageContent() {
   }
 
   if (loading) {
-    return <ProfilePageSkeleton />;
+    return <ProfilePageSkeleton tab={tabFromUrl} />;
   }
 
   if (error) {
@@ -158,40 +203,68 @@ export function ProfilePageContent() {
       <ProfileHeader
         profile={profile}
         isOwnProfile={isOwnProfile}
+        activeTabId={activeTabId}
         onSelectTab={handleSelectTab}
         onFollowChange={refreshProfile}
       />
-      <nav
-        className="mb-4 mt-4 flex space-x-4 overflow-x-auto"
-        role="tablist"
-        aria-label="Profile sections"
+      <div className="mb-5 mt-6 border-b border-white/10">
+        <div
+          className="flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          role="tablist"
+          aria-label="Profile sections"
+          onKeyDown={handleTabKeyDown}
+        >
+          {profileTabs.map((tab) => {
+            const Icon = tab.icon;
+            const badge = tab.badge?.(profile);
+            const isActive = tab.id === activeTabId;
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[tab.id] = el;
+                }}
+                id={`profile-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                aria-controls="profile-tabpanel"
+                tabIndex={isActive ? 0 : -1}
+                onClick={() => handleSelectTab(tab.id)}
+                className={cn(
+                  "relative flex items-center gap-2 whitespace-nowrap rounded-t-md px-3 pb-3 pt-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/60",
+                  isActive ? "text-white" : "text-white/55 hover:text-white"
+                )}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {tab.label}
+                {badge !== undefined && badge !== "" && (
+                  <span
+                    className={cn(
+                      "rounded px-1.5 py-px font-mono text-[11px] tabular-nums",
+                      isActive ? "bg-white/15 text-white" : "bg-white/[0.06] text-white/55"
+                    )}
+                  >
+                    {badge}
+                  </span>
+                )}
+                {isActive && (
+                  <span
+                    className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-white"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div
+        id="profile-tabpanel"
+        role="tabpanel"
+        aria-labelledby={activeTabId ? `profile-tab-${activeTabId}` : undefined}
+        className="min-h-96"
       >
-        {profileTabs.map((tab) => {
-          const Icon = tab.icon;
-          const badge = tab.badge?.(profile);
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={tab.id === activeTabId}
-              onClick={() =>
-                setUrlState({ tab: tab.id, page: 1, ...(tab.id === "collections" ? { q: "" } : {}) })
-              }
-              className={`flex items-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium transition-colors ${
-                tab.id === activeTabId
-                  ? "bg-white/20 text-white"
-                  : "text-white/60 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {tab.label}
-              {badge !== undefined && badge !== "" && ` (${badge})`}
-            </button>
-          );
-        })}
-      </nav>
-      <div className="min-h-96">
         {activeTab &&
           (() => {
             const TabComponent = activeTab.component;

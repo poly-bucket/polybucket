@@ -586,3 +586,60 @@ body {
     transparent 8px
   );
 }
+
+.profile-header-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(to right, rgb(255 255 255 / 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.025) 1px, transparent 1px);
+  background-size: 64px 64px, 64px 64px, 16px 16px, 16px 16px;
+  background-position: -1px -1px;
+  mask-image: radial-gradient(ellipse 45% 120% at 0% 0%, black 0%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 45% 120% at 0% 0%, black 0%, transparent 75%);
+}
+
+.profile-plate {
+  --bed-line: rgb(255 255 255 / 0.04);
+  --bed-line-major: rgb(255 255 255 / 0.085);
+  position: relative;
+  isolation: isolate;
+  background-color: rgb(10 8 18 / 0.45);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+.profile-plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image:
+    linear-gradient(to right, var(--bed-line-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bed-line-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--bed-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bed-line) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px, 12px 12px, 12px 12px;
+  background-position: -1px -1px;
+}
+
+.profile-plate[data-trace="followers"] {
+  --plate-trace: #60a5fa;
+}
+
+.profile-plate[data-trace="following"] {
+  --plate-trace: #a78bfa;
+}
+
+.profile-plate[data-trace="likes"] {
+  --plate-trace: #fb7185;
+}
+
+.profile-plate:hover {
+  --bed-line: color-mix(in oklch, var(--plate-trace, var(--primary)) 10%, transparent);
+  --bed-line-major: color-mix(in oklch, var(--plate-trace, var(--primary)) 22%, transparent);
+}

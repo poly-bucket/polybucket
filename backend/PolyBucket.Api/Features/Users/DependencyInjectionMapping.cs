@@ -71,6 +71,10 @@ public static class UsersDependencyInjectionMapping
         services.AddScoped<GetUserFollowing.Domain.IGetUserFollowingService, GetUserFollowing.Domain.GetUserFollowingService>();
         services.AddTransient<GetFollowerHistory.Repository.IGetFollowerHistoryRepository, GetFollowerHistory.Repository.GetFollowerHistoryRepository>();
         services.AddScoped<GetFollowerHistory.Domain.IGetFollowerHistoryService, GetFollowerHistory.Domain.GetFollowerHistoryService>();
+        services.AddTransient<GetFollowingHistory.Repository.IGetFollowingHistoryRepository, GetFollowingHistory.Repository.GetFollowingHistoryRepository>();
+        services.AddScoped<GetFollowingHistory.Domain.IGetFollowingHistoryService, GetFollowingHistory.Domain.GetFollowingHistoryService>();
+        services.AddTransient<GetLikeHistory.Repository.IGetLikeHistoryRepository, GetLikeHistory.Repository.GetLikeHistoryRepository>();
+        services.AddScoped<GetLikeHistory.Domain.IGetLikeHistoryService, GetLikeHistory.Domain.GetLikeHistoryService>();
 
         return services;
     }

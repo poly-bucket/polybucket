@@ -25,6 +25,16 @@ export interface FollowerHistoryResult {
   points: FollowerHistoryPoint[];
 }
 
+export interface FollowingHistoryPoint {
+  date: string;
+  followingCount: number;
+}
+
+export interface FollowingHistoryResult {
+  days: number;
+  points: FollowingHistoryPoint[];
+}
+
 export async function followUser(userId: string): Promise<void> {
   await axiosInstance.post(`/api/users/${userId}/follow`);
 }
@@ -75,6 +85,20 @@ export async function fetchFollowerHistory(
 ): Promise<FollowerHistoryResult> {
   const { data } = await axiosInstance.get<FollowerHistoryResult>(
     `/api/users/${userId}/followers/history`,
+    { params: { days } }
+  );
+  return {
+    days: data.days ?? days,
+    points: data.points ?? [],
+  };
+}
+
+export async function fetchFollowingHistory(
+  userId: string,
+  days: 7 | 30 | 90
+): Promise<FollowingHistoryResult> {
+  const { data } = await axiosInstance.get<FollowingHistoryResult>(
+    `/api/users/${userId}/following/history`,
     { params: { days } }
   );
   return {

@@ -9,14 +9,25 @@ export interface UserLikedModelsPage {
   totalPages: number;
 }
 
+export interface LikeHistoryPoint {
+  date: string;
+  likeCount: number;
+}
+
+export interface LikeHistoryResult {
+  days: number;
+  points: LikeHistoryPoint[];
+}
+
 export async function fetchUserLikedModels(
   username: string,
   page: number,
-  pageSize: number
+  pageSize: number,
+  search?: string
 ): Promise<UserLikedModelsPage> {
   const { data } = await axiosInstance.get<UserLikedModelsPage>(
     `/api/users/profile/${encodeURIComponent(username)}/liked-models`,
-    { params: { page, pageSize } }
+    { params: { page, pageSize, searchQuery: search || undefined } }
   );
   return {
     models: data.models ?? [],
@@ -24,5 +35,19 @@ export async function fetchUserLikedModels(
     page: data.page ?? page,
     pageSize: data.pageSize ?? pageSize,
     totalPages: data.totalPages ?? 1,
+  };
+}
+
+export async function fetchLikeHistory(
+  userId: string,
+  days: 7 | 30 | 90
+): Promise<LikeHistoryResult> {
+  const { data } = await axiosInstance.get<LikeHistoryResult>(
+    `/api/users/${userId}/likes/history`,
+    { params: { days } }
+  );
+  return {
+    days: data.days ?? days,
+    points: data.points ?? [],
   };
 }

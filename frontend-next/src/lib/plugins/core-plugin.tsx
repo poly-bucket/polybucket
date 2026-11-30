@@ -35,6 +35,8 @@ import { ProfileCollectionsTab } from "@/components/profile/profile-collections-
 import { ProfileLikesTab } from "@/components/profile/profile-likes-tab";
 import { ProfileFollowListTab } from "@/components/profile/profile-follow-list-tab";
 import { FollowerHistoryChart } from "@/components/profile/follower-history-chart";
+import { FollowingHistoryChart } from "@/components/profile/following-history-chart";
+import { LikeHistoryChart } from "@/components/profile/like-history-chart";
 import { AddToCollectionCard } from "@/components/collections/add-to-collection-card";
 import { CollectionModelsTab } from "@/components/collections/collection-models-tab";
 import type { UserProfileData } from "@/lib/services/userProfileService";
@@ -62,41 +64,13 @@ function DashboardWelcomeSection(): React.ReactElement {
   );
 }
 
-function ProfileModelsTabWrapper({
-  username,
-}: {
+interface ProfileTabWrapperProps {
   userId: string;
   username: string;
   profile: UserProfileData;
-}): React.ReactElement {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10) || 1);
-  const setPage = React.useCallback(
-    (p: number) => {
-      const next = new URLSearchParams(searchParams.toString());
-      next.set("page", String(p));
-      router.replace(`?${next.toString()}`, { scroll: false });
-    },
-    [searchParams, router]
-  );
-  return (
-    <ProfileModelsTab
-      username={username}
-      profileUsername={username}
-      page={page}
-      onPageChange={setPage}
-    />
-  );
 }
 
-function ProfileCollectionsTabWrapper({
-  username,
-}: {
-  userId: string;
-  username: string;
-  profile: UserProfileData;
-}): React.ReactElement {
+function useProfileTabUrlState() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10) || 1);
@@ -118,11 +92,45 @@ function ProfileCollectionsTabWrapper({
     },
     [searchParams, router]
   );
+  return { page, q, setPage, setQ };
+}
+
+function useIsOwnProfile(profile: UserProfileData): boolean {
+  const { user: currentUser } = useAuth();
+  return !!currentUser?.id && !!profile.id && currentUser.id === profile.id;
+}
+
+function ProfileModelsTabWrapper({
+  username,
+  profile,
+}: ProfileTabWrapperProps): React.ReactElement {
+  const { page, q, setPage, setQ } = useProfileTabUrlState();
+  const isOwnProfile = useIsOwnProfile(profile);
+  return (
+    <ProfileModelsTab
+      username={username}
+      profileUsername={username}
+      page={page}
+      q={q}
+      isOwnProfile={isOwnProfile}
+      onPageChange={setPage}
+      onSearchChange={setQ}
+    />
+  );
+}
+
+function ProfileCollectionsTabWrapper({
+  username,
+  profile,
+}: ProfileTabWrapperProps): React.ReactElement {
+  const { page, q, setPage, setQ } = useProfileTabUrlState();
+  const isOwnProfile = useIsOwnProfile(profile);
   return (
     <ProfileCollectionsTab
       username={username}
       page={page}
       q={q}
+      isOwnProfile={isOwnProfile}
       onPageChange={setPage}
       onSearchChange={setQ}
     />
@@ -130,57 +138,42 @@ function ProfileCollectionsTabWrapper({
 }
 
 function ProfileLikesTabWrapper({
+  userId,
   username,
-}: {
-  userId: string;
-  username: string;
-  profile: UserProfileData;
-}): React.ReactElement {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10) || 1);
-  const setPage = React.useCallback(
-    (p: number) => {
-      const next = new URLSearchParams(searchParams.toString());
-      next.set("page", String(p));
-      router.replace(`?${next.toString()}`, { scroll: false });
-    },
-    [searchParams, router]
+  profile,
+}: ProfileTabWrapperProps): React.ReactElement {
+  const { page, q, setPage, setQ } = useProfileTabUrlState();
+  const isOwnProfile = useIsOwnProfile(profile);
+  return (
+    <div className="space-y-5">
+      {isOwnProfile && userId ? <LikeHistoryChart userId={userId} /> : null}
+      <ProfileLikesTab
+        username={username}
+        page={page}
+        q={q}
+        isOwnProfile={isOwnProfile}
+        onPageChange={setPage}
+        onSearchChange={setQ}
+      />
+    </div>
   );
-  return <ProfileLikesTab username={username} page={page} onPageChange={setPage} />;
 }
 
 function ProfileFollowersTabWrapper({
   userId,
   username,
   profile,
-}: {
-  userId: string;
-  username: string;
-  profile: UserProfileData;
-}): React.ReactElement {
-  const { user: currentUser } = useAuth();
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10) || 1);
-  const setPage = React.useCallback(
-    (p: number) => {
-      const next = new URLSearchParams(searchParams.toString());
-      next.set("page", String(p));
-      router.replace(`?${next.toString()}`, { scroll: false });
-    },
-    [searchParams, router]
-  );
-  const isOwnProfile =
-    !!currentUser?.id && !!profile.id && currentUser.id === profile.id;
-
+}: ProfileTabWrapperProps): React.ReactElement {
+  const { page, setPage } = useProfileTabUrlState();
+  const isOwnProfile = useIsOwnProfile(profile);
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {isOwnProfile && userId ? <FollowerHistoryChart userId={userId} /> : null}
       <ProfileFollowListTab
         username={username}
         mode="followers"
         page={page}
+        isOwnProfile={isOwnProfile}
         onPageChange={setPage}
       />
     </div>
@@ -188,30 +181,23 @@ function ProfileFollowersTabWrapper({
 }
 
 function ProfileFollowingTabWrapper({
+  userId,
   username,
-}: {
-  userId: string;
-  username: string;
-  profile: UserProfileData;
-}): React.ReactElement {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10) || 1);
-  const setPage = React.useCallback(
-    (p: number) => {
-      const next = new URLSearchParams(searchParams.toString());
-      next.set("page", String(p));
-      router.replace(`?${next.toString()}`, { scroll: false });
-    },
-    [searchParams, router]
-  );
+  profile,
+}: ProfileTabWrapperProps): React.ReactElement {
+  const { page, setPage } = useProfileTabUrlState();
+  const isOwnProfile = useIsOwnProfile(profile);
   return (
-    <ProfileFollowListTab
-      username={username}
-      mode="following"
-      page={page}
-      onPageChange={setPage}
-    />
+    <div className="space-y-5">
+      {isOwnProfile && userId ? <FollowingHistoryChart userId={userId} /> : null}
+      <ProfileFollowListTab
+        username={username}
+        mode="following"
+        page={page}
+        isOwnProfile={isOwnProfile}
+        onPageChange={setPage}
+      />
+    </div>
   );
 }
 

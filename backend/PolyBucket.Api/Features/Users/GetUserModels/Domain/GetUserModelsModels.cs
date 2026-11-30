@@ -10,6 +10,7 @@ public class GetUserModelsQuery
     public string Username { get; set; } = string.Empty;
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
+    public string? SearchQuery { get; set; }
     public bool IncludePrivate { get; set; } = false;
     public Guid? RequestingUserId { get; set; }
     public bool IsRequestingUserAdmin { get; set; }
