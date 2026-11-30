@@ -10,7 +10,7 @@ import {
   CollectionForm,
   type CollectionFormValues,
 } from "@/components/collections/collection-form";
-import { Button } from "@/components/primitives/button";
+import { Button } from "@/components/ui/glass/button";
 import { Skeleton } from "@/components/ui/glass/skeleton";
 
 export default function EditCollectionPage() {
@@ -100,13 +100,23 @@ export default function EditCollectionPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6 flex items-center gap-4">
-        <Button variant="ghost" size="icon-sm" asChild>
-          <Link href={`/collections/${id}`}>
-            <ArrowLeft className="h-4 w-4" />
+      <div className="mb-8 flex items-center gap-3">
+        <Button variant="glass" size="icon-sm" asChild className="shrink-0">
+          <Link href={`/collections/${id}`} aria-label="Back to this collection">
+            <ArrowLeft />
           </Link>
         </Button>
-        <h1 className="text-2xl font-bold text-white">Edit Collection</h1>
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-white/45">
+            Collection
+          </p>
+          <h1 className="mt-1 text-balance text-3xl font-semibold tracking-tight text-white">
+            Edit collection
+          </h1>
+          <p className="mt-1.5 max-w-md text-pretty text-sm text-white/60">
+            Change the name, the mark, or who can open it.
+          </p>
+        </div>
       </div>
       <CollectionForm
         initialValues={{

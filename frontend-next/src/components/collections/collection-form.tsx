@@ -1,9 +1,15 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
-import { Card, CardContent } from "@/components/primitives/card";
-import { Input } from "@/components/primitives/input";
-import { Button } from "@/components/primitives/button";
+import { useState, useEffect, useMemo, useCallback, useId, useRef } from "react";
+import { EyeOff, Globe, ImageUp, KeyRound, Link2, Lock, LockOpen, RefreshCw, Sparkles } from "lucide-react";
+import { Card, CardContent, CardFooter } from "@/components/ui/glass/card";
+import { Input } from "@/components/ui/glass/input";
+import { Button } from "@/components/ui/glass/button";
+import { Label } from "@/components/ui/glass/label";
+import { Alert } from "@/components/ui/glass/alert";
+import { Textarea } from "@/components/ui/glass/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/glass/radio-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/glass/toggle-group";
 import { cn } from "@/lib/utils";
 import {
   minidenticonSvg,
@@ -11,7 +17,6 @@ import {
   maxCollectionAvatarSvgLength,
   resolvedImageSrcFromAvatarField,
 } from "@/lib/avatar/minidenticon";
-import { Lock, LockOpen, RefreshCw } from "lucide-react";
 
 export interface CollectionFormValues {
   name: string;
@@ -33,6 +38,27 @@ interface CollectionFormProps {
 const NAME_MAX_LENGTH = 100;
 const DESCRIPTION_MAX_LENGTH = 500;
 
+const VISIBILITY_OPTIONS = [
+  {
+    value: "Public" as const,
+    label: "Public",
+    description: "Anyone can browse it",
+    icon: Globe,
+  },
+  {
+    value: "Unlisted" as const,
+    label: "Unlisted",
+    description: "Only people with the link",
+    icon: Link2,
+  },
+  {
+    value: "Private" as const,
+    label: "Private",
+    description: "Only you",
+    icon: EyeOff,
+  },
+];
+
 function randomSalt(): string {
   const chars =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -49,6 +75,29 @@ function initialIconMode(
   return initialAvatar?.trim() ? "upload" : "generate";
 }
 
+function SeedLockIcon({ locked }: { locked: boolean }) {
+  const iconClass =
+    "absolute inset-0 size-4 transition-[opacity,transform,filter] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
+  return (
+    <span className="relative size-4">
+      <Lock
+        aria-hidden
+        className={cn(
+          iconClass,
+          locked ? "scale-100 opacity-100 blur-none" : "scale-[0.25] opacity-0 blur-[4px]"
+        )}
+      />
+      <LockOpen
+        aria-hidden
+        className={cn(
+          iconClass,
+          locked ? "scale-[0.25] opacity-0 blur-[4px]" : "scale-100 opacity-100 blur-none"
+        )}
+      />
+    </span>
+  );
+}
+
 export function CollectionForm({
   initialValues,
   onSubmit,
@@ -56,6 +105,8 @@ export function CollectionForm({
   isSubmitting,
   onCancel,
 }: CollectionFormProps) {
+  const visibilityId = useId();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(initialValues?.name ?? "");
   const [description, setDescription] = useState(
     initialValues?.description ?? ""
@@ -71,6 +122,7 @@ export function CollectionForm({
   const [uploadedAvatar, setUploadedAvatar] = useState(
     () => initialValues?.avatar?.trim() ?? ""
   );
+  const [uploadedName, setUploadedName] = useState("");
   const [collectionSalt, setCollectionSalt] = useState(() => randomSalt());
   const [isSeedLocked, setIsSeedLocked] = useState(false);
   const [lockedNameSeed, setLockedNameSeed] = useState("");
@@ -128,15 +180,16 @@ export function CollectionForm({
       reader.onload = () => {
         const result = reader.result;
         if (typeof result !== "string") {
-          setError("Could not read selected image.");
+          setError("Could not read that image. Try a PNG, JPG, or SVG.");
           return;
         }
         setError("");
         setUploadedAvatar(result);
+        setUploadedName(file.name);
         setIconMode("upload");
       };
       reader.onerror = () => {
-        setError("Could not read selected image.");
+        setError("Could not read that image. Try a PNG, JPG, or SVG.");
       };
       reader.readAsDataURL(file);
       e.target.value = "";
@@ -152,6 +205,7 @@ export function CollectionForm({
     setPassword(initialValues.password ?? "");
     const next = initialValues.avatar?.trim() ?? "";
     setUploadedAvatar(next);
+    setUploadedName("");
     setIconMode(initialIconMode(initialValues.avatar));
     setIsSeedLocked(false);
     setLockedNameSeed("");
@@ -167,7 +221,7 @@ export function CollectionForm({
     e.preventDefault();
     setError("");
     if (!name.trim()) {
-      setError("Collection name is required");
+      setError("Enter a collection name.");
       return;
     }
     const payloadAvatar =
@@ -178,7 +232,7 @@ export function CollectionForm({
       payloadAvatar &&
       payloadAvatar.length > maxCollectionAvatarSvgLength
     ) {
-      setError("Collection icon is too large. Try a new pattern.");
+      setError("That icon is too large. Generate a new pattern, or choose a smaller image.");
       return;
     }
     try {
@@ -190,292 +244,266 @@ export function CollectionForm({
         avatar: payloadAvatar,
       });
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError("Could not save this collection. Try again.");
     }
   };
 
+  const nameDescribedBy = "collection-name-count";
+  const descriptionDescribedBy = "collection-description-count";
+
   return (
-    <Card variant="glass" className="border-white/20">
+    <Card variant="glass">
       <form onSubmit={handleSubmit}>
-        <CardContent className="space-y-6 pt-6">
-            {error && (
-              <div className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-                {error}
-              </div>
-            )}
+        <CardContent className="flex flex-col gap-8">
+          {error && <Alert>{error}</Alert>}
 
-            <div className="space-y-2">
-              <label htmlFor="collection-name" className="text-sm font-medium text-white">
-                Collection Name *
-              </label>
-              <Input
-                id="collection-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter collection name"
-                maxLength={NAME_MAX_LENGTH}
-                required
-              />
-              <p className="text-xs text-white/50">
-                {name.length}/{NAME_MAX_LENGTH} characters
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <span className="text-sm font-medium text-white">Collection Icon</span>
-              <div className="rounded-md border border-white/15 bg-white/5 p-3">
-                <div className="flex items-center gap-3">
-                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-white/20 bg-white/10">
-                    {activePreviewSrc ? (
-                      <img
-                        src={activePreviewSrc}
-                        alt=""
-                        className={cn(
-                          "h-full w-full",
-                          iconMode === "generate"
-                            ? "[image-rendering:pixelated]"
-                            : "object-cover"
-                        )}
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-xs text-white/40">
-                        No icon
-                      </div>
+          <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
+            <figure className="flex shrink-0 flex-col items-center gap-2">
+              <div className="size-24 overflow-hidden rounded-lg bg-black/30 shadow-[0_1px_1px_rgba(0,0,0,0.24),0_14px_28px_-16px_rgba(0,0,0,0.75)] outline outline-1 outline-white/10">
+                {activePreviewSrc ? (
+                  <img
+                    src={activePreviewSrc}
+                    alt=""
+                    className={cn(
+                      "size-full",
+                      iconMode === "generate"
+                        ? "[image-rendering:pixelated]"
+                        : "object-cover"
                     )}
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-white">Final icon preview</p>
-                    <p className="text-xs text-white/50">
-                      This is the icon that will be used when creating the collection.
-                    </p>
-                  </div>
-                </div>
+                  />
+                ) : (
+                  <div className="size-full bg-[linear-gradient(135deg,rgba(255,255,255,0.05),transparent_55%)]" />
+                )}
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setIconMode("generate")}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setIconMode("generate");
-                    }
-                  }}
-                  className={cn(
-                    "space-y-3 rounded-md border p-3 text-left transition-colors",
-                    iconMode === "generate"
-                      ? "border-primary/80 bg-primary/10"
-                      : "border-white/15 bg-white/5 hover:border-white/30"
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-medium text-white">Generated</p>
-                      <p className="text-xs text-white/50">
-                        Random pattern from your collection name and seed.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon-sm"
-                        aria-label={isSeedLocked ? "Unlock icon seed" : "Lock icon seed"}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIconMode("generate");
-                          toggleSeedLock();
-                        }}
-                      >
-                        {isSeedLocked ? (
-                          <Lock className="h-4 w-4" />
-                        ) : (
-                          <LockOpen className="h-4 w-4" />
-                        )}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon-sm"
-                        aria-label="New pattern"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIconMode("generate");
-                          reshuffleSalt();
-                        }}
-                        disabled={isSeedLocked}
-                      >
-                        <RefreshCw className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                  <p className="text-xs text-white/50">
-                    {isSeedLocked
-                      ? "Generated icon is locked. Unlock to let it change while typing."
-                      : "Use refresh to generate a new pattern."}
+              {iconMode === "generate" && (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="glass"
+                    size="icon-sm"
+                    aria-label={isSeedLocked ? "Unlock icon seed" : "Lock icon seed"}
+                    aria-pressed={isSeedLocked}
+                    onClick={toggleSeedLock}
+                    className={cn(isSeedLocked && "border-primary/60 text-primary")}
+                  >
+                    <SeedLockIcon locked={isSeedLocked} />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="glass"
+                    size="icon-sm"
+                    aria-label="New pattern"
+                    onClick={reshuffleSalt}
+                    disabled={isSeedLocked}
+                  >
+                    <RefreshCw />
+                  </Button>
+                </div>
+              )}
+              <figcaption className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">
+                Mark
+              </figcaption>
+            </figure>
+
+            <div className="min-w-0 w-full flex-1 space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-3">
+                  <Label htmlFor="collection-name">
+                    Collection name
+                    <span aria-hidden="true" className="text-white/50">
+                      {" "}
+                      *
+                    </span>
+                  </Label>
+                  <p
+                    id={nameDescribedBy}
+                    className="font-mono text-[11px] tabular-nums text-white/40"
+                  >
+                    {name.length}/{NAME_MAX_LENGTH}
                   </p>
                 </div>
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setIconMode("upload")}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setIconMode("upload");
+                <Input
+                  id="collection-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Weekend prints"
+                  maxLength={NAME_MAX_LENGTH}
+                  required
+                  aria-describedby={nameDescribedBy}
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <ToggleGroup
+                  type="single"
+                  aria-label="Collection mark"
+                  value={iconMode}
+                  onValueChange={(next) => {
+                    if (next === "generate" || next === "upload") {
+                      setIconMode(next);
                     }
                   }}
-                  className={cn(
-                    "space-y-3 rounded-md border p-3 transition-colors",
-                    iconMode === "upload"
-                      ? "border-primary/80 bg-primary/10"
-                      : "border-white/15 bg-white/5 hover:border-white/30"
-                  )}
+                  className="grid w-full grid-cols-2 sm:inline-flex sm:w-fit"
                 >
-                  <div>
-                    <p className="text-sm font-medium text-white">Upload Image</p>
-                    <p className="text-xs text-white/50">
-                      Upload your own collection icon image.
-                    </p>
-                  </div>
-                  <label className="inline-flex cursor-pointer items-center rounded-md border border-white/20 bg-white/5 px-3 py-2 text-xs font-medium text-white transition-colors hover:border-white/40">
-                    Choose image
-                    <input
-                      type="file"
-                      accept="image/*,.svg"
-                      className="sr-only"
-                      onChange={(e) => {
-                        setIconMode("upload");
-                        handleUploadedFileChange(e);
-                      }}
-                    />
-                  </label>
-                </div>
+                  <ToggleGroupItem value="generate" className="w-full sm:w-auto">
+                    <Sparkles aria-hidden />
+                    Generated
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="upload" className="w-full sm:w-auto">
+                    <ImageUp aria-hidden />
+                    Upload image
+                  </ToggleGroupItem>
+                </ToggleGroup>
+                <p className="text-pretty text-xs leading-relaxed text-white/50">
+                  {iconMode === "generate"
+                    ? isSeedLocked
+                      ? "This pattern stays while you edit the name."
+                      : "The pattern follows the name. Refresh draws a new one."
+                    : "Use your own image as the collection mark."}
+                </p>
+                {iconMode === "upload" && (
+                  <Button
+                    type="button"
+                    variant="glass"
+                    className="h-auto w-full justify-start gap-3 border-dashed px-3 py-3 text-left"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <ImageUp aria-hidden />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">
+                        {uploadedName || "Choose image"}
+                      </span>
+                      <span className="block text-xs font-normal text-white/50">
+                        {uploadedName
+                          ? "Choose a different image"
+                          : "PNG, JPG, GIF, or SVG"}
+                      </span>
+                    </span>
+                  </Button>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,.svg"
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-label="Choose image"
+                  onChange={handleUploadedFileChange}
+                />
               </div>
             </div>
+          </div>
 
-            <div className="space-y-2">
-              <label htmlFor="collection-description" className="text-sm font-medium text-white">
-                Description
-              </label>
-              <textarea
-                id="collection-description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe your collection (optional)"
-                maxLength={DESCRIPTION_MAX_LENGTH}
-                rows={4}
-                className={cn(
-                  "w-full rounded-md border border-white/20 bg-transparent px-3 py-2",
-                  "text-base text-white placeholder:text-white/40",
-                  "focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/50"
-                )}
-              />
-              <p className="text-xs text-white/50">
-                {description.length}/{DESCRIPTION_MAX_LENGTH} characters
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="flex items-baseline gap-1.5">
+                <Label htmlFor="collection-description">Description</Label>
+                <span className="text-xs font-normal text-white/45">Optional</span>
+              </div>
+              <p
+                id={descriptionDescribedBy}
+                className="font-mono text-[11px] tabular-nums text-white/40"
+              >
+                {description.length}/{DESCRIPTION_MAX_LENGTH}
               </p>
             </div>
+            <Textarea
+              id="collection-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What belongs in this collection"
+              maxLength={DESCRIPTION_MAX_LENGTH}
+              rows={4}
+              aria-describedby={descriptionDescribedBy}
+              className="text-white placeholder:text-white/45 focus-visible:scale-100"
+            />
+          </div>
 
-            <div className="space-y-3">
-              <span className="text-sm font-medium text-white">Visibility</span>
-              <div className="space-y-3">
-                <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="radio"
-                    name="visibility"
-                    value="Public"
-                    checked={visibility === "Public"}
-                    onChange={(e) =>
-                      setVisibility(e.target.value as "Public" | "Private" | "Unlisted")
-                    }
-                    className="mt-1 h-4 w-4 border-white/30 text-primary focus:ring-primary"
-                  />
-                  <div>
-                    <span className="text-sm font-medium text-white">Public</span>
-                    <p className="text-xs text-white/60">
-                      Anyone can see and browse this collection
-                    </p>
-                  </div>
-                </label>
-                <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="radio"
-                    name="visibility"
-                    value="Unlisted"
-                    checked={visibility === "Unlisted"}
-                    onChange={(e) =>
-                      setVisibility(e.target.value as "Public" | "Private" | "Unlisted")
-                    }
-                    className="mt-1 h-4 w-4 border-white/30 text-primary focus:ring-primary"
-                  />
-                  <div>
-                    <span className="text-sm font-medium text-white">Unlisted</span>
-                    <p className="text-xs text-white/60">
-                      Only people with the link can see this collection
-                    </p>
-                  </div>
-                </label>
-                <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="radio"
-                    name="visibility"
-                    value="Private"
-                    checked={visibility === "Private"}
-                    onChange={(e) =>
-                      setVisibility(e.target.value as "Public" | "Private" | "Unlisted")
-                    }
-                    className="mt-1 h-4 w-4 border-white/30 text-primary focus:ring-primary"
-                  />
-                  <div>
-                    <span className="text-sm font-medium text-white">Private</span>
-                    <p className="text-xs text-white/60">
-                      Only you can see this collection
-                    </p>
-                  </div>
-                </label>
+          <div className="space-y-2.5">
+            <p className="text-sm font-medium text-white">Who can open it</p>
+            <RadioGroup
+              aria-label="Who can open it"
+              value={visibility}
+              onValueChange={(next) =>
+                setVisibility(next as "Public" | "Private" | "Unlisted")
+              }
+              className="grid gap-2 sm:grid-cols-3"
+            >
+              {VISIBILITY_OPTIONS.map((option) => {
+                const Icon = option.icon;
+                const itemId = `${visibilityId}-${option.value}`;
+                const selected = visibility === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    htmlFor={itemId}
+                    className={cn(
+                      "flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-[border-color,background-color] duration-200",
+                      selected
+                        ? "border-primary/70 bg-primary/10"
+                        : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.05]"
+                    )}
+                  >
+                    <RadioGroupItem id={itemId} value={option.value} className="mt-0.5" />
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5 text-sm font-medium text-white">
+                        <Icon className="size-3.5 text-white/70" aria-hidden />
+                        {option.label}
+                      </span>
+                      <span className="mt-0.5 block text-pretty text-[13px] leading-snug text-white/55">
+                        {option.description}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </RadioGroup>
+          </div>
+
+          {visibility === "Unlisted" && (
+            <div className="space-y-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-200">
+              <div className="flex items-baseline gap-1.5">
+                <Label htmlFor="collection-password">Password</Label>
+                <span className="text-xs font-normal text-white/45">Optional</span>
               </div>
+              <Input
+                id="collection-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Ask for a password"
+                maxLength={100}
+                autoComplete="new-password"
+                icon={<KeyRound className="size-4" aria-hidden />}
+                aria-describedby="collection-password-hint"
+              />
+              <p id="collection-password-hint" className="text-pretty text-xs leading-relaxed text-white/50">
+                People with the link need this password to open the collection.
+              </p>
             </div>
+          )}
+        </CardContent>
 
-            {visibility === "Unlisted" && (
-              <div className="space-y-2">
-                <label htmlFor="collection-password" className="text-sm font-medium text-white">
-                  Password Protection (Optional)
-                </label>
-                <Input
-                  id="collection-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password to protect this collection"
-                  maxLength={100}
-                />
-                <p className="text-xs text-white/50">
-                  If set, people will need this password to access your collection.
-                  Leave empty to remove password protection.
-                </p>
-              </div>
-            )}
-
-            <div className="flex gap-3 border-t border-white/20 pt-6">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onCancel}
-                disabled={isSubmitting}
-                className="flex-1"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSubmitting || !name.trim()}
-                className="flex-1"
-              >
-                {isSubmitting ? "Saving..." : submitLabel}
-              </Button>
-            </div>
-          </CardContent>
+        <CardFooter className="mt-6 flex-col-reverse gap-2 border-t border-white/10 pt-6 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="glass"
+            onClick={onCancel}
+            disabled={isSubmitting}
+            className="w-full sm:w-auto"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="default"
+            disabled={isSubmitting || !name.trim()}
+            className="w-full sm:w-auto"
+          >
+            {isSubmitting ? "Saving..." : submitLabel}
+          </Button>
+        </CardFooter>
       </form>
     </Card>
   );

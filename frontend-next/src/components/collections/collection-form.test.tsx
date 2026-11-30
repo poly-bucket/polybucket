@@ -59,7 +59,7 @@ describe("CollectionForm", () => {
     );
 
     expect(screen.getByText("Generated")).toBeInTheDocument();
-    expect(screen.getByText("Upload Image")).toBeInTheDocument();
+    expect(screen.getByText("Upload image")).toBeInTheDocument();
   });
 
   it("Arrange: initialValues.avatar; Act: submit; Assert: onSubmit returns that avatar, not a newly generated one", async () => {
