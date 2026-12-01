@@ -1,4 +1,21 @@
 import JSZip from "jszip";
+import { getModelFileLeafName } from "../models/model-file-name";
+
+function uniqueZipEntryName(fileName: string, takenNames: Set<string>): string {
+  const leafName = getModelFileLeafName(fileName);
+  if (!takenNames.has(leafName)) return leafName;
+
+  const dotIndex = leafName.lastIndexOf(".");
+  const baseName = dotIndex >= 0 ? leafName.slice(0, dotIndex) : leafName;
+  const extension = dotIndex >= 0 ? leafName.slice(dotIndex) : "";
+  let counter = 1;
+  let candidate = `${baseName} (${counter})${extension}`;
+  while (takenNames.has(candidate)) {
+    counter += 1;
+    candidate = `${baseName} (${counter})${extension}`;
+  }
+  return candidate;
+}
 
 export interface ExtractedFile {
   name: string;
@@ -76,7 +93,31 @@ export async function extractZipFile(
     }
 
     const extractedFiles: ExtractedFile[] = [];
+    const takenNames = new Set<string>();
     let currentTotalSize = 0;
+
+    // #region agent log
+    fetch("http://127.0.0.1:7425/ingest/0e4469e7-8733-4f5f-86f7-c22a81b7a59f", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "4964d9" },
+      body: JSON.stringify({
+        sessionId: "4964d9",
+        runId: "pre-fix",
+        hypothesisId: "A",
+        location: "zipExtractor.ts:extractZipFile",
+        message: "Zip entry names before filtering",
+        data: {
+          entries: Object.entries(zipContent.files).map(([key, entry]) => ({
+            key,
+            entryName: entry.name,
+            dir: entry.dir,
+            hasSlash: key.includes("/"),
+          })),
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+    // #endregion
 
     for (const [fileName, zipEntry] of Object.entries(zipContent.files)) {
       if (zipEntry.dir) continue;
@@ -96,14 +137,17 @@ export async function extractZipFile(
         const fileContent = await zipEntry.async("blob");
         if (currentTotalSize + fileContent.size > MAX_TOTAL_SIZE) break;
 
-        const fileExtension = fileName
+        const leafName = uniqueZipEntryName(fileName, takenNames);
+        if (!leafName) continue;
+        takenNames.add(leafName);
+        const fileExtension = leafName
           .toLowerCase()
-          .substring(fileName.lastIndexOf("."));
+          .substring(leafName.lastIndexOf("."));
         const mimeType =
           MIME_TYPE_MAP[fileExtension] ?? "application/octet-stream";
 
         extractedFiles.push({
-          name: fileName,
+          name: leafName,
           content: fileContent,
           size: fileContent.size,
           type: mimeType,
@@ -121,6 +165,22 @@ export async function extractZipFile(
         error: "No valid files found in zip archive",
       };
     }
+
+    // #region agent log
+    fetch("http://127.0.0.1:7425/ingest/0e4469e7-8733-4f5f-86f7-c22a81b7a59f", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "4964d9" },
+      body: JSON.stringify({
+        sessionId: "4964d9",
+        runId: "pre-fix",
+        hypothesisId: "A",
+        location: "zipExtractor.ts:extractZipFile:stored",
+        message: "Stored extracted file names",
+        data: { names: extractedFiles.map((item) => item.name) },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+    // #endregion
 
     return { success: true, files: extractedFiles };
   } catch (error) {

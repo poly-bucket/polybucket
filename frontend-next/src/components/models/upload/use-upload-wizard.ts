@@ -121,10 +121,31 @@ export function useUploadWizard({
 
   const applyAutoTitleIfNeeded = useCallback(
     (previousCount: number, nextFileNames: string[]) => {
+      const suggested = suggestTitleFromFiles(nextFileNames, getFileType);
+      // #region agent log
+      fetch("http://127.0.0.1:7425/ingest/0e4469e7-8733-4f5f-86f7-c22a81b7a59f", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "4964d9" },
+        body: JSON.stringify({
+          sessionId: "4964d9",
+          runId: "pre-fix",
+          hypothesisId: "C",
+          location: "use-upload-wizard.ts:applyAutoTitleIfNeeded",
+          message: "Auto title decision",
+          data: {
+            previousCount,
+            currentTitle,
+            nextFileNames,
+            suggested,
+            skippedBecauseTitleSet: currentTitle.trim().length > 0,
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
       if (currentTitle.trim().length > 0) return;
       if (nextFileNames.length === 0) return;
       if (previousCount > 0 && nextFileNames.length <= previousCount) return;
-      const suggested = suggestTitleFromFiles(nextFileNames, getFileType);
       if (suggested) onAutoTitle(suggested);
     },
     [currentTitle, getFileType, onAutoTitle]

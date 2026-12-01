@@ -276,6 +276,24 @@ export default function ModelUploadView() {
         return;
       }
       const extracted = convertToFiles(result.files);
+      // #region agent log
+      fetch("http://127.0.0.1:7425/ingest/0e4469e7-8733-4f5f-86f7-c22a81b7a59f", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "4964d9" },
+        body: JSON.stringify({
+          sessionId: "4964d9",
+          runId: "pre-fix",
+          hypothesisId: "B",
+          location: "model-upload-view.tsx:processZipFile",
+          message: "Names after zip convert",
+          data: {
+            extractedNames: result.files.map((item) => item.name),
+            fileNames: extracted.map((item) => item.name),
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
       const { allowed, rejected } = partitionUploadFilesByAllowance(
         fileTypeSettings,
         extracted,
@@ -327,6 +345,21 @@ export default function ModelUploadView() {
         takenNames.add(nextFile.name);
         return nextFile;
       });
+      // #region agent log
+      fetch("http://127.0.0.1:7425/ingest/0e4469e7-8733-4f5f-86f7-c22a81b7a59f", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "4964d9" },
+        body: JSON.stringify({
+          sessionId: "4964d9",
+          runId: "pre-fix",
+          hypothesisId: "D",
+          location: "model-upload-view.tsx:processZipFile:admitted",
+          message: "Names after upload admission",
+          data: { names: newUploaded.map((item) => item.name) },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
       setUploadedFiles((prev) => {
         const next = [...prev, ...newUploaded];
         applyAutoTitleIfNeeded(previousCount, next.map((f) => f.name));
