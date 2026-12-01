@@ -152,7 +152,7 @@ export interface IApiClient {
     getModelVersions_GetModelVersions(id: string,  cancelToken?: CancelToken): Promise<GetModelVersionsResponse>;
     createModelVersion_CreateModelVersion(id: string, name: string | null | undefined, notes: string | null | undefined, thumbnailFileId: string | null | undefined, files: FileParameter[] | null | undefined,  cancelToken?: CancelToken): Promise<CreateModelVersionResponse>;
     getModels_GetModels(page: number | undefined, take: number | undefined, sortBy: string | null | undefined,  cancelToken?: CancelToken): Promise<GetModelsResponse>;
-    createModel_CreateModel(name: string | undefined, description: string | null | undefined, files: FileParameter[] | undefined, thumbnailFileId: string | null | undefined, privacy: string | null | undefined, license: string | null | undefined, aiGenerated: boolean | undefined, workInProgress: boolean | undefined, nSFW: boolean | undefined, remix: boolean | undefined,  cancelToken?: CancelToken): Promise<CreateModelResponse>;
+    createModel_CreateModel(name: string | undefined, description: string | null | undefined, files: FileParameter[] | undefined, thumbnailFileId: string | null | undefined, privacy: string | null | undefined, license: string | null | undefined, aiGenerated: boolean | undefined, workInProgress: boolean | undefined, nSFW: boolean | undefined, remix: boolean | undefined, remixUrl: string | null | undefined,  cancelToken?: CancelToken): Promise<CreateModelResponse>;
     getModelPreview_GetModelPreview(modelId: string, size: string,  cancelToken?: CancelToken): Promise<GetModelPreviewResponse>;
     getModelByUserId_GetModelsByUserId(userId: string, page: number | undefined, take: number | undefined, includeDeleted: boolean | undefined, includePrivate: boolean | undefined,  cancelToken?: CancelToken): Promise<GetModelByUserIdResponse>;
     getModelByUserId_GetPublicModelsByUserId(userId: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined,  cancelToken?: CancelToken): Promise<void>;
@@ -9209,7 +9209,7 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<GetModelsResponse>(null as any);
     }
 
-    createModel_CreateModel(name: string | undefined, description: string | null | undefined, files: FileParameter[] | undefined, thumbnailFileId: string | null | undefined, privacy: string | null | undefined, license: string | null | undefined, aiGenerated: boolean | undefined, workInProgress: boolean | undefined, nSFW: boolean | undefined, remix: boolean | undefined, cancelToken?: CancelToken): Promise<CreateModelResponse> {
+    createModel_CreateModel(name: string | undefined, description: string | null | undefined, files: FileParameter[] | undefined, thumbnailFileId: string | null | undefined, privacy: string | null | undefined, license: string | null | undefined, aiGenerated: boolean | undefined, workInProgress: boolean | undefined, nSFW: boolean | undefined, remix: boolean | undefined, remixUrl: string | null | undefined, cancelToken?: CancelToken): Promise<CreateModelResponse> {
         let url_ = this.baseUrl + "/api/models";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -9246,6 +9246,8 @@ export class ApiClient implements IApiClient {
             throw new globalThis.Error("The parameter 'remix' cannot be null.");
         else
             content_.append("remix", remix.toString());
+        if (remixUrl !== null && remixUrl !== undefined)
+            content_.append("remixUrl", remixUrl.toString());
 
         let options_: AxiosRequestConfig = {
             data: content_,

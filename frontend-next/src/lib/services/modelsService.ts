@@ -7,8 +7,6 @@ import type {
   ApiException,
   LicenseTypes,
 } from "@/lib/api/client";
-import { UpdateModelRequest } from "@/lib/api/client";
-import type { ModelMetadataFormValues } from "@/lib/models/model-metadata";
 
 export const RECENT_MODELS_PAGE_SIZE = 12;
 export const RECENT_MODELS_SKELETON_COUNT = 8;
@@ -83,22 +81,6 @@ export async function linkModelCategories(
   return { failed, skipped };
 }
 
-export async function applyPostCreateModelMetadata(
-  modelId: string,
-  metadata: Pick<ModelMetadataFormValues, "isRemix" | "remixUrl">
-): Promise<void> {
-  if (!metadata.isRemix || !metadata.remixUrl?.trim()) {
-    return;
-  }
-
-  const client = ApiClientFactory.getApiClient();
-  const request = UpdateModelRequest.fromJS({
-    isRemix: true,
-    remixUrl: metadata.remixUrl.trim(),
-  });
-  await client.updateModel_UpdateModel(modelId, request);
-}
-
 export async function uploadModel(request: ModelUploadRequest): Promise<UploadedModel> {
   const client = ApiClientFactory.getApiClient();
   const files: FileParameter[] = request.files.map((file) => ({
@@ -119,22 +101,12 @@ export async function uploadModel(request: ModelUploadRequest): Promise<Uploaded
       request.modelData.aiGenerated,
       request.modelData.workInProgress,
       request.modelData.nsfw,
-      request.modelData.remix
+      request.modelData.remix,
+      request.modelData.remix ? request.modelData.remixUrl?.trim() || null : null
     );
 
     const model = response.model;
     const modelId = model?.id ?? "";
-
-    if (modelId && request.modelData.remix && request.modelData.remixUrl?.trim()) {
-      try {
-        await applyPostCreateModelMetadata(modelId, {
-          isRemix: request.modelData.remix,
-          remixUrl: request.modelData.remixUrl ?? "",
-        });
-      } catch {
-        // Model was created; remix URL can be edited later.
-      }
-    }
 
     return {
       id: modelId,
@@ -178,25 +150,6 @@ export async function uploadModel(request: ModelUploadRequest): Promise<Uploaded
     } else if (error instanceof Error) {
       errorMessage = error.message;
     }
-
-    // #region agent log
-    fetch("http://127.0.0.1:7425/ingest/0e4469e7-8733-4f5f-86f7-c22a81b7a59f", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Debug-Session-Id": "d87db7",
-      },
-      body: JSON.stringify({
-        sessionId: "d87db7",
-        runId: "pre-fix",
-        hypothesisId: "A",
-        location: "modelsService.ts:uploadModel",
-        message: "Model upload failed",
-        data: { status, errorMessage, fileCount: request.files.length },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-    // #endregion
 
     const normalizedError = new Error(errorMessage);
     (normalizedError as Error & { status?: number }).status = status;
