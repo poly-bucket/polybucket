@@ -1,10 +1,10 @@
 import { ApiClientFactory } from "@/lib/api/clientFactory";
+import { ApiException } from "@/lib/api/client";
 import type {
   FileParameter,
   PrivacySettings,
   GetModelsResponse,
   GetModelByIdResponse,
-  ApiException,
   LicenseTypes,
 } from "@/lib/api/client";
 
