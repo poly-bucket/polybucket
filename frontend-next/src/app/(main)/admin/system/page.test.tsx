@@ -31,6 +31,7 @@ vi.mock("@/lib/services/emailService", () => ({
 
 describe("AdminSystemPage", () => {
   beforeEach(() => {
+    window.history.replaceState(null, "", "/admin/system");
     mockGetEmailSettings.mockReset();
     mockGetEmailOutbox.mockReset();
     mockGetTokenSettings.mockReset();

@@ -8,6 +8,10 @@ class ResizeObserverMock {
 
 global.ResizeObserver = ResizeObserverMock;
 
+if (typeof document !== "undefined" && !document.elementFromPoint) {
+  document.elementFromPoint = () => null;
+}
+
 if (typeof window !== "undefined") {
   Object.defineProperty(window, "matchMedia", {
     writable: true,

@@ -91,4 +91,25 @@ describe("proxyRequestToApi", () => {
     expect(init?.body).toBeUndefined();
     expect(init?.duplex).toBeUndefined();
   });
+
+  it("forwards a 204 response without a body", async () => {
+    // Arrange
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(null, { status: 204, statusText: "No Content" });
+    });
+    const request = new NextRequest(
+      "http://localhost:3000/api/polybucket/api/moderation/models/00000000-0000-0000-0000-000000000001/approve",
+      { method: "POST" }
+    );
+
+    // Act
+    const response = await proxyRequestToApi(
+      request,
+      "api/moderation/models/00000000-0000-0000-0000-000000000001/approve"
+    );
+
+    // Assert
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe("");
+  });
 });
