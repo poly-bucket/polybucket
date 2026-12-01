@@ -29,7 +29,7 @@ namespace PolyBucket.Api.Features.SystemSettings.GetFileSettings.Domain
         public string FileExtension { get; set; } = string.Empty;
         public bool Enabled { get; set; }
         public long MaxFileSizeBytes { get; set; }
-        public int MaxPerUpload { get; set; }
+        public int? MaxPerUpload { get; set; }
         public string DisplayName { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string MimeType { get; set; } = string.Empty;

@@ -2481,7 +2481,7 @@ namespace PolyBucket.Database.Migrations
                     b.Property<long>("MaxFileSizeBytes")
                         .HasColumnType("bigint");
 
-                    b.Property<int>("MaxPerUpload")
+                    b.Property<int?>("MaxPerUpload")
                         .HasColumnType("integer");
 
                     b.Property<string>("MimeType")

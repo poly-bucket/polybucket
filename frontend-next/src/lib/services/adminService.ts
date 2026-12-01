@@ -25,6 +25,8 @@ import type {
   UpdateFileSettingsResponse,
   BulkUpdateFileSettingsCommand,
   BulkUpdateFileSettingsResponse,
+  SetFileTypeUploadLimitsCommand,
+  SetFileTypeUploadLimitsResponse,
   SyncAllowedFileTypesResponse,
   GetCategoriesResponse,
   CreateCategoryResponse,
@@ -181,6 +183,12 @@ export async function bulkUpdateFileSettings(
   command: BulkUpdateFileSettingsCommand
 ): Promise<BulkUpdateFileSettingsResponse> {
   return client().bulkUpdateFileSettings_BulkUpdateFileSettings(command);
+}
+
+export async function setFileTypeUploadLimits(
+  command: SetFileTypeUploadLimitsCommand
+): Promise<SetFileTypeUploadLimitsResponse> {
+  return client().setFileTypeUploadLimits_SetFileTypeUploadLimits(command);
 }
 
 export async function syncAllowedFileTypes(): Promise<SyncAllowedFileTypesResponse> {

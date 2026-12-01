@@ -16,7 +16,7 @@ public class ModelUploadValidator(IModelUploadLimitsProvider limitsProvider) : I
       .GroupBy(t => t.Extension, StringComparer.OrdinalIgnoreCase)
       .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-    var maxFilesAllowed = snapshot.MaxFilesPerUpload;
+    var countsByExtension = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
     foreach (var file in files)
     {
       if (file.Length == 0)
@@ -25,15 +25,23 @@ public class ModelUploadValidator(IModelUploadLimitsProvider limitsProvider) : I
       }
 
       var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-      if (typeByExtension.TryGetValue(extension, out var typeLimit) && typeLimit.MaxPerUpload > 0)
+      countsByExtension.TryGetValue(extension, out var current);
+      countsByExtension[extension] = current + 1;
+    }
+
+    foreach (var (extension, count) in countsByExtension)
+    {
+      if (typeByExtension.TryGetValue(extension, out var typeLimit) &&
+          typeLimit.MaxPerUpload is int typeMax &&
+          count > typeMax)
       {
-        maxFilesAllowed = Math.Min(maxFilesAllowed, typeLimit.MaxPerUpload);
+        return $"Too many {extension} files. Maximum of {typeMax} {extension} files allowed per upload.";
       }
     }
 
-    if (files.Length > maxFilesAllowed)
+    if (files.Length > snapshot.MaxFilesPerUpload)
     {
-      return $"Too many files. Maximum of {maxFilesAllowed} files allowed per upload.";
+      return $"Too many files. Maximum of {snapshot.MaxFilesPerUpload} files allowed per upload.";
     }
 
     var has3D = false;

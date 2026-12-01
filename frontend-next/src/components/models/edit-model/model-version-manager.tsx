@@ -16,6 +16,7 @@ import { ImageIcon } from "lucide-react";
 import {
   DEFAULT_MAX_FILES_PER_UPLOAD,
   getExtensionsByCategory,
+  admitUploadFiles,
   getModelUploadConfig,
   isFileTypeAllowed,
 } from "@/lib/services/fileTypeSettingsService";
@@ -120,13 +121,20 @@ export function ModelVersionManager({
   );
 
   const handleFilesSelected = useCallback((files: File[]) => {
-    const remaining = maxFilesPerUpload - uploadedFiles.length;
+    const allowed = files.filter((fileItem) =>
+      isFileTypeAllowed(fileTypeSettings, fileItem, siteMaxFileSizeBytes)
+    );
+    const admission = admitUploadFiles({
+      currentNames: uploadedFiles.map((fileItem) => fileItem.name),
+      incoming: allowed,
+      fileTypes: fileTypeSettings,
+      siteMaxFiles: maxFilesPerUpload,
+    });
+    if (admission.message) {
+      toast.warning(admission.message);
+    }
     const takenNames = new Set(uploadedFiles.map((fileItem) => fileItem.name));
-    const toAdd = files
-      .filter((fileItem) =>
-        isFileTypeAllowed(fileTypeSettings, fileItem, siteMaxFileSizeBytes)
-      )
-      .slice(0, remaining);
+    const toAdd = admission.accepted;
     const newFiles = toAdd.map((fileItem) => {
       const nextFile = createUploadedFile(fileItem, takenNames);
       takenNames.add(nextFile.name);
@@ -168,6 +176,16 @@ export function ModelVersionManager({
   const handleThumbnailGenerated = useCallback(
     (blob: Blob, fileName: string) => {
       const file = new File([blob], fileName, { type: "image/png" });
+      const admission = admitUploadFiles({
+        currentNames: uploadedFiles.map((fileItem) => fileItem.name),
+        incoming: [file],
+        fileTypes: fileTypeSettings,
+        siteMaxFiles: maxFilesPerUpload,
+      });
+      if (admission.accepted.length === 0) {
+        toast.error(admission.message ?? "Cannot add thumbnail");
+        return;
+      }
       const newUploaded: UploadedFile = {
         ...createUploadedFile(file, new Set(uploadedFiles.map((fileItem) => fileItem.name))),
       };
@@ -176,7 +194,7 @@ export function ModelVersionManager({
       setSelectedFileId(newUploaded.id);
       toast.success("Thumbnail generated and added to queue");
     },
-    [uploadedFiles]
+    [uploadedFiles, fileTypeSettings, maxFilesPerUpload]
   );
 
   const handleSubmit = async (e: React.FormEvent) => {

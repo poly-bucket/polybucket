@@ -52,6 +52,7 @@ import {
   getFileSettings,
   updateFileSettings,
   bulkUpdateFileSettings,
+  setFileTypeUploadLimits,
   syncAllowedFileTypes,
 } from "@/lib/services/adminService";
 import { useAdminQuery } from "@/lib/hooks/use-admin-query";
@@ -59,6 +60,7 @@ import { useAdminMutation } from "@/lib/hooks/use-admin-mutation";
 import type { FileTypeSettingsData } from "@/lib/api/client";
 import {
   BulkUpdateFileSettingsCommand,
+  SetFileTypeUploadLimitsCommand,
   UpdateFileSettingsCommand,
 } from "@/lib/api/client";
 import { TableRowsSkeleton } from "@/components/ui/skeletons";
@@ -73,6 +75,7 @@ import {
   formatBytes,
   validateFileTypeForm,
   getFileTypeDisableConfirmReason,
+  typeFileLimitHint,
 } from "@/lib/utils/file-type-settings-utils";
 import { cn } from "@/lib/utils";
 import { AdminScrollTable } from "./admin-scroll-table";
@@ -86,6 +89,7 @@ type EditFormState = {
   displayName: string;
   enabled: boolean;
   maxSizeMb: string;
+  limitFilesOfType: boolean;
   maxPerUpload: string;
   mimeType: string;
   description: string;
@@ -95,6 +99,12 @@ type EditFormState = {
   priority: string;
   isDefault: boolean;
 };
+
+function maxPerUploadFromForm(form: EditFormState): number | null {
+  if (!form.limitFilesOfType) return null;
+  const parsed = parseInt(form.maxPerUpload, 10);
+  return Number.isNaN(parsed) ? null : parsed;
+}
 
 function boolBadge(value?: boolean) {
   return value ? (
@@ -116,6 +126,14 @@ export function FileTypesSection() {
   const [categoryFilter, setCategoryFilter] = useState<string>("All");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [storageMaxBytes, setStorageMaxBytes] = useState<number | undefined>();
+  const [siteMaxFilesPerUpload, setSiteMaxFilesPerUpload] = useState<
+    number | undefined
+  >();
+  const [limitDialog, setLimitDialog] = useState<"selected" | "all" | null>(
+    null
+  );
+  const [limitValue, setLimitValue] = useState("10");
+  const [clearAllOpen, setClearAllOpen] = useState(false);
 
   const [editTarget, setEditTarget] = useState<FileTypeSettingsData | null>(null);
   const [editForm, setEditForm] = useState<EditFormState | null>(null);
@@ -136,7 +154,10 @@ export function FileTypesSection() {
   useEffect(() => {
     ApiClientFactory.getApiClient()
       .getFileConfig_GetFileConfig()
-      .then((cfg) => setStorageMaxBytes(cfg.maxTotalFileSize))
+      .then((cfg) => {
+        setStorageMaxBytes(cfg.maxTotalFileSize);
+        setSiteMaxFilesPerUpload(cfg.maxFilesPerUpload);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -188,6 +209,7 @@ export function FileTypesSection() {
     ? validateFileTypeForm({
         displayName: editForm.displayName,
         maxSizeMb: editForm.maxSizeMb,
+        limitFilesOfType: editForm.limitFilesOfType,
         maxPerUpload: editForm.maxPerUpload,
         mimeType: editForm.mimeType,
         description: editForm.description,
@@ -222,7 +244,8 @@ export function FileTypesSection() {
       displayName: ft.displayName ?? "",
       enabled: ft.enabled ?? true,
       maxSizeMb: bytesToDisplayMb(ft.maxFileSizeBytes),
-      maxPerUpload: String(ft.maxPerUpload ?? ""),
+      limitFilesOfType: ft.maxPerUpload != null,
+      maxPerUpload: ft.maxPerUpload != null ? String(ft.maxPerUpload) : "",
       mimeType: ft.mimeType ?? "",
       description: ft.description ?? "",
       requiresPreview: ft.requiresPreview ?? false,
@@ -278,7 +301,7 @@ export function FileTypesSection() {
       displayName: editForm.displayName.trim(),
       enabled: editForm.enabled,
       maxFileSizeBytes,
-      maxPerUpload: parseInt(editForm.maxPerUpload, 10),
+      maxPerUpload: maxPerUploadFromForm(editForm),
       mimeType: editForm.mimeType.trim(),
       description: editForm.description.trim(),
       requiresPreview: editForm.requiresPreview,
@@ -289,6 +312,50 @@ export function FileTypesSection() {
     });
     await updateMutation.mutate(cmd);
     closeEditSheet();
+  };
+
+  const setLimitsMutation = useAdminMutation(
+    (cmd: SetFileTypeUploadLimitsCommand) => setFileTypeUploadLimits(cmd),
+    { onSuccess: refetch }
+  );
+
+  const applyTypeLimit = async (
+    scope: "selected" | "all",
+    maxPerUpload: number | null
+  ) => {
+    const ids = scope === "selected" ? Array.from(selectedIds) : [];
+    if (scope === "selected" && ids.length === 0) return;
+    const result = await setLimitsMutation.mutate(
+      new SetFileTypeUploadLimitsCommand({
+        applyToAll: scope === "all",
+        ids,
+        maxPerUpload,
+      })
+    );
+    if (scope === "selected") setSelectedIds(new Set());
+    if (!result) return;
+    if (result.failedCount === 0) {
+      toast.success(
+        maxPerUpload == null
+          ? `Cleared the type file limit on ${result.updatedCount} file type(s)`
+          : `Set the type file limit to ${maxPerUpload} on ${result.updatedCount} file type(s)`
+      );
+    } else {
+      toast.warning(
+        `${result.updatedCount} updated, ${result.failedCount} failed`
+      );
+    }
+  };
+
+  const handleApplyLimitDialog = async () => {
+    if (!limitDialog) return;
+    const parsed = parseInt(limitValue, 10);
+    if (Number.isNaN(parsed) || parsed < 1 || parsed > 1000) {
+      toast.error("Max per upload must be between 1 and 1000.");
+      return;
+    }
+    await applyTypeLimit(limitDialog, parsed);
+    setLimitDialog(null);
   };
 
   const handleBulk = async (enabled: boolean) => {
@@ -373,6 +440,28 @@ export function FileTypesSection() {
         </Select>
       </AdminToolbar>
 
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setLimitValue("10");
+            setLimitDialog("all");
+          }}
+          disabled={setLimitsMutation.isLoading}
+        >
+          Set type limit for all file types
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setClearAllOpen(true)}
+          disabled={setLimitsMutation.isLoading}
+        >
+          Clear all type limits
+        </Button>
+      </div>
+
       <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-1.5">
         {["All", ...tabCategories].map((cat) => (
           <Button
@@ -411,6 +500,25 @@ export function FileTypesSection() {
           disabled={bulkMutation.isLoading}
         >
           Disable selected ({selectedIds.size})
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setLimitValue("10");
+            setLimitDialog("selected");
+          }}
+          disabled={setLimitsMutation.isLoading}
+        >
+          Set type limit
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void applyTypeLimit("selected", null)}
+          disabled={setLimitsMutation.isLoading}
+        >
+          Clear type limit
         </Button>
       </AdminBulkBar>
 
@@ -533,7 +641,7 @@ export function FileTypesSection() {
                       colLg
                     )}
                   >
-                    {ft.maxPerUpload ?? "—"}
+                    {ft.maxPerUpload != null ? ft.maxPerUpload : "No limit"}
                   </td>
                   <td
                     className={cn(
@@ -700,23 +808,47 @@ export function FileTypesSection() {
                     className="text-white"
                   />
                 </AdminFormField>
-                <AdminFormField
-                  label="Max per upload"
-                  hint="Files of this type per batch (1–100)."
-                  error={validation.maxPerUpload}
-                >
-                  <Input
-                    variant="glass"
-                    type="number"
-                    value={editForm.maxPerUpload}
-                    onChange={(e) =>
+                <div className="space-y-3">
+                  <AdminToggle
+                    label="Limit files of this type"
+                    description={
+                      editForm.limitFilesOfType
+                        ? "Files of this extension in one upload cannot exceed this number."
+                        : typeFileLimitHint(false, "", siteMaxFilesPerUpload)
+                    }
+                    checked={editForm.limitFilesOfType}
+                    onCheckedChange={(v) =>
                       setEditForm((p) =>
-                        p ? { ...p, maxPerUpload: e.target.value } : p
+                        p ? { ...p, limitFilesOfType: v } : p
                       )
                     }
-                    className="text-white"
                   />
-                </AdminFormField>
+                  {editForm.limitFilesOfType ? (
+                    <AdminFormField
+                      label="Max per upload"
+                      hint={typeFileLimitHint(
+                        true,
+                        editForm.maxPerUpload,
+                        siteMaxFilesPerUpload
+                      )}
+                      error={validation.maxPerUpload}
+                    >
+                      <Input
+                        variant="glass"
+                        type="number"
+                        min={1}
+                        max={1000}
+                        value={editForm.maxPerUpload}
+                        onChange={(e) =>
+                          setEditForm((p) =>
+                            p ? { ...p, maxPerUpload: e.target.value } : p
+                          )
+                        }
+                        className="text-white"
+                      />
+                    </AdminFormField>
+                  ) : null}
+                </div>
               </div>
 
               <AdminSubheading>Upload picker</AdminSubheading>
@@ -865,7 +997,7 @@ export function FileTypesSection() {
                     displayName: editForm.displayName.trim(),
                     enabled: false,
                     maxFileSizeBytes,
-                    maxPerUpload: parseInt(editForm.maxPerUpload, 10),
+                    maxPerUpload: maxPerUploadFromForm(editForm),
                     mimeType: editForm.mimeType.trim(),
                     description: editForm.description.trim(),
                     requiresPreview: editForm.requiresPreview,
@@ -886,6 +1018,80 @@ export function FileTypesSection() {
               }}
             >
               Disable anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={limitDialog != null}
+        onOpenChange={(open) => {
+          if (!open) setLimitDialog(null);
+        }}
+      >
+        <DialogContent variant="glass" className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {limitDialog === "all"
+                ? "Set type limit for all file types"
+                : "Set type limit"}
+            </DialogTitle>
+            <DialogDescription>
+              {limitDialog === "all"
+                ? "This number becomes the type file limit for every file type."
+                : `This number becomes the type file limit for ${selectedIds.size} selected file type(s).`}
+            </DialogDescription>
+          </DialogHeader>
+          <AdminFormField
+            label="Max per upload"
+            hint={typeFileLimitHint(true, limitValue, siteMaxFilesPerUpload)}
+          >
+            <Input
+              variant="glass"
+              type="number"
+              min={1}
+              max={1000}
+              value={limitValue}
+              onChange={(e) => setLimitValue(e.target.value)}
+              className="text-white"
+            />
+          </AdminFormField>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLimitDialog(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="default"
+              onClick={() => void handleApplyLimitDialog()}
+              disabled={setLimitsMutation.isLoading}
+            >
+              {setLimitsMutation.isLoading ? "Saving..." : "Apply"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={clearAllOpen} onOpenChange={setClearAllOpen}>
+        <DialogContent variant="glass" className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Clear all type limits?</DialogTitle>
+            <DialogDescription>
+              Every file type will have no extra quota. The site file limit still caps each upload.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setClearAllOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="default"
+              onClick={() => {
+                setClearAllOpen(false);
+                void applyTypeLimit("all", null);
+              }}
+              disabled={setLimitsMutation.isLoading}
+            >
+              Clear all type limits
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -55,6 +55,8 @@ public static class SystemSettingsDependencyInjectionMapping
             UpdateFileSettings.Repository.IUpdateFileSettingsRepository, UpdateFileSettings.Repository.UpdateFileSettingsRepository>(services);
         Register<BulkUpdateFileSettings.Domain.IBulkUpdateFileSettingsService, BulkUpdateFileSettings.Domain.BulkUpdateFileSettingsService,
             BulkUpdateFileSettings.Repository.IBulkUpdateFileSettingsRepository, BulkUpdateFileSettings.Repository.BulkUpdateFileSettingsRepository>(services);
+        Register<SetFileTypeUploadLimits.Domain.ISetFileTypeUploadLimitsService, SetFileTypeUploadLimits.Domain.SetFileTypeUploadLimitsService,
+            SetFileTypeUploadLimits.Repository.ISetFileTypeUploadLimitsRepository, SetFileTypeUploadLimits.Repository.SetFileTypeUploadLimitsRepository>(services);
         Register<DeleteAllFileSettings.Domain.IDeleteAllFileSettingsService, DeleteAllFileSettings.Domain.DeleteAllFileSettingsService,
             DeleteAllFileSettings.Repository.IDeleteAllFileSettingsRepository, DeleteAllFileSettings.Repository.DeleteAllFileSettingsRepository>(services);
         services.AddScoped<SyncAllowedFileTypes.Domain.ISyncAllowedFileTypesService, SyncAllowedFileTypes.Domain.SyncAllowedFileTypesService>();

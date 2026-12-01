@@ -51,9 +51,31 @@ export type FileTypeFormValidation = {
   description?: string;
 };
 
+export function typeFileLimitHint(
+  limitFilesOfType: boolean,
+  maxPerUpload: string,
+  siteMaxFilesPerUpload?: number
+): string {
+  if (!limitFilesOfType) {
+    return "No extra quota for this type. The site file limit still caps the batch.";
+  }
+
+  const maxPer = parseInt(maxPerUpload, 10);
+  if (
+    siteMaxFilesPerUpload != null &&
+    !Number.isNaN(maxPer) &&
+    maxPer > siteMaxFilesPerUpload
+  ) {
+    return `This type allows ${maxPer}. The site file limit is ${siteMaxFilesPerUpload}, so an upload stops at ${siteMaxFilesPerUpload}.`;
+  }
+
+  return "Files of this type per batch (1–1000).";
+}
+
 export function validateFileTypeForm(input: {
   displayName: string;
   maxSizeMb: string;
+  limitFilesOfType: boolean;
   maxPerUpload: string;
   mimeType: string;
   description: string;
@@ -83,10 +105,12 @@ export function validateFileTypeForm(input: {
     errors.maxSizeMb = `Max size cannot exceed storage limit (${formatBytes(input.storageMaxBytes)}).`;
   }
 
-  const maxPer = parseInt(input.maxPerUpload, 10);
-  if (Number.isNaN(maxPer) || maxPer < 1 || maxPer > 100) {
-    errors.valid = false;
-    errors.maxPerUpload = "Max per upload must be between 1 and 100.";
+  if (input.limitFilesOfType) {
+    const maxPer = parseInt(input.maxPerUpload, 10);
+    if (Number.isNaN(maxPer) || maxPer < 1 || maxPer > 1000) {
+      errors.valid = false;
+      errors.maxPerUpload = "Max per upload must be between 1 and 1000.";
+    }
   }
 
   if ((input.mimeType ?? "").length > 50) {

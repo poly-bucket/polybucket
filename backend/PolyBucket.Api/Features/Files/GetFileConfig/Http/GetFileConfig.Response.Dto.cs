@@ -17,7 +17,7 @@ namespace PolyBucket.Api.Features.Files.GetFileConfig.Http;
             public string Description { get; set; } = string.Empty;
             public string MimeType { get; set; } = string.Empty;
             public long MaxFileSizeBytes { get; set; }
-            public int MaxPerUpload { get; set; }
+            public int? MaxPerUpload { get; set; }
             public bool RequiresPreview { get; set; }
             public bool IsCompressible { get; set; }
             public string Category { get; set; } = string.Empty;

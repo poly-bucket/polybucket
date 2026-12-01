@@ -14,8 +14,8 @@ namespace PolyBucket.Api.Features.SystemSettings.UpdateSiteModelSettings.Domain
         [StringLength(1000, ErrorMessage = "Allowed file types cannot exceed 1000 characters")]
         public string AllowedFileTypes { get; set; } = ".stl,.obj,.fbx,.3ds,.glb,.gltf,.ply,.step,.stp,.iges,.igs,.brep,.png,.jpg,.jpeg,.gif";
         
-        [Range(1, 20, ErrorMessage = "Max files per upload must be between 1 and 20")]
-        public int MaxFilesPerUpload { get; set; } = 5;
+        [Range(1, 1000, ErrorMessage = "Max files per upload must be between 1 and 1000")]
+        public int MaxFilesPerUpload { get; set; } = 25;
         
         public bool EnableFileCompression { get; set; } = true;
         public bool AutoGeneratePreviews { get; set; } = true;

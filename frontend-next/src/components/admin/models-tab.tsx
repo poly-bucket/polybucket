@@ -439,7 +439,7 @@ function ConfigurationTab() {
                 className="text-white"
               />
             </AdminField>
-            <AdminField label="Max files per upload" description="Maximum number of files per model upload" controlClassName="md:max-w-40">
+            <AdminField label="Max files per upload" description="Maximum number of files in one upload. Each file type can add its own quota." controlClassName="md:max-w-40">
               <Input
                 variant="glass"
                 type="number"

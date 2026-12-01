@@ -39,7 +39,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".stl",
                     Enabled = true,
                     MaxFileSizeBytes = 500L * 1024 * 1024, // 500MB
-                    MaxPerUpload = 10,
+                    MaxPerUpload = null,
                     DisplayName = "STL File",
                     Description = "Stereolithography file format for 3D printing",
                     MimeType = "application/octet-stream",
@@ -59,7 +59,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".obj",
                     Enabled = true,
                     MaxFileSizeBytes = 500L * 1024 * 1024, // 500MB
-                    MaxPerUpload = 10,
+                    MaxPerUpload = null,
                     DisplayName = "OBJ File",
                     Description = "Wavefront OBJ file format for 3D models",
                     MimeType = "text/plain",
@@ -79,7 +79,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".fbx",
                     Enabled = true,
                     MaxFileSizeBytes = 1L * 1024 * 1024 * 1024, // 1GB
-                    MaxPerUpload = 5,
+                    MaxPerUpload = null,
                     DisplayName = "FBX File",
                     Description = "Autodesk FBX file format for 3D models and animations",
                     MimeType = "application/octet-stream",
@@ -99,7 +99,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".gltf",
                     Enabled = true,
                     MaxFileSizeBytes = 500L * 1024 * 1024, // 500MB
-                    MaxPerUpload = 10,
+                    MaxPerUpload = null,
                     DisplayName = "GLTF File",
                     Description = "GL Transmission Format for 3D scenes and models",
                     MimeType = "model/gltf+json",
@@ -119,7 +119,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".glb",
                     Enabled = true,
                     MaxFileSizeBytes = 500L * 1024 * 1024, // 500MB
-                    MaxPerUpload = 10,
+                    MaxPerUpload = null,
                     DisplayName = "GLB File",
                     Description = "Binary GL Transmission Format for 3D scenes and models",
                     MimeType = "model/gltf-binary",
@@ -139,7 +139,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".3mf",
                     Enabled = true,
                     MaxFileSizeBytes = 500L * 1024 * 1024, // 500MB
-                    MaxPerUpload = 10,
+                    MaxPerUpload = null,
                     DisplayName = "3MF File",
                     Description = "3D Manufacturing Format for 3D printing",
                     MimeType = "application/vnd.ms-package.3dmanufacturing-3dmodel+xml",
@@ -159,7 +159,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".dae",
                     Enabled = true,
                     MaxFileSizeBytes = 500L * 1024 * 1024, // 500MB
-                    MaxPerUpload = 10,
+                    MaxPerUpload = null,
                     DisplayName = "DAE File",
                     Description = "COLLADA Digital Asset Exchange format",
                     MimeType = "model/vnd.collada+xml",
@@ -179,7 +179,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".dxf",
                     Enabled = true,
                     MaxFileSizeBytes = 500L * 1024 * 1024,
-                    MaxPerUpload = 10,
+                    MaxPerUpload = null,
                     DisplayName = "DXF File",
                     Description = "AutoCAD Drawing Exchange Format for 2D/3D CAD drawings",
                     MimeType = "image/vnd.dxf",
@@ -199,7 +199,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".blend",
                     Enabled = true,
                     MaxFileSizeBytes = 1L * 1024 * 1024 * 1024, // 1GB
-                    MaxPerUpload = 5,
+                    MaxPerUpload = null,
                     DisplayName = "Blend File",
                     Description = "Blender project file format",
                     MimeType = "application/x-blender",
@@ -219,7 +219,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".max",
                     Enabled = true,
                     MaxFileSizeBytes = 1L * 1024 * 1024 * 1024, // 1GB
-                    MaxPerUpload = 5,
+                    MaxPerUpload = null,
                     DisplayName = "3DS Max File",
                     Description = "3D Studio Max project file",
                     MimeType = "application/x-3dsmax",
@@ -239,7 +239,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".ma",
                     Enabled = true,
                     MaxFileSizeBytes = 1L * 1024 * 1024 * 1024, // 1GB
-                    MaxPerUpload = 5,
+                    MaxPerUpload = null,
                     DisplayName = "Maya ASCII File",
                     Description = "Autodesk Maya ASCII project file",
                     MimeType = "application/x-maya",
@@ -259,7 +259,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".mb",
                     Enabled = true,
                     MaxFileSizeBytes = 1L * 1024 * 1024 * 1024, // 1GB
-                    MaxPerUpload = 5,
+                    MaxPerUpload = null,
                     DisplayName = "Maya Binary File",
                     Description = "Autodesk Maya binary project file",
                     MimeType = "application/x-maya",
@@ -279,7 +279,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".c4d",
                     Enabled = true,
                     MaxFileSizeBytes = 1L * 1024 * 1024 * 1024, // 1GB
-                    MaxPerUpload = 5,
+                    MaxPerUpload = null,
                     DisplayName = "Cinema 4D File",
                     Description = "Cinema 4D project file",
                     MimeType = "application/x-cinema4d",
@@ -301,7 +301,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".jpg",
                     Enabled = true,
                     MaxFileSizeBytes = 50L * 1024 * 1024, // 50MB
-                    MaxPerUpload = 20,
+                    MaxPerUpload = null,
                     DisplayName = "JPEG Image",
                     Description = "Joint Photographic Experts Group image format",
                     MimeType = "image/jpeg",
@@ -321,7 +321,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".jpeg",
                     Enabled = true,
                     MaxFileSizeBytes = 50L * 1024 * 1024, // 50MB
-                    MaxPerUpload = 20,
+                    MaxPerUpload = null,
                     DisplayName = "JPEG Image",
                     Description = "Joint Photographic Experts Group image format",
                     MimeType = "image/jpeg",
@@ -341,7 +341,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".png",
                     Enabled = true,
                     MaxFileSizeBytes = 100L * 1024 * 1024, // 100MB
-                    MaxPerUpload = 20,
+                    MaxPerUpload = null,
                     DisplayName = "PNG Image",
                     Description = "Portable Network Graphics image format",
                     MimeType = "image/png",
@@ -361,7 +361,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".gif",
                     Enabled = true,
                     MaxFileSizeBytes = 50L * 1024 * 1024, // 50MB
-                    MaxPerUpload = 20,
+                    MaxPerUpload = null,
                     DisplayName = "GIF Image",
                     Description = "Graphics Interchange Format image",
                     MimeType = "image/gif",
@@ -381,7 +381,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".bmp",
                     Enabled = true,
                     MaxFileSizeBytes = 100L * 1024 * 1024, // 100MB
-                    MaxPerUpload = 20,
+                    MaxPerUpload = null,
                     DisplayName = "BMP Image",
                     Description = "Bitmap image format",
                     MimeType = "image/bmp",
@@ -401,7 +401,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".tiff",
                     Enabled = true,
                     MaxFileSizeBytes = 200L * 1024 * 1024, // 200MB
-                    MaxPerUpload = 15,
+                    MaxPerUpload = null,
                     DisplayName = "TIFF Image",
                     Description = "Tagged Image File Format",
                     MimeType = "image/tiff",
@@ -421,7 +421,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".tga",
                     Enabled = true,
                     MaxFileSizeBytes = 100L * 1024 * 1024, // 100MB
-                    MaxPerUpload = 20,
+                    MaxPerUpload = null,
                     DisplayName = "TGA Image",
                     Description = "Truevision Graphics Adapter image format",
                     MimeType = "image/x-tga",
@@ -441,7 +441,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".hdr",
                     Enabled = true,
                     MaxFileSizeBytes = 200L * 1024 * 1024, // 200MB
-                    MaxPerUpload = 15,
+                    MaxPerUpload = null,
                     DisplayName = "HDR Image",
                     Description = "High Dynamic Range image format",
                     MimeType = "image/vnd.radiance",
@@ -461,7 +461,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".exr",
                     Enabled = true,
                     MaxFileSizeBytes = 200L * 1024 * 1024, // 200MB
-                    MaxPerUpload = 15,
+                    MaxPerUpload = null,
                     DisplayName = "EXR Image",
                     Description = "OpenEXR high dynamic range image format",
                     MimeType = "image/x-exr",
@@ -483,7 +483,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".md",
                     Enabled = true,
                     MaxFileSizeBytes = 10L * 1024 * 1024, // 10MB
-                    MaxPerUpload = 50,
+                    MaxPerUpload = null,
                     DisplayName = "Markdown File",
                     Description = "Markdown text file format",
                     MimeType = "text/markdown",
@@ -503,7 +503,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".markdown",
                     Enabled = true,
                     MaxFileSizeBytes = 10L * 1024 * 1024, // 10MB
-                    MaxPerUpload = 50,
+                    MaxPerUpload = null,
                     DisplayName = "Markdown File",
                     Description = "Markdown text file format",
                     MimeType = "text/markdown",
@@ -523,7 +523,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".pdf",
                     Enabled = true,
                     MaxFileSizeBytes = 100L * 1024 * 1024, // 100MB
-                    MaxPerUpload = 20,
+                    MaxPerUpload = null,
                     DisplayName = "PDF Document",
                     Description = "Portable Document Format",
                     MimeType = "application/pdf",
@@ -543,7 +543,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".txt",
                     Enabled = true,
                     MaxFileSizeBytes = 10L * 1024 * 1024, // 10MB
-                    MaxPerUpload = 50,
+                    MaxPerUpload = null,
                     DisplayName = "Text File",
                     Description = "Plain text file format",
                     MimeType = "text/plain",
@@ -565,7 +565,7 @@ namespace PolyBucket.Api.Seeders
                     FileExtension = ".zip",
                     Enabled = true,
                     MaxFileSizeBytes = 1L * 1024 * 1024 * 1024, // 1GB
-                    MaxPerUpload = 5,
+                    MaxPerUpload = null,
                     DisplayName = "ZIP Archive",
                     Description = "ZIP compressed archive format",
                     MimeType = "application/zip",
@@ -612,7 +612,7 @@ namespace PolyBucket.Api.Seeders
                 FileExtension = ".dxf",
                 Enabled = true,
                 MaxFileSizeBytes = 500L * 1024 * 1024,
-                MaxPerUpload = 10,
+                MaxPerUpload = null,
                 DisplayName = "DXF File",
                 Description = "AutoCAD Drawing Exchange Format for 2D/3D CAD drawings",
                 MimeType = "image/vnd.dxf",

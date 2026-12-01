@@ -13,9 +13,8 @@ namespace PolyBucket.Database.Entities.SystemSettings
         
         [Range(1, long.MaxValue)]
         public long MaxFileSizeBytes { get; set; } = 100L * 1024 * 1024; // 100MB default
-        
-        [Range(1, 100)]
-        public int MaxPerUpload { get; set; } = 5;
+
+        public int? MaxPerUpload { get; set; }
         
         [StringLength(100)]
         public string DisplayName { get; set; } = string.Empty;

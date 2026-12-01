@@ -158,10 +158,98 @@ public class ModelUploadValidatorTests
         result.ShouldBeNull();
     }
 
+    [Fact(DisplayName = "When one extension exceeds its type file limit, validation returns an error.")]
+    public async Task ValidateAsync_WhenExtensionExceedsTypeLimit_ReturnsError()
+    {
+        // Arrange
+        _limitsProvider
+            .Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildSnapshot(maxFiles: 10, stlMaxPerUpload: 1));
+
+        var files = new[] { CreateStlFile("a.stl"), CreateStlFile("b.stl") };
+
+        // Act
+        var result = await _validator.ValidateAsync(files, CancellationToken.None);
+
+        // Assert
+        result.ShouldNotBeNull();
+        result!.ShouldContain(".stl");
+        result.ShouldContain("Maximum of 1");
+    }
+
+    [Fact(DisplayName = "When a mixed batch stays within the site file limit, validation succeeds.")]
+    public async Task ValidateAsync_WhenMixedBatchWithinSiteLimit_ReturnsNull()
+    {
+        // Arrange
+        _limitsProvider
+            .Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ModelUploadLimitsSnapshot
+            {
+                SiteMaxFileSizeBytes = 100 * 1024 * 1024,
+                MaxFilesPerUpload = 25,
+                EnabledFileTypes = new[]
+                {
+                    new ModelUploadFileTypeLimit
+                    {
+                        Extension = ".stl",
+                        Category = "3D",
+                        MaxFileSizeBytes = 100 * 1024 * 1024,
+                        MaxPerUpload = 2
+                    },
+                    new ModelUploadFileTypeLimit
+                    {
+                        Extension = ".png",
+                        Category = "Image",
+                        MaxFileSizeBytes = 100 * 1024 * 1024,
+                        MaxPerUpload = null
+                    }
+                },
+                ExtensionCategories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    [".stl"] = "3D",
+                    [".png"] = "Image"
+                }
+            });
+
+        var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00 };
+        var files = new[]
+        {
+            CreateStlFile("a.stl"),
+            CreateStlFile("b.stl"),
+            CreateFormFile("thumb.png", pngBytes, "image/png")
+        };
+
+        // Act
+        var result = await _validator.ValidateAsync(files, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "When every type file limit is empty and the batch exceeds the site file limit, validation returns an error.")]
+    public async Task ValidateAsync_WhenTypeLimitsEmptyAndBatchExceedsSiteLimit_ReturnsError()
+    {
+        // Arrange
+        _limitsProvider
+            .Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildSnapshot(maxFiles: 1, stlMaxPerUpload: null));
+
+        var files = new[] { CreateStlFile("a.stl"), CreateStlFile("b.stl") };
+
+        // Act
+        var result = await _validator.ValidateAsync(files, CancellationToken.None);
+
+        // Assert
+        result.ShouldNotBeNull();
+        result!.ShouldContain("Too many files");
+        result.ShouldContain("Maximum of 1");
+    }
+
     private static ModelUploadLimitsSnapshot BuildSnapshot(
         int maxFiles = 5,
         long siteMaxBytes = 100 * 1024 * 1024,
-        long perTypeMaxBytes = 100 * 1024 * 1024)
+        long perTypeMaxBytes = 100 * 1024 * 1024,
+        int? stlMaxPerUpload = null)
     {
         return new ModelUploadLimitsSnapshot
         {
@@ -173,7 +261,8 @@ public class ModelUploadValidatorTests
                 {
                     Extension = ".stl",
                     Category = "3D",
-                    MaxFileSizeBytes = perTypeMaxBytes
+                    MaxFileSizeBytes = perTypeMaxBytes,
+                    MaxPerUpload = stlMaxPerUpload
                 }
             },
             ExtensionCategories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

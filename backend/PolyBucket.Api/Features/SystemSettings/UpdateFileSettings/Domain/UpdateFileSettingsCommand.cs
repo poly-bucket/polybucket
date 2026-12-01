@@ -17,8 +17,8 @@ namespace PolyBucket.Api.Features.SystemSettings.UpdateFileSettings.Domain
         [Range(1, long.MaxValue)]
         public long MaxFileSizeBytes { get; set; }
         
-        [Range(1, 100)]
-        public int MaxPerUpload { get; set; }
+        [Range(1, 1000, ErrorMessage = "Max per upload must be between 1 and 1000")]
+        public int? MaxPerUpload { get; set; }
         
         [StringLength(100)]
         public string DisplayName { get; set; } = string.Empty;

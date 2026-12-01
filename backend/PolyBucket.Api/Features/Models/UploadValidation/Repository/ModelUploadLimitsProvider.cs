@@ -49,7 +49,7 @@ public class ModelUploadLimitsProvider(PolyBucketDbContext context) : IModelUplo
           Extension = ext,
           Category = extensionCategories.TryGetValue(ext, out var cat) ? cat : string.Empty,
           MaxFileSizeBytes = siteMaxFileSize,
-          MaxPerUpload = maxFilesPerUpload
+          MaxPerUpload = null
         })
         .ToList();
     }

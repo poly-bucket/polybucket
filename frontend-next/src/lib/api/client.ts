@@ -83,6 +83,7 @@ export interface IApiClient {
     completeFirstTimeSetup_CompleteSetup( cancelToken?: CancelToken): Promise<CompleteFirstTimeSetupResponse>;
     checkFirstTimeSetup_GetSetupStatus( cancelToken?: CancelToken): Promise<CheckFirstTimeSetupResponse>;
     bulkUpdateFileSettings_BulkUpdateFileSettings(command: BulkUpdateFileSettingsCommand,  cancelToken?: CancelToken): Promise<BulkUpdateFileSettingsResponse>;
+    setFileTypeUploadLimits_SetFileTypeUploadLimits(command: SetFileTypeUploadLimitsCommand,  cancelToken?: CancelToken): Promise<SetFileTypeUploadLimitsResponse>;
     applyStorageSetup_ApplyStorageSetup( cancelToken?: CancelToken): Promise<ApplyStorageSetupResponse>;
     searchModels_SearchModels(query: string | undefined, page: number | undefined, pageSize: number | undefined, category: string | null | undefined, sortBy: string | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<SearchResponse>;
     search_Search(query: string | undefined, page: number | undefined, pageSize: number | undefined, type: SearchType | undefined, category: string | null | undefined, sortBy: string | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<SearchResponse>;
@@ -5015,6 +5016,79 @@ export class ApiClient implements IApiClient {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
         return Promise.resolve<BulkUpdateFileSettingsResponse>(null as any);
+    }
+
+    setFileTypeUploadLimits_SetFileTypeUploadLimits(command: SetFileTypeUploadLimitsCommand, cancelToken?: CancelToken): Promise<SetFileTypeUploadLimitsResponse> {
+        let url_ = this.baseUrl + "/api/system-settings/file-settings/upload-limits";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(command);
+
+        let options_: AxiosRequestConfig = {
+            data: content_,
+            method: "POST",
+            url: url_,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processSetFileTypeUploadLimits_SetFileTypeUploadLimits(_response);
+        });
+    }
+
+    protected processSetFileTypeUploadLimits_SetFileTypeUploadLimits(response: AxiosResponse): Promise<SetFileTypeUploadLimitsResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = SetFileTypeUploadLimitsResponse.fromJS(resultData200);
+            return Promise.resolve<SetFileTypeUploadLimitsResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<SetFileTypeUploadLimitsResponse>(null as any);
     }
 
     applyStorageSetup_ApplyStorageSetup( cancelToken?: CancelToken): Promise<ApplyStorageSetupResponse> {
@@ -23290,7 +23364,7 @@ export class UpdateFileSettingsCommand implements IUpdateFileSettingsCommand {
     fileExtension!: string;
     enabled?: boolean;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number;
+    maxPerUpload?: number | null;
     displayName?: string;
     description?: string;
     mimeType?: string;
@@ -23358,7 +23432,7 @@ export interface IUpdateFileSettingsCommand {
     fileExtension: string;
     enabled?: boolean;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number;
+    maxPerUpload?: number | null;
     displayName?: string;
     description?: string;
     mimeType?: string;
@@ -24752,7 +24826,7 @@ export class FileTypeSettingsData implements IFileTypeSettingsData {
     fileExtension?: string;
     enabled?: boolean;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number;
+    maxPerUpload?: number | null;
     displayName?: string;
     description?: string;
     mimeType?: string;
@@ -24835,7 +24909,7 @@ export interface IFileTypeSettingsData {
     fileExtension?: string;
     enabled?: boolean;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number;
+    maxPerUpload?: number | null;
     displayName?: string;
     description?: string;
     mimeType?: string;
@@ -25534,6 +25608,166 @@ export class BulkUpdateFileSettingsItemResult implements IBulkUpdateFileSettings
 }
 
 export interface IBulkUpdateFileSettingsItemResult {
+    id?: string;
+    fileExtension?: string;
+    success?: boolean;
+    message?: string;
+}
+
+export class SetFileTypeUploadLimitsCommand implements ISetFileTypeUploadLimitsCommand {
+    applyToAll?: boolean;
+    ids?: string[];
+    maxPerUpload?: number | null;
+
+    constructor(data?: ISetFileTypeUploadLimitsCommand) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.applyToAll = _data["applyToAll"];
+            if (Array.isArray(_data["ids"])) {
+                this.ids = [] as any;
+                for (let item of _data["ids"])
+                    this.ids!.push(item);
+            }
+            this.maxPerUpload = _data["maxPerUpload"];
+        }
+    }
+
+    static fromJS(data: any): SetFileTypeUploadLimitsCommand {
+        data = typeof data === 'object' ? data : {};
+        let result = new SetFileTypeUploadLimitsCommand();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["applyToAll"] = this.applyToAll;
+        if (Array.isArray(this.ids)) {
+            data["ids"] = [];
+            for (let item of this.ids)
+                data["ids"].push(item);
+        }
+        data["maxPerUpload"] = this.maxPerUpload;
+        return data;
+    }
+}
+
+export interface ISetFileTypeUploadLimitsCommand {
+    applyToAll?: boolean;
+    ids?: string[];
+    maxPerUpload?: number | null;
+}
+
+export class SetFileTypeUploadLimitsResponse implements ISetFileTypeUploadLimitsResponse {
+    success?: boolean;
+    message?: string;
+    updatedCount?: number;
+    failedCount?: number;
+    results?: SetFileTypeUploadLimitsItemResult[];
+
+    constructor(data?: ISetFileTypeUploadLimitsResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.success = _data["success"];
+            this.message = _data["message"];
+            this.updatedCount = _data["updatedCount"];
+            this.failedCount = _data["failedCount"];
+            if (Array.isArray(_data["results"])) {
+                this.results = [] as any;
+                for (let item of _data["results"])
+                    this.results!.push(SetFileTypeUploadLimitsItemResult.fromJS(item));
+            }
+        }
+    }
+
+    static fromJS(data: any): SetFileTypeUploadLimitsResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new SetFileTypeUploadLimitsResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["success"] = this.success;
+        data["message"] = this.message;
+        data["updatedCount"] = this.updatedCount;
+        data["failedCount"] = this.failedCount;
+        if (Array.isArray(this.results)) {
+            data["results"] = [];
+            for (let item of this.results)
+                data["results"].push(item ? item.toJSON() : undefined as any);
+        }
+        return data;
+    }
+}
+
+export interface ISetFileTypeUploadLimitsResponse {
+    success?: boolean;
+    message?: string;
+    updatedCount?: number;
+    failedCount?: number;
+    results?: SetFileTypeUploadLimitsItemResult[];
+}
+
+export class SetFileTypeUploadLimitsItemResult implements ISetFileTypeUploadLimitsItemResult {
+    id?: string;
+    fileExtension?: string;
+    success?: boolean;
+    message?: string;
+
+    constructor(data?: ISetFileTypeUploadLimitsItemResult) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.fileExtension = _data["fileExtension"];
+            this.success = _data["success"];
+            this.message = _data["message"];
+        }
+    }
+
+    static fromJS(data: any): SetFileTypeUploadLimitsItemResult {
+        data = typeof data === 'object' ? data : {};
+        let result = new SetFileTypeUploadLimitsItemResult();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["fileExtension"] = this.fileExtension;
+        data["success"] = this.success;
+        data["message"] = this.message;
+        return data;
+    }
+}
+
+export interface ISetFileTypeUploadLimitsItemResult {
     id?: string;
     fileExtension?: string;
     success?: boolean;
@@ -32697,7 +32931,7 @@ export class FileTypeConfig implements IFileTypeConfig {
     description?: string;
     mimeType?: string;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number;
+    maxPerUpload?: number | null;
     requiresPreview?: boolean;
     isCompressible?: boolean;
     category?: string;
@@ -32756,7 +32990,7 @@ export interface IFileTypeConfig {
     description?: string;
     mimeType?: string;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number;
+    maxPerUpload?: number | null;
     requiresPreview?: boolean;
     isCompressible?: boolean;
     category?: string;

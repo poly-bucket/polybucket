@@ -10,6 +10,7 @@ import { linkModelCategories, uploadModel } from "@/lib/services/modelsService";
 import {
   DEFAULT_MAX_FILES_PER_UPLOAD,
   getExtensionsByCategory,
+  admitUploadFiles,
   getModelUploadConfig,
   isFileTypeAllowed,
   partitionUploadFilesByAllowance,
@@ -306,9 +307,20 @@ export default function ModelUploadView() {
       if (allowed.length === 0) {
         return;
       }
+      const admission = admitUploadFiles({
+        currentNames: uploadedFiles.map((uploadedFile) => uploadedFile.name),
+        incoming: allowed,
+        fileTypes: fileTypeSettings,
+        siteMaxFiles: maxFilesPerUpload,
+      });
+      if (admission.message) {
+        toast.warning(admission.message);
+      }
+      const toAdd = admission.accepted;
+      if (toAdd.length === 0) {
+        return;
+      }
       const previousCount = uploadedFiles.length;
-      const remaining = maxFilesPerUpload - uploadedFiles.length;
-      const toAdd = allowed.slice(0, remaining);
       const takenNames = new Set(uploadedFiles.map((uploadedFile) => uploadedFile.name));
       const newUploaded = toAdd.map((fileItem) => {
         const nextFile = createUploadedFile(fileItem, takenNames);
@@ -322,10 +334,7 @@ export default function ModelUploadView() {
       });
       const firstPreview = newUploaded.find((fileItem) => getFileType(fileItem.name) !== "unknown");
       if (firstPreview && !previewFile) setPreviewFile(firstPreview);
-      const skippedForLimit = allowed.length - toAdd.length;
-      toast.success(
-        `Zip extracted: ${toAdd.length} file(s) added.${skippedForLimit > 0 ? ` ${skippedForLimit} skipped (max reached).` : ""}`
-      );
+      toast.success(`Zip extracted: ${toAdd.length} file(s) added.`);
     },
     [
       canAddMoreFiles,
@@ -357,6 +366,7 @@ export default function ModelUploadView() {
     async (files: File[]) => {
       const toAdd: File[] = [];
       const toProcess: File[] = [];
+      const candidates: File[] = [];
 
       for (const file of files) {
         if (!isFileTypeAllowed(fileTypeSettings, file, siteMaxFileSizeBytes)) {
@@ -372,16 +382,19 @@ export default function ModelUploadView() {
           toProcess.push(file);
           continue;
         }
-        if (uploadedFiles.length + toAdd.length >= maxFilesPerUpload) {
-          toast.warning(
-            `Max ${maxFilesPerUpload} files. Only first ${
-              maxFilesPerUpload - uploadedFiles.length
-            } added.`
-          );
-          break;
-        }
-        toAdd.push(file);
+        candidates.push(file);
       }
+
+      const admission = admitUploadFiles({
+        currentNames: uploadedFiles.map((uploadedFile) => uploadedFile.name),
+        incoming: candidates,
+        fileTypes: fileTypeSettings,
+        siteMaxFiles: maxFilesPerUpload,
+      });
+      if (admission.message) {
+        toast.warning(admission.message);
+      }
+      toAdd.push(...admission.accepted);
 
       for (const file of toProcess) {
         const ext = file.name.toLowerCase().substring(file.name.lastIndexOf("."));
