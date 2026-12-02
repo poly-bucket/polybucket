@@ -2,6 +2,12 @@ using Microsoft.Extensions.DependencyInjection;
 using PolyBucket.Api.Features.ModelModeration.ApproveModel.Domain;
 using PolyBucket.Api.Features.ModelModeration.ApproveModel.Repository;
 using PolyBucket.Api.Features.ModelModeration.Domain;
+using PolyBucket.Api.Features.ModelModeration.GetApprovedModels.Domain;
+using PolyBucket.Api.Features.ModelModeration.GetApprovedModels.Repository;
+using PolyBucket.Api.Features.ModelModeration.GetRejectedModels.Domain;
+using PolyBucket.Api.Features.ModelModeration.GetRejectedModels.Repository;
+using PolyBucket.Api.Features.ModelModeration.GetModelModerationStatus.Domain;
+using PolyBucket.Api.Features.ModelModeration.GetModelModerationStatus.Repository;
 using PolyBucket.Api.Features.ModelModeration.GetModelsAwaitingModeration.Domain;
 using PolyBucket.Api.Features.ModelModeration.GetModelsAwaitingModeration.Repository;
 using PolyBucket.Api.Features.ModelModeration.GetModerationSettings.Domain;
@@ -29,6 +35,15 @@ public static class DependencyInjectionMapping
 
         services.AddTransient<IGetModelsAwaitingModerationRepository, GetModelsAwaitingModerationRepository>();
         services.AddTransient<IGetModelsAwaitingModerationService, GetModelsAwaitingModerationService>();
+
+        services.AddTransient<IGetModelModerationStatusRepository, GetModelModerationStatusRepository>();
+        services.AddTransient<IGetModelModerationStatusService, GetModelModerationStatusService>();
+
+        services.AddTransient<IGetApprovedModelsRepository, GetApprovedModelsRepository>();
+        services.AddTransient<IGetApprovedModelsService, GetApprovedModelsService>();
+
+        services.AddTransient<IGetRejectedModelsRepository, GetRejectedModelsRepository>();
+        services.AddTransient<IGetRejectedModelsService, GetRejectedModelsService>();
 
         services.AddTransient<IApproveModelRepository, ApproveModelRepository>();
         services.AddTransient<IApproveModelService, ApproveModelService>();

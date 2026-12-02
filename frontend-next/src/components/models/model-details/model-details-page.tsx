@@ -46,6 +46,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/primitive
 import { Button } from "@/components/primitives/button";
 import { ModelDetailsPageSkeleton } from "@/components/ui/skeletons";
 import { getModelFileLeafName } from "@/lib/models/model-file-name";
+import {
+  getModelModerationStatus,
+  type ModelModerationStatus,
+} from "@/lib/services/modelModerationService";
 
 export function buildCarouselItems(model: ModelWithReactions): CarouselItem[] {
   const items: CarouselItem[] = [];
@@ -130,6 +134,9 @@ export function ModelDetailsPage() {
   );
   const [selectedTabId, setSelectedTabId] = useState<string | null>(null);
   const [siteAccessPolicy, setSiteAccessPolicy] = useState<SiteAccessPolicy | null>(
+    null
+  );
+  const [moderationStatus, setModerationStatus] = useState<ModelModerationStatus | null>(
     null
   );
 
@@ -226,6 +233,31 @@ export function ModelDetailsPage() {
     const roles = user?.roles?.map((r) => r.toLowerCase()) ?? [];
     return roles.includes("admin") || roles.includes("moderator");
   }, [user?.roles]);
+
+  useEffect(() => {
+    const modelId = model?.id;
+    if (!modelId || (!isOwner && !isAdminOrModerator)) {
+      setModerationStatus(null);
+      return;
+    }
+
+    let cancelled = false;
+    void getModelModerationStatus(modelId)
+      .then((status) => {
+        if (!cancelled) {
+          setModerationStatus(status);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setModerationStatus(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [model?.id, isOwner, isAdminOrModerator]);
 
   const canPostComments = useMemo(() => {
     if (!siteAccessPolicy) {
@@ -577,6 +609,7 @@ export function ModelDetailsPage() {
             }
             versioningDisabled={!canMutateVersions}
             onReactionUpdate={handleReactionUpdate}
+            moderationStatus={moderationStatus}
           />
         </div>
       </div>

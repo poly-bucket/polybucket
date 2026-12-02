@@ -47,4 +47,68 @@ describe("ModelDetailsSidebar", () => {
       "12"
     );
   });
+
+  it("tells the viewer that a pending model is not public", () => {
+    render(
+      <ModelDetailsSidebar
+        model={createModel()}
+        isOwner={true}
+        isFederated={false}
+        isAuthenticated={true}
+        canDownload={true}
+        isDeleting={false}
+        onDownload={() => {}}
+        onDelete={() => {}}
+        onShare={() => {}}
+        moderationStatus={{ status: "Pending" }}
+      />
+    );
+
+    expect(
+      screen.getByText("This model is not public yet. It is under moderation review.")
+    ).toBeInTheDocument();
+  });
+
+  it("shows when a person approved the model", () => {
+    render(
+      <ModelDetailsSidebar
+        model={createModel()}
+        isOwner={true}
+        isFederated={false}
+        isAuthenticated={true}
+        canDownload={true}
+        isDeleting={false}
+        onDownload={() => {}}
+        onDelete={() => {}}
+        onShare={() => {}}
+        moderationStatus={{
+          status: "Approved",
+          reviewedAt: "2026-12-02T18:00:00.000Z",
+          reviewedByUsername: "ada",
+        }}
+      />
+    );
+
+    expect(screen.getByText(/Approved on .+ by ada\./)).toBeInTheDocument();
+  });
+
+  it("hides an approval that has no reviewer", () => {
+    render(
+      <ModelDetailsSidebar
+        model={createModel()}
+        isOwner={true}
+        isFederated={false}
+        isAuthenticated={true}
+        canDownload={true}
+        isDeleting={false}
+        onDownload={() => {}}
+        onDelete={() => {}}
+        onShare={() => {}}
+        moderationStatus={{ status: "Approved", reviewedAt: "2026-12-02T18:00:00.000Z" }}
+      />
+    );
+
+    expect(screen.queryByText(/Approved on/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/under moderation review/)).not.toBeInTheDocument();
+  });
 });

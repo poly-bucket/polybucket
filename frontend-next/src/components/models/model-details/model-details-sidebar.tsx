@@ -15,6 +15,7 @@ import { ModelReactions } from "./model-reactions";
 import { LicenseTypes } from "@/lib/api/client";
 import { Download, Pencil, Trash2, Share2, GitCommitHorizontal } from "lucide-react";
 import { AddToCollectionPopover } from "./add-to-collection-popover";
+import type { ModelModerationStatus } from "@/lib/services/modelModerationService";
 
 const LICENSE_LABELS: Record<string, string> = {
   [LicenseTypes.MIT]: "MIT License",
@@ -45,6 +46,37 @@ interface ModelDetailsSidebarProps {
   onReactionUpdate?: (result: ModelReactionResult) => void;
   showAddToCollection?: boolean;
   showShare?: boolean;
+  moderationStatus?: ModelModerationStatus | null;
+}
+
+function ModerationNotice({ status }: { status: ModelModerationStatus }) {
+  if (status.status === "Pending") {
+    return (
+      <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+        <p className="text-sm font-semibold text-amber-200">Under moderation review</p>
+        <p className="mt-1 text-sm text-white/80">
+          This model is not public yet. It is under moderation review.
+        </p>
+      </div>
+    );
+  }
+
+  if (status.status === "Approved" && status.reviewedByUsername) {
+    const approvedOn = status.reviewedAt
+      ? new Date(status.reviewedAt).toLocaleString()
+      : null;
+    return (
+      <div className="rounded-lg border border-white/10 bg-white/5 p-3">
+        <p className="text-sm text-white/80">
+          {approvedOn
+            ? `Approved on ${approvedOn} by ${status.reviewedByUsername}.`
+            : `Approved by ${status.reviewedByUsername}.`}
+        </p>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 export function ModelDetailsSidebar({
@@ -63,6 +95,7 @@ export function ModelDetailsSidebar({
   onReactionUpdate,
   showAddToCollection = true,
   showShare = true,
+  moderationStatus = null,
 }: ModelDetailsSidebarProps) {
   const downloads = model.downloads ?? 0;
   const views = model.views ?? 0;
@@ -109,6 +142,8 @@ export function ModelDetailsSidebar({
               <p className="text-sm text-white/60">Creator</p>
             </div>
           </div>
+
+          {moderationStatus && <ModerationNotice status={moderationStatus} />}
 
           {isFederated && (
             <div className="rounded-lg border border-purple-500/30 bg-purple-500/10 p-3">
