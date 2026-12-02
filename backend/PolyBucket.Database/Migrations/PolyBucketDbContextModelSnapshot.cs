@@ -219,6 +219,21 @@ namespace PolyBucket.Database.Migrations
                     b.ToTable("UserPermissions");
                 });
 
+            modelBuilder.Entity("PolyBucket.Database.Entities.ACL.UserRole", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("UserRoles");
+                });
+
             modelBuilder.Entity("PolyBucket.Database.Entities.Authentication.AccountRecoveryCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3351,6 +3366,25 @@ namespace PolyBucket.Database.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("PolyBucket.Database.Entities.ACL.UserRole", b =>
+                {
+                    b.HasOne("PolyBucket.Database.Entities.ACL.Role", "Role")
+                        .WithMany("UserRoles")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PolyBucket.Database.Entities.Models.User", "User")
+                        .WithMany("UserRoles")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Role");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("PolyBucket.Database.Entities.Authentication.AccountRecoveryCode", b =>
                 {
                     b.HasOne("PolyBucket.Database.Entities.Models.User", "User")
@@ -3763,6 +3797,8 @@ namespace PolyBucket.Database.Migrations
 
                     b.Navigation("RolePermissions");
 
+                    b.Navigation("UserRoles");
+
                     b.Navigation("Users");
                 });
 
@@ -3813,6 +3849,8 @@ namespace PolyBucket.Database.Migrations
                     b.Navigation("TwoFactorAuth");
 
                     b.Navigation("UserPermissions");
+
+                    b.Navigation("UserRoles");
                 });
 
             modelBuilder.Entity("PolyBucket.Database.Entities.Themes.Theme", b =>

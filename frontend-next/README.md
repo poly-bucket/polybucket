@@ -41,5 +41,6 @@ The production image entrypoint replaces the build placeholder `__NEXT_PUBLIC_AP
 
 - `SESSION_SECRET` — at least 32 characters (BFF session sealing).
 - `POLYBUCKET_API_URL` or `NEXT_PUBLIC_API_URL` — must be an `http://` or `https://` origin reachable from the container.
+- `IMPERSONATION_ENABLED` — optional. Set to `true` to let administrators view the site as a non-admin user. When unset, the server reads `Impersonation.Enabled` from `appsettings.Development.json` in development and `appsettings.json` in production. The API has the same switch under `AppSettings:Impersonation:Enabled`. Both must be on before a session can start.
 
 After substitution, `scripts/validate-next-artifacts.sh` fails fast if any `.next` artifact still contains the placeholder. Prefer immutable images with API URL baked at build time when possible.

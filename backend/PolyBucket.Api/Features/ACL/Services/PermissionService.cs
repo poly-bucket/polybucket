@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using UserRoleEntity = PolyBucket.Database.Entities.ACL.UserRole;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Common.Enums;
@@ -26,11 +27,9 @@ namespace PolyBucket.Api.Features.ACL.Services
 
             if (user == null) return false;
 
-            // Admins have all permissions (supremacy rule)
             if (await IsAdminAsync(userId))
                 return true;
 
-            // Check user-specific permission overrides first (they take precedence)
             var userOverride = await (
                 from up in _context.UserPermissions
                 join p in _context.Permissions on up.PermissionId equals p.Id
@@ -41,21 +40,25 @@ namespace PolyBucket.Api.Features.ACL.Services
             if (userOverride != null)
                 return userOverride.IsGranted;
 
-            // Check role permissions
-            if (user.Role != null)
+            var roles = await GetMembershipRolesAsync(userId);
+            if (roles.Count == 0)
+                return false;
+
+            var roleIds = roles.Select(role => role.Id).ToList();
+            var roleGrantsPermission = await (
+                from rp in _context.RolePermissions
+                join p in _context.Permissions on rp.PermissionId equals p.Id
+                where roleIds.Contains(rp.RoleId) && rp.IsGranted && p.Name == permission
+                select rp
+            ).AnyAsync();
+
+            if (roleGrantsPermission)
+                return true;
+
+            foreach (var role in roles)
             {
-                var rolePermission = await (
-                    from rp in _context.RolePermissions
-                    join p in _context.Permissions on rp.PermissionId equals p.Id
-                    where rp.RoleId == user.Role.Id && rp.IsGranted && p.Name == permission
-                    select rp
-                ).FirstOrDefaultAsync();
-
-                if (rolePermission != null)
+                if (await HasInheritedPermissionAsync(role.Id, permission))
                     return true;
-
-                // Check inherited permissions from parent roles
-                return await HasInheritedPermissionAsync(user.Role.Id, permission);
             }
 
             return false;
@@ -111,10 +114,9 @@ namespace PolyBucket.Api.Features.ACL.Services
                 return allPermissions;
             }
 
-            // Get role permissions (including inherited)
-            if (user.Role != null)
+            foreach (var role in await GetMembershipRolesAsync(userId))
             {
-                var rolePermissions = await GetRolePermissionsRecursiveAsync(user.Role.Id);
+                var rolePermissions = await GetRolePermissionsRecursiveAsync(role.Id);
                 foreach (var perm in rolePermissions)
                     permissions.Add(perm);
             }
@@ -164,12 +166,8 @@ namespace PolyBucket.Api.Features.ACL.Services
 
         public async Task<bool> IsAdminAsync(Guid userId)
         {
-            var user = await _context.Users
-                .Include(u => u.Role)
-                .FirstOrDefaultAsync(u => u.Id == userId);
-            
-            return user?.Role?.Name.Equals("Admin", StringComparison.OrdinalIgnoreCase) == true ||
-                   user?.Role?.Priority >= 1000; // Admin priority threshold
+            var roles = await GetMembershipRolesAsync(userId);
+            return roles.Any(UserRoleMembership.IsAdminRole);
         }
 
         public async Task<bool> CanManageRoleAsync(Guid userId, Guid roleId)
@@ -185,8 +183,9 @@ namespace PolyBucket.Api.Features.ACL.Services
                 return true;
             }
 
-            // Users can only manage roles with lower priority than their own
-            if (user.Role != null && user.Role.Priority > targetRole.Priority)
+            var actorRoles = await GetMembershipRolesAsync(userId);
+            var highestPriority = actorRoles.Count == 0 ? (int?)null : actorRoles.Max(role => role.Priority);
+            if (highestPriority.HasValue && highestPriority.Value > targetRole.Priority)
                 return await HasPermissionAsync(userId, PermissionConstants.ADMIN_MANAGE_ROLES);
 
             return false;
@@ -243,11 +242,25 @@ namespace PolyBucket.Api.Features.ACL.Services
             if (newRole.Name.Equals("Admin", StringComparison.OrdinalIgnoreCase) && !await IsAdminAsync(assignedByUserId))
                 return false;
 
-            // Assign the role
             user.Role = newRole;
+            user.RoleId = newRole.Id;
             user.UpdatedAt = DateTime.UtcNow;
 
-            // Clear permission cache for this user
+            var existingMemberships = await _context.UserRoles.Where(membership => membership.UserId == userId).ToListAsync();
+            if (existingMemberships.All(membership => membership.RoleId != roleId))
+            {
+                _context.UserRoles.Add(new UserRoleEntity
+                {
+                    UserId = userId,
+                    RoleId = roleId
+                });
+            }
+
+            foreach (var membership in existingMemberships.Where(membership => membership.RoleId != roleId))
+            {
+                _context.UserRoles.Remove(membership);
+            }
+
             _userPermissionCache.Remove(userId);
             _cacheTimestamps.Remove(userId);
 
@@ -440,6 +453,21 @@ namespace PolyBucket.Api.Features.ACL.Services
         #endregion
 
         #region Private Helper Methods
+
+        private async Task<List<Role>> GetMembershipRolesAsync(Guid userId)
+        {
+            var user = await _context.Users
+                .AsNoTracking()
+                .Include(u => u.Role)
+                .Include(u => u.UserRoles)
+                    .ThenInclude(membership => membership.Role)
+                .FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+                return new List<Role>();
+
+            return UserRoleMembership.RolesOf(user).ToList();
+        }
 
         private async Task<bool> HasInheritedPermissionAsync(Guid roleId, string permission)
         {

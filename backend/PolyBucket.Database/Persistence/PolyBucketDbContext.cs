@@ -68,6 +68,7 @@ namespace PolyBucket.Database.Persistence;
         public DbSet<Role> Roles { get; set; } = null!;
         public DbSet<RolePermission> RolePermissions { get; set; } = null!;
         public DbSet<UserPermission> UserPermissions { get; set; } = null!;
+        public DbSet<UserRole> UserRoles { get; set; } = null!;
         
         // Federation System
         public DbSet<FederationSettings> FederationSettings { get; set; } = null!;
@@ -166,6 +167,21 @@ namespace PolyBucket.Database.Persistence;
                     .IsDescending(true)
                     .HasFilter("\"IsBanned\" = true")
                     .HasDatabaseName("IX_Users_BannedAt_WhenBanned");
+            });
+
+            modelBuilder.Entity<UserRole>(entity =>
+            {
+                entity.HasKey(membership => new { membership.UserId, membership.RoleId });
+
+                entity.HasOne(membership => membership.User)
+                    .WithMany(user => user.UserRoles)
+                    .HasForeignKey(membership => membership.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(membership => membership.Role)
+                    .WithMany(role => role.UserRoles)
+                    .HasForeignKey(membership => membership.RoleId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<RolePermission>()

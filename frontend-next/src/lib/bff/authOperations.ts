@@ -13,6 +13,7 @@ import {
   unsealSession,
   type SealedSessionPayload,
 } from "./session";
+import { isImpersonationEnabled } from "./impersonationConfig";
 import { rolesFromRoleString } from "./userProfile";
 import {
   profileFromAccessToken,
@@ -22,22 +23,73 @@ import {
   type BffUserProfile,
 } from "./userProfile";
 
+export interface ImpersonationActorStamp {
+  targetUserId: string;
+  adminUserId: string;
+  adminRoles: string[];
+}
+
 export async function sealTokensInResponse(
   response: NextResponse,
   accessToken: string,
   refreshToken: string,
   refreshExpiresAt?: string,
-  roles: string[] = []
+  roles: string[] = [],
+  continuation?: {
+    actor?: ImpersonationActorStamp | null;
+    refreshExp?: number;
+  }
 ): Promise<SealedSessionPayload> {
   const payload: SealedSessionPayload = {
     accessToken,
     refreshToken,
     accessExp: accessTokenExpMs(accessToken),
     roles,
+    refreshExp: continuation?.refreshExp,
   };
-  const maxAge = sessionMaxAgeSeconds(refreshExpiresAt, payload.accessExp);
-  await appendSessionCookie(response, payload, maxAge);
+  if (continuation?.actor?.targetUserId && continuation.actor.adminUserId) {
+    payload.actorTargetUserId = continuation.actor.targetUserId;
+    payload.actorAdminUserId = continuation.actor.adminUserId;
+    payload.actorAdminRoles = continuation.actor.adminRoles;
+  }
+  await writeSealedSession(response, payload, refreshExpiresAt);
   return payload;
+}
+
+export async function writeSealedSession(
+  response: NextResponse,
+  payload: SealedSessionPayload,
+  refreshExpiresAt?: string
+): Promise<SealedSessionPayload> {
+  const refreshExp = resolveRefreshExp(refreshExpiresAt, payload.refreshExp);
+  const stored: SealedSessionPayload = { ...payload, refreshExp };
+  const maxAge = refreshExp
+    ? sessionMaxAgeSeconds(new Date(refreshExp).toISOString(), stored.accessExp)
+    : stored.refreshToken.trim()
+      ? sessionMaxAgeSeconds(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), stored.accessExp)
+      : sessionMaxAgeSeconds(undefined, stored.accessExp);
+  await appendSessionCookie(response, stored, maxAge);
+  return stored;
+}
+
+function resolveRefreshExp(iso: string | undefined, existing?: number): number | undefined {
+  if (iso?.trim()) {
+    const parsed = Date.parse(iso);
+    if (!Number.isNaN(parsed)) {
+      return parsed;
+    }
+  }
+  return existing;
+}
+
+function messageFromApiBody(data: unknown, fallback: string): string {
+  if (data && typeof data === "object" && "message" in data) {
+    const message = (data as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) {
+      return message;
+    }
+  }
+  return fallback;
 }
 
 export async function readSealedSession(request: NextRequest): Promise<SealedSessionPayload | null> {
@@ -78,11 +130,13 @@ export async function refreshSessionPayload(
   }
   const hydrated = await hydrateProfileFromMe(accessToken);
   const roles = hydrated?.roles ?? profile.roles ?? [];
+  const parsedRefreshExp = Date.parse(auth.refreshTokenExpiresAt ?? "");
   const payload: SealedSessionPayload = {
     accessToken,
     refreshToken: newRefresh,
     accessExp: accessTokenExpMs(accessToken),
     roles,
+    refreshExp: Number.isNaN(parsedRefreshExp) ? undefined : parsedRefreshExp,
   };
   return {
     ok: true,
@@ -232,9 +286,12 @@ export async function hydrateProfileFromMe(accessToken: string): Promise<BffUser
     email?: string;
     username?: string;
     role?: string;
+    roles?: string[];
     isEmailVerified?: boolean;
     avatar?: string;
     profilePictureUrl?: string;
+    impersonatorUserId?: string;
+    impersonatorUsername?: string;
   }>("/api/auth/me", accessToken);
   if (!me.ok || !me.data?.id) {
     return profileFromAccessTokenOnly(accessToken);
@@ -243,12 +300,17 @@ export async function hydrateProfileFromMe(accessToken: string): Promise<BffUser
   if (!base) {
     return null;
   }
+  const rolesFromMe = (me.data.roles ?? [])
+    .map((role) => role?.trim())
+    .filter((role): role is string => !!role);
   return {
     ...base,
-    roles: me.data.role ? rolesFromRoleString(me.data.role) : base.roles,
+    roles: rolesFromMe.length > 0 ? rolesFromMe : me.data.role ? rolesFromRoleString(me.data.role) : base.roles,
     avatar: me.data.avatar ?? base.avatar,
     profilePictureUrl: me.data.profilePictureUrl ?? base.profilePictureUrl,
     isEmailVerified: me.data.isEmailVerified ?? base.isEmailVerified,
+    impersonatorId: base.impersonatorId || me.data.impersonatorUserId || undefined,
+    impersonatorUsername: base.impersonatorUsername || me.data.impersonatorUsername || undefined,
   };
 }
 
@@ -269,7 +331,7 @@ export async function ensureFreshAccessToken(
   if (!session.refreshToken.trim()) {
     return { ok: false };
   }
-  const refreshed = await refreshSessionPayload(session.refreshToken);
+  const refreshed = await refreshCurrentSession(session);
   if (!refreshed.ok) {
     return { ok: false };
   }
@@ -279,4 +341,162 @@ export async function ensureFreshAccessToken(
     rotated: true,
     refreshExpiresAt: refreshed.refreshExpiresAt,
   };
+}
+
+type SessionRefreshResult =
+  | { ok: true; payload: SealedSessionPayload; profile: BffUserProfile; refreshExpiresAt?: string }
+  | { ok: false; status: number };
+
+export async function refreshCurrentSession(session: SealedSessionPayload): Promise<SessionRefreshResult> {
+  if (session.actorTargetUserId?.trim() && session.actorAdminUserId?.trim()) {
+    return refreshImpersonatedSession(session);
+  }
+  return refreshSessionPayload(session.refreshToken);
+}
+
+async function refreshImpersonatedSession(session: SealedSessionPayload): Promise<SessionRefreshResult> {
+  const targetUserId = session.actorTargetUserId?.trim();
+  if (!targetUserId) {
+    return { ok: false, status: 401 };
+  }
+  const admin = await refreshSessionPayload(session.refreshToken);
+  if (!admin.ok) {
+    return admin;
+  }
+  const started = await apiPostJson<{ accessToken?: string; message?: string }>(
+    "/api/auth/impersonation",
+    { userId: targetUserId },
+    admin.payload.accessToken
+  );
+  if (!started.ok || !started.data?.accessToken?.trim()) {
+    return admin;
+  }
+  const accessToken = started.data.accessToken;
+  const hydrated = await hydrateProfileFromMe(accessToken);
+  const profile = hydrated ?? profileFromAccessToken(accessToken);
+  if (!profile) {
+    return admin;
+  }
+  return {
+    ok: true,
+    payload: {
+      accessToken,
+      refreshToken: admin.payload.refreshToken,
+      accessExp: accessTokenExpMs(accessToken),
+      roles: profile.roles ?? [],
+      refreshExp: admin.payload.refreshExp,
+      actorTargetUserId: targetUserId,
+      actorAdminUserId: session.actorAdminUserId,
+      actorAdminRoles: admin.profile.roles ?? session.actorAdminRoles ?? [],
+    },
+    profile,
+    refreshExpiresAt: admin.refreshExpiresAt,
+  };
+}
+
+export async function handleStartImpersonation(
+  request: NextRequest,
+  userId: string
+): Promise<NextResponse> {
+  if (!isImpersonationEnabled()) {
+    return NextResponse.json({ message: "Impersonation is disabled." }, { status: 404 });
+  }
+  const targetUserId = userId.trim();
+  if (!targetUserId) {
+    return NextResponse.json({ message: "Select a user." }, { status: 400 });
+  }
+  const session = await readSealedSession(request);
+  if (!session?.accessToken) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+  if (session.actorTargetUserId) {
+    return NextResponse.json(
+      { message: "Return to your account before viewing the site as someone else." },
+      { status: 409 }
+    );
+  }
+  const fresh = await ensureFreshAccessToken(session);
+  if (!fresh.ok) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+  const adminProfile = profileFromAccessToken(fresh.session.accessToken);
+  if (!adminProfile?.id) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+  const result = await apiPostJson<{ accessToken?: string; message?: string }>(
+    "/api/auth/impersonation",
+    { userId: targetUserId },
+    fresh.session.accessToken
+  );
+  if (!result.ok || !result.data?.accessToken?.trim()) {
+    return NextResponse.json(
+      { message: messageFromApiBody(result.data, "Could not view the site as this user.") },
+      { status: result.status || 400 }
+    );
+  }
+  const profile =
+    (await hydrateProfileFromMe(result.data.accessToken)) ??
+    profileFromAccessToken(result.data.accessToken);
+  if (!profile?.id) {
+    return NextResponse.json({ message: "Invalid token" }, { status: 502 });
+  }
+  const json = NextResponse.json({ user: toClientJson(profile).user });
+  await sealTokensInResponse(
+    json,
+    result.data.accessToken,
+    fresh.session.refreshToken,
+    fresh.refreshExpiresAt,
+    profile.roles ?? [],
+    {
+      refreshExp: fresh.session.refreshExp,
+      actor: {
+        targetUserId,
+        adminUserId: adminProfile.id,
+        adminRoles: fresh.session.roles,
+      },
+    }
+  );
+  return json;
+}
+
+export async function handleStopImpersonation(request: NextRequest): Promise<NextResponse> {
+  const session = await readSealedSession(request);
+  if (!session?.actorTargetUserId) {
+    return NextResponse.json(
+      { message: "You are not viewing the site as another user." },
+      { status: 400 }
+    );
+  }
+  const stop = await apiPostJson<{ accessToken?: string; message?: string }>(
+    "/api/auth/impersonation/stop",
+    {},
+    session.accessToken
+  );
+  if (stop.ok && stop.data?.accessToken?.trim()) {
+    const profile =
+      (await hydrateProfileFromMe(stop.data.accessToken)) ??
+      profileFromAccessToken(stop.data.accessToken);
+    if (profile?.id) {
+      const json = NextResponse.json({ user: toClientJson(profile).user });
+      await sealTokensInResponse(
+        json,
+        stop.data.accessToken,
+        session.refreshToken,
+        undefined,
+        profile.roles ?? [],
+        { refreshExp: session.refreshExp }
+      );
+      return json;
+    }
+  }
+  if (!session.refreshToken.trim()) {
+    return NextResponse.json({ message: "Sign in again to return to your account." }, { status: 401 });
+  }
+  const refreshed = await refreshSessionPayload(session.refreshToken);
+  if (!refreshed.ok) {
+    return NextResponse.json({ message: "Sign in again to return to your account." }, { status: 401 });
+  }
+  const json = NextResponse.json({ user: toClientJson(refreshed.profile).user });
+  await writeSealedSession(json, refreshed.payload, refreshed.refreshExpiresAt);
+  return json;
 }

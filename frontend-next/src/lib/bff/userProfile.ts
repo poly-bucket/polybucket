@@ -24,8 +24,10 @@ export function profileFromAccessToken(
     id: decoded.id,
     email: decoded.email,
     username: decoded.username,
-    roles: decoded.role ? [decoded.role] : [],
+    roles: decoded.roles.length > 0 ? decoded.roles : decoded.role ? [decoded.role] : [],
     isEmailVerified: decoded.isEmailVerified,
+    impersonatorId: decoded.impersonatorId,
+    impersonatorUsername: decoded.impersonatorUsername,
     accessExpiresAt: accessTokenExpMs(accessToken),
     ...extras,
   };

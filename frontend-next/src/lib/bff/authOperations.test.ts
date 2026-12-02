@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { handleRegisterBody } from "./authOperations";
+import { handleRegisterBody, handleStartImpersonation } from "./authOperations";
+import { NextRequest } from "next/server";
 import { clearEncryptionKeyCacheForTests } from "./sessionKey";
 
 const mockPost = vi.fn();
@@ -125,5 +126,34 @@ describe("handleRegisterBody", () => {
     // Assert
     expect(outcome.kind).toBe("success");
     expect(outcome.response.headers.get("set-cookie")).toContain("polybucket-session");
+  });
+});
+
+describe("handleStartImpersonation", () => {
+  const previousFlag = process.env.IMPERSONATION_ENABLED;
+
+  afterEach(() => {
+    if (previousFlag === undefined) {
+      delete process.env.IMPERSONATION_ENABLED;
+    } else {
+      process.env.IMPERSONATION_ENABLED = previousFlag;
+    }
+  });
+
+  it("returns not found when the Next.js app setting is off", async () => {
+    // Arrange
+    process.env.IMPERSONATION_ENABLED = "false";
+    const request = new NextRequest("http://localhost/api/auth/impersonation", {
+      method: "POST",
+    });
+
+    // Act
+    const response = await handleStartImpersonation(request, "user-1");
+
+    // Assert
+    expect(response.status).toBe(404);
+    expect(mockPost).not.toHaveBeenCalled();
+    const body = (await response.json()) as { message?: string };
+    expect(body.message).toBe("Impersonation is disabled.");
   });
 });

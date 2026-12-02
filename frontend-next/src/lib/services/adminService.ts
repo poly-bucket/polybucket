@@ -53,6 +53,62 @@ export async function getAdminModelStatistics(): Promise<GetAdminModelStatistics
   return client().getAdminModelStatistics_GetAdminModelStatistics();
 }
 
+export interface AdminUserDetails {
+  id: string;
+  email: string;
+  pendingEmail?: string | null;
+  emailVerifiedAt?: string | null;
+  username: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  bio?: string | null;
+  country?: string | null;
+  websiteUrl?: string | null;
+  twitterUrl?: string | null;
+  instagramUrl?: string | null;
+  youTubeUrl?: string | null;
+  isProfilePublic: boolean;
+  showEmail: boolean;
+  showLastLogin: boolean;
+  showStatistics: boolean;
+  primaryRoleId?: string | null;
+  roleIds: string[];
+  isBanned: boolean;
+  isFederated: boolean;
+}
+
+export interface AdminUserUpdate {
+  email: string;
+  username: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  bio?: string | null;
+  country?: string | null;
+  websiteUrl?: string | null;
+  twitterUrl?: string | null;
+  instagramUrl?: string | null;
+  youTubeUrl?: string | null;
+  isProfilePublic: boolean;
+  showEmail: boolean;
+  showLastLogin: boolean;
+  showStatistics: boolean;
+  primaryRoleId: string;
+  roleIds: string[];
+}
+
+export async function getAdminUser(userId: string): Promise<AdminUserDetails> {
+  const { data } = await axiosInstance.get<AdminUserDetails>(`/api/admin/users/${userId}`);
+  return data;
+}
+
+export async function updateUserAsAdmin(
+  userId: string,
+  body: AdminUserUpdate
+): Promise<AdminUserDetails> {
+  const { data } = await axiosInstance.put<AdminUserDetails>(`/api/admin/users/${userId}`, body);
+  return data;
+}
+
 export async function getUsers(
   page?: number,
   pageSize?: number,

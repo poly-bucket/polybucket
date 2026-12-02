@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PolyBucket.Api.Common;
+using PolyBucket.Api.Features.Authentication.Impersonation;
 using PolyBucket.Api.Features.Authentication.Me.Domain;
 
 namespace PolyBucket.Api.Features.Authentication.Me.Http;
@@ -32,6 +33,13 @@ public class MeController(IMeService meService) : ControllerBase
         if (response == null)
         {
             return NotFound("User not found");
+        }
+
+        if (Guid.TryParse(User.FindFirst(ImpersonationClaims.ImpersonatorSubject)?.Value, out var impersonatorUserId))
+        {
+            response.IsImpersonating = true;
+            response.ImpersonatorUserId = impersonatorUserId.ToString();
+            response.ImpersonatorUsername = User.FindFirst(ImpersonationClaims.ImpersonatorName)?.Value;
         }
 
         return Ok(response);

@@ -1,5 +1,6 @@
 using MediatR;
 using PolyBucket.Api.Features.Models;
+using PolyBucket.Api.Features.Authentication;
 using PolyBucket.Api.Features.Users;
 using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Features.Reports.Domain;
@@ -75,6 +76,7 @@ public static class FeatureServiceCollectionExtensions
         services.AddTransient<Features.Collections.AccessCollection.Domain.AccessCollectionCommandHandler>();
 
         services.AddUsersFeature();
+        services.AddImpersonationFeature();
         services.AddTransient<Features.Authentication.TwoFactorAuth.InitializeTwoFactorAuth.Repository.IInitializeTwoFactorAuthUserReadRepository, Features.Authentication.TwoFactorAuth.InitializeTwoFactorAuth.Repository.InitializeTwoFactorAuthUserReadRepository>();
         services.AddTransient<Features.Authentication.TwoFactorAuth.EnableTwoFactorAuth.Repository.IEnableTwoFactorAuthUserReadRepository, Features.Authentication.TwoFactorAuth.EnableTwoFactorAuth.Repository.EnableTwoFactorAuthUserReadRepository>();
         

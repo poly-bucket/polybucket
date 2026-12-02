@@ -9,6 +9,14 @@ public static class UsersDependencyInjectionMapping
         services.AddScoped<CreateUser.Domain.ICreateUserService, CreateUser.Domain.CreateUserService>();
         services.AddTransient<CreateUser.Repository.ICreateUserRepository, CreateUser.Repository.CreateUserRepository>();
 
+        services.AddScoped<GetAdminUser.Domain.IGetAdminUserFacade, GetAdminUser.Domain.GetAdminUserFacade>();
+        services.AddScoped<GetAdminUser.Domain.IGetAdminUserService, GetAdminUser.Domain.GetAdminUserService>();
+        services.AddTransient<GetAdminUser.Repository.IGetAdminUserRepository, GetAdminUser.Repository.GetAdminUserRepository>();
+
+        services.AddScoped<UpdateUserAsAdmin.Domain.IUpdateUserAsAdminFacade, UpdateUserAsAdmin.Domain.UpdateUserAsAdminFacade>();
+        services.AddScoped<UpdateUserAsAdmin.Domain.IUpdateUserAsAdminService, UpdateUserAsAdmin.Domain.UpdateUserAsAdminService>();
+        services.AddTransient<UpdateUserAsAdmin.Repository.IUpdateUserAsAdminRepository, UpdateUserAsAdmin.Repository.UpdateUserAsAdminRepository>();
+
         services.AddScoped<GetUsers.Domain.IGetUsersService, GetUsers.Domain.GetUsersService>();
         services.AddTransient<GetUsers.Repository.IGetUsersRepository, GetUsers.Repository.GetUsersRepository>();
 

@@ -28,4 +28,9 @@ public static class MiddlewareExtensions
     {
         return app.UseMiddleware<PrivateSiteFilesAccessMiddleware>();
     }
+
+    public static IApplicationBuilder UseImpersonationGuard(this IApplicationBuilder app)
+    {
+        return app.UseMiddleware<ImpersonationGuardMiddleware>();
+    }
 }

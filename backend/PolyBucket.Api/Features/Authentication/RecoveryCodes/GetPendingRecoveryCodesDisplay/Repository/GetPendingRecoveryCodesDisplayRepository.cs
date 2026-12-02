@@ -9,5 +9,7 @@ public sealed class GetPendingRecoveryCodesDisplayRepository(PolyBucketDbContext
     public Task<User?> GetUserWithRoleAsync(Guid userId, CancellationToken cancellationToken = default) =>
         context.Users
             .Include(u => u.Role)
+            .Include(u => u.UserRoles)
+                .ThenInclude(membership => membership.Role)
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 }

@@ -49,10 +49,28 @@ public class ModelQueueNotificationRecipientRepository(PolyBucketDbContext conte
               AND (
                     role."Name" ILIKE 'Admin'
                     OR role."Priority" >= {AdminPriority}
+                    OR EXISTS (
+                        SELECT 1
+                        FROM "UserRoles" membership
+                        INNER JOIN "Roles" membershipRole ON membershipRole."Id" = membership."RoleId"
+                        WHERE membership."UserId" = u."Id"
+                          AND (
+                                membershipRole."Name" ILIKE 'Admin'
+                                OR membershipRole."Priority" >= {AdminPriority}
+                          )
+                    )
                     OR (up."UserId" IS NOT NULL AND up."IsGranted" = TRUE)
                     OR (
                         up."UserId" IS NULL
-                        AND u."RoleId" IN (SELECT granted."RoleId" FROM granted_roles granted)
+                        AND (
+                            u."RoleId" IN (SELECT granted."RoleId" FROM granted_roles granted)
+                            OR EXISTS (
+                                SELECT 1
+                                FROM "UserRoles" membership
+                                WHERE membership."UserId" = u."Id"
+                                  AND membership."RoleId" IN (SELECT granted."RoleId" FROM granted_roles granted)
+                            )
+                        )
                     )
               )
             """)

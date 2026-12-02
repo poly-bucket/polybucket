@@ -88,7 +88,7 @@ public class ChangePasswordCommandHandler(
                 token.RevokedByIp = command.Client.IpAddress;
             }
 
-            if (user.Role?.Name == "Admin" && !user.HasCompletedFirstTimeSetup)
+            if (UserRoleMembership.IsAdmin(user) && !user.HasCompletedFirstTimeSetup)
             {
                 await _changePasswordRepository.MarkAdminConfiguredAsync(userId, cancellationToken);
             }
@@ -102,7 +102,7 @@ public class ChangePasswordCommandHandler(
             {
                 Success = true,
                 Message = "Password changed successfully",
-                RequiresFirstTimeSetup = user.Role?.Name == "Admin" && !user.HasCompletedFirstTimeSetup,
+                RequiresFirstTimeSetup = UserRoleMembership.IsAdmin(user) && !user.HasCompletedFirstTimeSetup,
                 RecoveryCodes = _recoveryCodePresentationService.TryGetPendingRecoveryCodes(user)
             };
         }

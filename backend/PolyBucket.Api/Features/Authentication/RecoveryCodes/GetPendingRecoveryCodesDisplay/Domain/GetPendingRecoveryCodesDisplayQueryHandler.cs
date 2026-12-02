@@ -19,7 +19,7 @@ public class GetPendingRecoveryCodesDisplayQueryHandler(
             return null;
         }
 
-        if (user.Role?.Name != "Admin" || user.HasCompletedFirstTimeSetup)
+        if (!UserRoleMembership.IsAdmin(user) || user.HasCompletedFirstTimeSetup)
         {
             return null;
         }

@@ -30,7 +30,10 @@ public class GetUsersRepository(PolyBucketDbContext context) : IGetUsersReposito
 
         if (!string.IsNullOrWhiteSpace(query.RoleFilter) && query.RoleFilter != "All Roles")
         {
-            usersQuery = usersQuery.Where(u => u.Role != null && u.Role.Name == query.RoleFilter);
+            var roleFilter = query.RoleFilter;
+            usersQuery = usersQuery.Where(u =>
+                (u.Role != null && u.Role.Name == roleFilter) ||
+                u.UserRoles.Any(membership => membership.Role.Name == roleFilter));
         }
 
         if (!string.IsNullOrWhiteSpace(query.StatusFilter) && query.StatusFilter != "All Status")
@@ -72,6 +75,7 @@ public class GetUsersRepository(PolyBucketDbContext context) : IGetUsersReposito
                 LastName = u.LastName,
                 Country = u.Country,
                 RoleName = u.Role != null ? u.Role.Name : "No Role",
+                RoleNames = u.UserRoles.Select(membership => membership.Role.Name).ToList(),
                 RoleId = u.RoleId,
                 IsBanned = u.IsBanned,
                 BannedAt = u.BannedAt,
@@ -86,6 +90,16 @@ public class GetUsersRepository(PolyBucketDbContext context) : IGetUsersReposito
                 UpdatedAt = u.UpdatedAt ?? DateTime.UtcNow
             })
             .ToListAsync(cancellationToken);
+
+        foreach (var user in users)
+        {
+            if (!string.IsNullOrWhiteSpace(user.RoleName) &&
+                user.RoleName != "No Role" &&
+                user.RoleNames.All(name => !string.Equals(name, user.RoleName, StringComparison.OrdinalIgnoreCase)))
+            {
+                user.RoleNames.Insert(0, user.RoleName);
+            }
+        }
 
         return new GetUsersResult
         {

@@ -120,6 +120,7 @@ public static class ApplicationBuilderExtensions
 
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseImpersonationGuard();
 
         app.UsePrivateSiteFilesAccess();
 

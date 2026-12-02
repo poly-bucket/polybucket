@@ -18,6 +18,7 @@ namespace PolyBucket.Database.Entities.Models
         public string PasswordHash { get; set; } = null!;
         public Guid? RoleId { get; set; }
         public virtual Role? Role { get; set; }
+        public virtual ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
         public string? Country { get; set; }
         public bool IsBanned { get; set; } = false;
         public DateTime? BannedAt { get; set; }

@@ -8,6 +8,7 @@ public class MeResponse
     public string? FirstName { get; set; }
     public string? LastName { get; set; }
     public string Role { get; set; } = string.Empty;
+    public IReadOnlyList<string> Roles { get; set; } = [];
     public bool IsEmailVerified { get; set; }
     public DateTime? EmailVerifiedAt { get; set; }
     public string? PendingEmail { get; set; }
@@ -18,6 +19,9 @@ public class MeResponse
     public bool HasCompletedFirstTimeSetup { get; set; }
     public string? Avatar { get; set; }
     public string? ProfilePictureUrl { get; set; }
+    public bool IsImpersonating { get; set; }
+    public string? ImpersonatorUserId { get; set; }
+    public string? ImpersonatorUsername { get; set; }
     public MeUserSettingsResponse? Settings { get; set; }
 }
 

@@ -1,7 +1,9 @@
 using System;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.Authentication.Impersonation;
 using Microsoft.EntityFrameworkCore;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Database.Persistence;
@@ -77,6 +79,30 @@ public class MeControllerTests : IDisposable
         me.Email.ShouldBe("me@test.com");
         me.Role.ShouldBe("User");
         me.EmailDeliveryAvailable.ShouldBeTrue();
+        me.IsImpersonating.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "When the token carries an impersonator, GetCurrentUser still returns the viewed user and names the administrator.")]
+    public async Task GetCurrentUser_Impersonating_ReportsAdministrator()
+    {
+        // Arrange
+        var adminId = Guid.NewGuid();
+        var controller = CreateController(_userId);
+        var identity = (ClaimsIdentity)controller.User.Identity!;
+        identity.AddClaim(new Claim(ImpersonationClaims.ImpersonatorSubject, adminId.ToString()));
+        identity.AddClaim(new Claim(ImpersonationClaims.ImpersonatorName, "root"));
+
+        // Act
+        var result = await controller.GetCurrentUser(CancellationToken.None);
+
+        // Assert
+        var ok = result.Result.ShouldBeOfType<OkObjectResult>();
+        var me = ok.Value.ShouldBeOfType<MeResponse>();
+        me.Id.ShouldBe(_userId.ToString());
+        me.Username.ShouldBe("meuser");
+        me.IsImpersonating.ShouldBeTrue();
+        me.ImpersonatorUserId.ShouldBe(adminId.ToString());
+        me.ImpersonatorUsername.ShouldBe("root");
     }
 
     [Fact(DisplayName = "When the token has no user id, GetCurrentUser returns Unauthorized.")]

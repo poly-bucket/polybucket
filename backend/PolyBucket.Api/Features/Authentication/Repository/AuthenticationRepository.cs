@@ -17,6 +17,8 @@ namespace PolyBucket.Api.Features.Authentication.Repository
         {
             return await _context.Users
                 .Include(u => u.Role)
+                .Include(u => u.UserRoles)
+                    .ThenInclude(membership => membership.Role)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Email == email);
         }
@@ -25,6 +27,8 @@ namespace PolyBucket.Api.Features.Authentication.Repository
         {
             return _context.Users
                 .Include(u => u.Role)
+                .Include(u => u.UserRoles)
+                    .ThenInclude(membership => membership.Role)
                 .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
         }
 
@@ -32,6 +36,8 @@ namespace PolyBucket.Api.Features.Authentication.Repository
         {
             return _context.Users
                 .Include(u => u.Role)
+                .Include(u => u.UserRoles)
+                    .ThenInclude(membership => membership.Role)
                 .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         }
 
@@ -39,6 +45,8 @@ namespace PolyBucket.Api.Features.Authentication.Repository
         {
             return await _context.Users
                 .Include(u => u.Role)
+                .Include(u => u.UserRoles)
+                    .ThenInclude(membership => membership.Role)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Username == username);
         }

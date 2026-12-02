@@ -7,6 +7,10 @@ export interface SealedSessionPayload {
   accessToken: string;
   accessExp: number;
   roles: string[];
+  refreshExp?: number;
+  actorTargetUserId?: string;
+  actorAdminUserId?: string;
+  actorAdminRoles?: string[];
 }
 
 const SESSION_ALG = "dir";
@@ -44,7 +48,25 @@ export async function unsealSession(token: string): Promise<SealedSessionPayload
     const roles = Array.isArray(rolesRaw)
       ? rolesRaw.filter((r): r is string => typeof r === "string")
       : [];
-    return { refreshToken, accessToken, accessExp, roles };
+    const refreshExp = typeof payload.refreshExp === "number" ? payload.refreshExp : undefined;
+    const actorTargetUserId =
+      typeof payload.actorTargetUserId === "string" ? payload.actorTargetUserId : undefined;
+    const actorAdminUserId =
+      typeof payload.actorAdminUserId === "string" ? payload.actorAdminUserId : undefined;
+    const actorRolesRaw = payload.actorAdminRoles;
+    const actorAdminRoles = Array.isArray(actorRolesRaw)
+      ? actorRolesRaw.filter((role): role is string => typeof role === "string")
+      : undefined;
+    return {
+      refreshToken,
+      accessToken,
+      accessExp,
+      roles,
+      refreshExp,
+      actorTargetUserId,
+      actorAdminUserId,
+      actorAdminRoles,
+    };
   } catch {
     return null;
   }

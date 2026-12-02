@@ -12,13 +12,17 @@ public class DeleteAccountRepository(PolyBucketDbContext context) : IDeleteAccou
     {
         return _context.Users
             .Include(u => u.Role)
+            .Include(u => u.UserRoles)
+                .ThenInclude(membership => membership.Role)
             .Include(u => u.Settings)
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
     }
 
     public Task<int> CountActiveAdminsWithRoleAsync(Guid roleId, CancellationToken cancellationToken)
     {
-        return _context.Users.CountAsync(u => u.RoleId == roleId && u.CanLogin, cancellationToken);
+        return _context.Users.CountAsync(
+            u => u.CanLogin && (u.RoleId == roleId || u.UserRoles.Any(membership => membership.RoleId == roleId)),
+            cancellationToken);
     }
 
     public async Task RevokeAllRefreshTokensForUserAsync(Guid userId, string reason, string revokedByIp)

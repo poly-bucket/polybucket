@@ -1,10 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import {
-  readSealedSession,
-  refreshSessionPayload,
-  sealTokensInResponse,
-} from "@/lib/bff/authOperations";
+import { readSealedSession, refreshCurrentSession, writeSealedSession } from "@/lib/bff/authOperations";
 import { clearSessionCookie } from "@/lib/bff/cookies";
 import { toClientJson } from "@/lib/bff/userProfile";
 
@@ -17,19 +13,13 @@ export async function POST(request: NextRequest) {
     clearSessionCookie(res);
     return res;
   }
-  const refreshed = await refreshSessionPayload(session.refreshToken);
+  const refreshed = await refreshCurrentSession(session);
   if (!refreshed.ok) {
     const res = NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     clearSessionCookie(res);
     return res;
   }
   const res = NextResponse.json({ user: toClientJson(refreshed.profile).user });
-  await sealTokensInResponse(
-    res,
-    refreshed.payload.accessToken,
-    refreshed.payload.refreshToken,
-    refreshed.refreshExpiresAt,
-    refreshed.payload.roles
-  );
+  await writeSealedSession(res, refreshed.payload, refreshed.refreshExpiresAt);
   return res;
 }

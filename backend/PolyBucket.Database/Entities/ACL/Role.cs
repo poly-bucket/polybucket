@@ -23,6 +23,7 @@ namespace PolyBucket.Database.Entities.ACL
         
         // Navigation properties
         public ICollection<User> Users { get; set; } = new List<User>();
+        public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
         public ICollection<RolePermission> RolePermissions { get; set; } = new List<RolePermission>();
     }
 } 

@@ -184,7 +184,7 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
             var requiresFirstTimeSetup = false;
             var setupStep = (string?)null;
 
-            if (user.Role?.Name == "Admin" && _context != null)
+            if (UserRoleMembership.IsAdmin(user) && _context != null)
             {
                 try
                 {

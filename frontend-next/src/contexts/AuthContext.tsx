@@ -82,13 +82,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!cur) {
         return;
       }
+      const rolesFromMe = (me.roles ?? [])
+        .map((role) => role?.trim())
+        .filter((role): role is string => !!role);
       const roleFromMe = me.role?.trim();
       const next: AuthUser = {
         ...cur,
         avatar: me.avatar ?? cur.avatar,
         profilePictureUrl: me.profilePictureUrl ?? cur.profilePictureUrl,
         isEmailVerified: me.isEmailVerified ?? cur.isEmailVerified,
-        roles: roleFromMe ? [roleFromMe] : cur.roles,
+        roles: rolesFromMe.length > 0 ? rolesFromMe : roleFromMe ? [roleFromMe] : cur.roles,
       };
       persistUser(next);
       setUser(next);

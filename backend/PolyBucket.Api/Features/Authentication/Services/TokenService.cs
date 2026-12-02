@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using PolyBucket.Database.Entities.ACL;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Api.Features.Authentication.Domain;
+using PolyBucket.Api.Features.Authentication.Impersonation;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -19,6 +21,45 @@ namespace PolyBucket.Api.Features.Authentication.Services
         private readonly ITokenSettingsService _tokenSettingsService = tokenSettingsService;
 
         public async Task<string> GenerateAccessTokenAsync(User user)
+        {
+            var issued = await CreateAccessTokenAsync(user, null, null, null);
+            return issued.Token;
+        }
+
+        public Task<IssuedAccessToken> GenerateIssuedAccessTokenAsync(User user)
+        {
+            return CreateAccessTokenAsync(user, null, null, null);
+        }
+
+        public Task<IssuedAccessToken> GenerateImpersonationAccessTokenAsync(
+            User user,
+            Guid impersonatorUserId,
+            string impersonatorUsername,
+            int expiryMinutes)
+        {
+            if (impersonatorUserId == Guid.Empty)
+            {
+                throw new ArgumentException("Impersonator is required.", nameof(impersonatorUserId));
+            }
+
+            if (string.IsNullOrWhiteSpace(impersonatorUsername))
+            {
+                throw new ArgumentException("Impersonator username is required.", nameof(impersonatorUsername));
+            }
+
+            if (expiryMinutes <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(expiryMinutes));
+            }
+
+            return CreateAccessTokenAsync(user, expiryMinutes, impersonatorUserId, impersonatorUsername.Trim());
+        }
+
+        private async Task<IssuedAccessToken> CreateAccessTokenAsync(
+            User user,
+            int? expiryMinutes,
+            Guid? impersonatorUserId,
+            string? impersonatorUsername)
         {
             if (user == null)
             {
@@ -47,37 +88,42 @@ namespace PolyBucket.Api.Features.Authentication.Services
             
             var key = Encoding.ASCII.GetBytes(jwtSecret);
             
-            // Get token expiry from settings service, fallback to configuration
-            var accessTokenExpiryMinutes = await _tokenSettingsService.GetAccessTokenExpiryMinutesAsync();
+            var accessTokenExpiryMinutes = expiryMinutes ?? await _tokenSettingsService.GetAccessTokenExpiryMinutesAsync();
             if (accessTokenExpiryMinutes <= 0)
             {
                 accessTokenExpiryMinutes = Convert.ToInt32(_configuration["AppSettings:Security:AccessTokenExpiryMinutes"] ?? "60");
             }
             
-            var roleName = user.Role?.Name ?? "User";
+            var roleNames = UserRoleMembership.RoleNames(user);
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Email, user.Email ?? string.Empty),
                 new Claim(ClaimTypes.Name, user.Username ?? string.Empty),
-                new Claim("role", roleName),
                 new Claim("sub", user.Id.ToString()),
                 new Claim("name", user.Username ?? string.Empty),
                 new Claim(EmailVerifiedClaim, user.EmailVerifiedAt.HasValue ? "true" : "false"),
                 new Claim("jti", Guid.NewGuid().ToString()),
                 new Claim("iat", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
             };
-            
+            claims.AddRange(roleNames.Select(roleName => new Claim("role", roleName)));
+            if (impersonatorUserId.HasValue)
+            {
+                claims.Add(new Claim(ImpersonationClaims.ImpersonatorSubject, impersonatorUserId.Value.ToString()));
+                claims.Add(new Claim(ImpersonationClaims.ImpersonatorName, impersonatorUsername ?? string.Empty));
+            }
+
+            var expires = DateTime.UtcNow.AddMinutes(accessTokenExpiryMinutes);
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(claims),
-                Expires = DateTime.UtcNow.AddMinutes(accessTokenExpiryMinutes),
+                Expires = expires,
                 Issuer = jwtIssuer,
                 Audience = jwtAudience,
                 SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
             };
             var token = tokenHandler.CreateToken(tokenDescriptor);
-            return tokenHandler.WriteToken(token);
+            return new IssuedAccessToken(tokenHandler.WriteToken(token), expires);
         }
 
         public string GenerateAccessToken(User user)

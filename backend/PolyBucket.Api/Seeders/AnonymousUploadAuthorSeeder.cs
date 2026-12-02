@@ -56,6 +56,7 @@ public class AnonymousUploadAuthorSeeder(PolyBucketDbContext context, ILogger<An
             }
         };
 
+        UserRoleMembership.EnsurePrimaryMembership(user);
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
         _logger.LogInformation("Anonymous upload author user seeded with id {UserId}", AnonymousUploadAuthor.UserId);

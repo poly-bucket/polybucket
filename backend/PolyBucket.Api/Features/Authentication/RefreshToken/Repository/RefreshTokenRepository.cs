@@ -20,6 +20,8 @@ public class RefreshTokenRepository(PolyBucketDbContext context) : IRefreshToken
     {
         return await _context.Users
             .Include(u => u.Role)
+            .Include(u => u.UserRoles)
+                .ThenInclude(membership => membership.Role)
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email == email);
     }

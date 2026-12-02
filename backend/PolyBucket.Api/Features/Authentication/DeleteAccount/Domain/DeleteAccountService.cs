@@ -85,16 +85,13 @@ public class DeleteAccountService(
             await _repository.SaveChangesAsync(cancellationToken);
         }
 
-        if (string.Equals(user.Role?.Name, "Admin", StringComparison.OrdinalIgnoreCase))
+        var adminRole = UserRoleMembership.RolesOf(user).FirstOrDefault(UserRoleMembership.IsAdminRole);
+        if (adminRole != null)
         {
-            var roleId = user.RoleId;
-            if (roleId.HasValue)
+            var activeAdminCount = await _repository.CountActiveAdminsWithRoleAsync(adminRole.Id, cancellationToken);
+            if (activeAdminCount <= 1)
             {
-                var activeAdminCount = await _repository.CountActiveAdminsWithRoleAsync(roleId.Value, cancellationToken);
-                if (activeAdminCount <= 1)
-                {
-                    return DeleteAccountResult.Fail("Cannot delete the only administrator account");
-                }
+                return DeleteAccountResult.Fail("Cannot delete the only administrator account");
             }
         }
 

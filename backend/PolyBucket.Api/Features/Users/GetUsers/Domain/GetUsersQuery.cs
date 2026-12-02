@@ -32,6 +32,7 @@ public class UserListItemDto
     public string? LastName { get; set; }
     public string? Country { get; set; }
     public string RoleName { get; set; } = string.Empty;
+    public List<string> RoleNames { get; set; } = new();
     public Guid? RoleId { get; set; }
     public bool IsBanned { get; set; }
     public DateTime? BannedAt { get; set; }

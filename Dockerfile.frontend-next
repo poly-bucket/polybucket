@@ -28,6 +28,7 @@ ENV NEXT_PUBLIC_API_URL=http://localhost:11666
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
+COPY frontend-next/appsettings.json /app/appsettings.json
 COPY frontend-next/docker-entrypoint.prod.sh /app/docker-entrypoint.prod.sh
 COPY frontend-next/scripts/validate-next-artifacts.sh /app/scripts/validate-next-artifacts.sh
 RUN chmod +x /app/docker-entrypoint.prod.sh /app/scripts/validate-next-artifacts.sh

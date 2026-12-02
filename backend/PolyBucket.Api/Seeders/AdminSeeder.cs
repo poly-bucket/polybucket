@@ -117,6 +117,10 @@ namespace PolyBucket.Api.Seeders
                 PasswordHash = passwordHash,
                 Salt = salt,
                 RoleId = adminRole.Id,
+                UserRoles = new List<UserRole>
+                {
+                    new() { UserId = adminId, RoleId = adminRole.Id }
+                },
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,
                 RequiresPasswordChange = true,

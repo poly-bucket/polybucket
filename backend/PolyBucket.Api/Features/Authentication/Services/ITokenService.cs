@@ -8,6 +8,12 @@ namespace PolyBucket.Api.Features.Authentication.Services
     {
         string GenerateAccessToken(User user);
         Task<string> GenerateAccessTokenAsync(User user);
+        Task<IssuedAccessToken> GenerateIssuedAccessTokenAsync(User user);
+        Task<IssuedAccessToken> GenerateImpersonationAccessTokenAsync(
+            User user,
+            Guid impersonatorUserId,
+            string impersonatorUsername,
+            int expiryMinutes);
         string GenerateRefreshToken();
         ClaimsPrincipal? ValidateAccessToken(string token);
         AuthenticationResponse GenerateAuthenticationResponse(User user);

@@ -19525,6 +19525,7 @@ export class UserListItemDto implements IUserListItemDto {
     lastName?: string | undefined;
     country?: string | undefined;
     roleName?: string;
+    roleNames?: string[];
     roleId?: string | undefined;
     isBanned?: boolean;
     bannedAt?: Date | undefined;
@@ -19556,6 +19557,11 @@ export class UserListItemDto implements IUserListItemDto {
             this.lastName = _data["lastName"];
             this.country = _data["country"];
             this.roleName = _data["roleName"];
+            if (Array.isArray(_data["roleNames"])) {
+                this.roleNames = [] as any;
+                for (let item of _data["roleNames"])
+                    this.roleNames!.push(item);
+            }
             this.roleId = _data["roleId"];
             this.isBanned = _data["isBanned"];
             this.bannedAt = _data["bannedAt"] ? new Date(_data["bannedAt"].toString()) : undefined as any;
@@ -19587,6 +19593,11 @@ export class UserListItemDto implements IUserListItemDto {
         data["lastName"] = this.lastName;
         data["country"] = this.country;
         data["roleName"] = this.roleName;
+        if (Array.isArray(this.roleNames)) {
+            data["roleNames"] = [];
+            for (let item of this.roleNames)
+                data["roleNames"].push(item);
+        }
         data["roleId"] = this.roleId;
         data["isBanned"] = this.isBanned;
         data["bannedAt"] = this.bannedAt ? this.bannedAt.toISOString() : undefined as any;
@@ -19611,6 +19622,7 @@ export interface IUserListItemDto {
     lastName?: string | undefined;
     country?: string | undefined;
     roleName?: string;
+    roleNames?: string[];
     roleId?: string | undefined;
     isBanned?: boolean;
     bannedAt?: Date | undefined;
@@ -37829,6 +37841,7 @@ export class MeResponse implements IMeResponse {
     firstName?: string | undefined;
     lastName?: string | undefined;
     role?: string;
+    roles?: string[];
     isEmailVerified?: boolean;
     emailVerifiedAt?: Date | undefined;
     pendingEmail?: string | undefined;
@@ -37858,6 +37871,11 @@ export class MeResponse implements IMeResponse {
             this.firstName = _data["firstName"];
             this.lastName = _data["lastName"];
             this.role = _data["role"];
+            if (Array.isArray(_data["roles"])) {
+                this.roles = [] as any;
+                for (let item of _data["roles"])
+                    this.roles!.push(item);
+            }
             this.isEmailVerified = _data["isEmailVerified"];
             this.emailVerifiedAt = _data["emailVerifiedAt"] ? new Date(_data["emailVerifiedAt"].toString()) : undefined as any;
             this.pendingEmail = _data["pendingEmail"];
@@ -37887,6 +37905,11 @@ export class MeResponse implements IMeResponse {
         data["firstName"] = this.firstName;
         data["lastName"] = this.lastName;
         data["role"] = this.role;
+        if (Array.isArray(this.roles)) {
+            data["roles"] = [];
+            for (let item of this.roles)
+                data["roles"].push(item);
+        }
         data["isEmailVerified"] = this.isEmailVerified;
         data["emailVerifiedAt"] = this.emailVerifiedAt ? this.emailVerifiedAt.toISOString() : undefined as any;
         data["pendingEmail"] = this.pendingEmail;
@@ -37909,6 +37932,7 @@ export interface IMeResponse {
     firstName?: string | undefined;
     lastName?: string | undefined;
     role?: string;
+    roles?: string[] | undefined;
     isEmailVerified?: boolean;
     emailVerifiedAt?: Date | undefined;
     pendingEmail?: string | undefined;

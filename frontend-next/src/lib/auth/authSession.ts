@@ -13,6 +13,8 @@ export interface AuthUser {
   profilePictureUrl?: string;
   isEmailVerified?: boolean;
   accessExpiresAt?: number;
+  impersonatorId?: string;
+  impersonatorUsername?: string;
 }
 
 type AuthSessionListener = (user: AuthUser | null) => void;

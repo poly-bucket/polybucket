@@ -86,6 +86,7 @@ namespace PolyBucket.Api.Features.Authentication.Register.Domain
             };
 
             user.Settings.UserId = user.Id;
+            UserRoleMembership.EnsurePrimaryMembership(user);
 
             await _registerRepository.CreateUserAsync(user);
 

@@ -13,6 +13,8 @@ public class ChangePasswordRepository(PolyBucketDbContext context) : IChangePass
     {
         return _context.Users
             .Include(u => u.Role)
+            .Include(u => u.UserRoles)
+                .ThenInclude(membership => membership.Role)
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
     }
 

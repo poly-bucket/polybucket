@@ -14,6 +14,7 @@ import {
   KeyRound,
   CheckCircle2,
   MoreHorizontal,
+  Pencil,
   UserRound,
   Users,
   TriangleAlert,
@@ -95,6 +96,12 @@ import {
   adminTableRowClass,
 } from "@/components/admin/kit";
 import { cn } from "@/lib/utils";
+import { EditUserSheet } from "@/components/admin/edit-user-sheet";
+import {
+  canImpersonateListedUser,
+  fetchImpersonationEnabled,
+  startImpersonation,
+} from "@/lib/auth/impersonation";
 
 const EMPTY_BAN_DIALOG = {
   open: false,
@@ -143,6 +150,9 @@ export function UsersTab() {
   const [createLoading, setCreateLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rowAction, setRowAction] = useState<string | null>(null);
+  const [editUserId, setEditUserId] = useState<string | null>(null);
+  const [impersonationEnabled, setImpersonationEnabled] = useState(false);
+  const [impersonateTarget, setImpersonateTarget] = useState<UserListItemDto | null>(null);
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -197,10 +207,35 @@ export function UsersTab() {
   }, [fetchRoles]);
 
   useEffect(() => {
+    let active = true;
+    void fetchImpersonationEnabled().then((enabled) => {
+      if (active) {
+        setImpersonationEnabled(enabled);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     setPagination((prev) => ({ ...prev, page: 1 }));
   }, [debouncedSearch]);
 
   const closeBanDialog = () => setBanDialog({ ...EMPTY_BAN_DIALOG });
+
+  const handleImpersonate = async () => {
+    if (!impersonateTarget?.id) {
+      return;
+    }
+    setRowAction(`${impersonateTarget.id}:impersonate`);
+    try {
+      await startImpersonation(impersonateTarget.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not view the site as this user.");
+      setRowAction(null);
+    }
+  };
 
   const handleBanUnban = async () => {
     if (!banDialog.user?.id) return;
@@ -479,10 +514,25 @@ export function UsersTab() {
                       </div>
                     </TableCell>
                     <TableCell className={adminTableCellClass}>
-                      <RolePill
-                        name={user.roleName ?? "No Role"}
-                        color={roleColorByName.get(user.roleName ?? "")}
-                      />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <RolePill
+                          name={user.roleName ?? "No Role"}
+                          color={roleColorByName.get(user.roleName ?? "")}
+                        />
+                        {(user.roleNames ?? [])
+                          .filter(
+                            (name) =>
+                              name &&
+                              name.toLowerCase() !== (user.roleName ?? "").toLowerCase()
+                          )
+                          .map((name) => (
+                            <RolePill
+                              key={name}
+                              name={name}
+                              color={roleColorByName.get(name)}
+                            />
+                          ))}
+                      </div>
                     </TableCell>
                     <TableCell className={adminTableCellClass}>
                       {user.isBanned ? (
@@ -522,6 +572,10 @@ export function UsersTab() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" variant="glass">
+                          <DropdownMenuItem onClick={() => setEditUserId(user.id ?? null)}>
+                            <Pencil className="size-4" />
+                            Edit
+                          </DropdownMenuItem>
                           {!user.emailVerifiedAt && (
                             <DropdownMenuItem
                               onClick={() => handleMarkVerified(user)}
@@ -538,6 +592,17 @@ export function UsersTab() {
                             <KeyRound className="size-4" />
                             Copy reset link
                           </DropdownMenuItem>
+                          {impersonationEnabled &&
+                            !!user.id &&
+                            canImpersonateListedUser(user.roleName, user.roleNames) && (
+                              <DropdownMenuItem
+                                onClick={() => setImpersonateTarget(user)}
+                                disabled={rowAction === `${user.id}:impersonate`}
+                              >
+                                <UserRound className="size-4" />
+                                View as this user
+                              </DropdownMenuItem>
+                            )}
                           <DropdownMenuSeparator />
                           {user.isBanned ? (
                             <DropdownMenuItem onClick={() => openBanDialog(user, false)}>
@@ -630,6 +695,58 @@ export function UsersTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={impersonateTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && rowAction !== `${impersonateTarget?.id}:impersonate`) {
+            setImpersonateTarget(null);
+          }
+        }}
+      >
+        <DialogContent variant="glass">
+          <DialogHeader>
+            <DialogTitle>
+              View the site as {impersonateTarget?.username ?? "this user"}
+            </DialogTitle>
+            <DialogDescription>
+              Pages, permissions, and actions use this account until you return to
+              your account. You cannot view the site as an administrator.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setImpersonateTarget(null)}
+              disabled={rowAction === `${impersonateTarget?.id}:impersonate`}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleImpersonate}
+              disabled={rowAction === `${impersonateTarget?.id}:impersonate`}
+            >
+              {rowAction === `${impersonateTarget?.id}:impersonate`
+                ? "Opening their account…"
+                : "View as this user"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <EditUserSheet
+        userId={editUserId}
+        roles={roles}
+        open={editUserId !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditUserId(null);
+          }
+        }}
+        onSaved={() => {
+          void fetchUsers();
+        }}
+      />
 
       <Sheet open={createSheetOpen} onOpenChange={(open) => !open && closeCreateSheet()}>
         <SheetContent side="right" variant="glass" className="sm:max-w-md">

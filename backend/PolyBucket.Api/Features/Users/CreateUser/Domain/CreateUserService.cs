@@ -77,6 +77,7 @@ public class CreateUserService(
         };
 
         user.Settings.UserId = user.Id;
+        UserRoleMembership.EnsurePrimaryMembership(user);
 
         await authRepository.CreateUserAsync(user);
 

@@ -1,3 +1,4 @@
+using PolyBucket.Database.Entities.ACL;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Database.Entities.Models;
 using System.Threading.Tasks;
@@ -65,6 +66,7 @@ namespace PolyBucket.Api.Tests.Factories
                 UpdatedAt = DateTime.UtcNow
             };
 
+            UserRoleMembership.EnsurePrimaryMembership(user);
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
             

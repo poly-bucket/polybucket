@@ -12,6 +12,8 @@ public class MeRepository(PolyBucketDbContext context) : IMeRepository
     {
         return _context.Users
             .Include(u => u.Role)
+            .Include(u => u.UserRoles)
+                .ThenInclude(membership => membership.Role)
             .Include(u => u.Settings)
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);

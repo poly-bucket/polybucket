@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Api.Features.Authentication.Domain;
+using PolyBucket.Api.Features.Authentication.Impersonation;
 using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Api.Features.ACL.Domain;
@@ -201,6 +202,34 @@ public class TokenServiceTests
         response.User.Email.ShouldBe(user.Email);
         response.User.Username.ShouldBe(user.Username);
         response.User.Role.ShouldBe(user.Role.Name);
+    }
+
+    [Fact(DisplayName = "When issuing an impersonation token, the subject is the viewed user and the impersonator is a separate claim.")]
+    public async Task GenerateImpersonationAccessTokenAsync_UsesTargetSubjectAndImpersonatorClaim()
+    {
+        // Arrange
+        var adminId = Guid.NewGuid();
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = "maker@example.com",
+            Username = "maker",
+            Role = new Role { Name = "User" },
+            EmailVerifiedAt = DateTime.UtcNow
+        };
+
+        // Act
+        var issued = await _tokenService.GenerateImpersonationAccessTokenAsync(user, adminId, "root", 15);
+
+        // Assert
+        var jwtToken = new JwtSecurityTokenHandler().ReadJwtToken(issued.Token);
+        jwtToken.Claims.ShouldContain(c => c.Type == "sub" && c.Value == user.Id.ToString());
+        jwtToken.Claims.ShouldContain(c => c.Type == "role" && c.Value == "User");
+        jwtToken.Claims.ShouldContain(c => c.Type == ImpersonationClaims.ImpersonatorSubject && c.Value == adminId.ToString());
+        jwtToken.Claims.ShouldContain(c => c.Type == ImpersonationClaims.ImpersonatorName && c.Value == "root");
+        jwtToken.Claims.ShouldNotContain(c => c.Type == "role" && c.Value == "Admin");
+        issued.ExpiresAt.ShouldBeGreaterThan(DateTime.UtcNow.AddMinutes(14));
+        issued.ExpiresAt.ShouldBeLessThan(DateTime.UtcNow.AddMinutes(16));
     }
 
     private class MockTokenSettingsService : ITokenSettingsService
