@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Box, CheckCircle, XCircle } from "lucide-react";
+import Link from "next/link";
+import { Box } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/primitives/button";
 import {
   Dialog,
@@ -12,7 +14,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { TableCell, TableRow } from "@/components/ui/table";
 import {
   approveModel,
   getModelsAwaitingModeration,
@@ -22,23 +23,24 @@ import {
 import {
   ModelNameLink,
   ModelReviewLedger,
-  ReviewColumn,
   ReviewDate,
   ReviewPerson,
-  ReviewRecord,
-  reviewCellClass,
-  reviewRowClass,
 } from "@/components/moderation/model-review-ledger";
+import { isImageUrl } from "@/lib/utils/modelUtils";
 import { cn } from "@/lib/utils";
 
-export function ModelQueueTab() {
+export function ModelQueueTab({
+  onTotalCountChange,
+}: {
+  onTotalCountChange?: (count: number) => void;
+}) {
   const [items, setItems] = useState<ModelModerationQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
-  const [actionLoading, setActionLoading] = useState(false);
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<ModelModerationQueueItem | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const rejectNameRef = useRef("");
@@ -51,43 +53,47 @@ export function ModelQueueTab() {
       setLoading(true);
       setError(null);
       const response = await getModelsAwaitingModeration(page, pageSize);
+      const count = response.totalCount ?? 0;
       setItems(response.items ?? []);
-      setTotalCount(response.totalCount ?? 0);
+      setTotalCount(count);
+      onTotalCountChange?.(count);
     } catch {
       setError("The queue did not load.");
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize]);
+  }, [onTotalCountChange, page, pageSize]);
 
   useEffect(() => {
     loadQueue();
   }, [loadQueue]);
 
-  const handleApprove = async (modelId: string) => {
+  const handleApprove = async (model: ModelModerationQueueItem) => {
     try {
-      setActionLoading(true);
-      await approveModel(modelId);
+      setPendingId(model.id);
+      await approveModel(model.id);
+      toast.success("Approved");
       await loadQueue();
     } catch {
       setError("The model was not approved.");
     } finally {
-      setActionLoading(false);
+      setPendingId(null);
     }
   };
 
   const handleRejectConfirm = async () => {
     if (!rejectTarget) return;
     try {
-      setActionLoading(true);
+      setPendingId(rejectTarget.id);
       await rejectModel(rejectTarget.id, rejectReason.trim() || undefined);
       setRejectTarget(null);
       setRejectReason("");
+      toast.success("Rejected");
       await loadQueue();
     } catch {
       setError("The model was not rejected.");
     } finally {
-      setActionLoading(false);
+      setPendingId(null);
     }
   };
 
@@ -96,40 +102,12 @@ export function ModelQueueTab() {
     setRejectTarget(model);
   };
 
-  const renderActions = (model: ModelModerationQueueItem, stretch: boolean) => (
-    <div className={cn("flex gap-2", stretch ? "w-full" : "justify-end")}>
-      <Button
-        type="button"
-        size="default"
-        disabled={actionLoading}
-        onClick={() => handleApprove(model.id)}
-        className={cn("h-10 gap-1.5 motion-reduce:active:scale-100", stretch && "flex-1")}
-      >
-        <CheckCircle className="h-4 w-4" />
-        Approve
-      </Button>
-      <Button
-        type="button"
-        size="default"
-        variant="outline"
-        disabled={actionLoading}
-        onClick={() => openReject(model)}
-        className={cn(
-          "h-10 gap-1.5 border-red-400/40 text-red-200 motion-reduce:active:scale-100 hover:bg-red-400/10",
-          stretch && "flex-1"
-        )}
-      >
-        <XCircle className="h-4 w-4" />
-        Reject
-      </Button>
-    </div>
-  );
-
   return (
     <>
       <ModelReviewLedger
         tone="queue"
-        summary="Uploads waiting for a decision. Approve a model to publish it, or reject it with a reason."
+        presentation="cards"
+        summary="Open a model to inspect it. Approve it to publish, or reject it with a reason."
         loading={loading}
         error={error}
         onRetry={loadQueue}
@@ -141,44 +119,16 @@ export function ModelQueueTab() {
         pageSize={pageSize}
         totalCount={totalCount}
         onPageChange={setPage}
-        head={
-          <>
-            <ReviewColumn>Model</ReviewColumn>
-            <ReviewColumn>Uploaded by</ReviewColumn>
-            <ReviewColumn>Uploaded</ReviewColumn>
-            <ReviewColumn className="text-right">
-              <span className="sr-only">Actions</span>
-            </ReviewColumn>
-          </>
-        }
-        mobile={items.map((model) => (
-          <ReviewRecord
-            key={model.id}
-            title={<ModelNameLink id={model.id} name={model.name} fileFormat={model.fileFormat} />}
-            fields={[
-              { label: "Uploaded by", value: <ReviewPerson name={model.userName} /> },
-              { label: "Uploaded", value: <ReviewDate value={model.createdAt} /> },
-            ]}
-          >
-            {renderActions(model, true)}
-          </ReviewRecord>
-        ))}
       >
         {items.map((model) => (
-          <TableRow key={model.id} className={reviewRowClass}>
-            <TableCell className={cn(reviewCellClass, "min-w-48")}>
-              <ModelNameLink id={model.id} name={model.name} fileFormat={model.fileFormat} />
-            </TableCell>
-            <TableCell className={cn(reviewCellClass, "whitespace-nowrap")}>
-              <ReviewPerson name={model.userName} />
-            </TableCell>
-            <TableCell className={cn(reviewCellClass, "whitespace-nowrap")}>
-              <ReviewDate value={model.createdAt} />
-            </TableCell>
-            <TableCell className={cn(reviewCellClass, "text-right")}>
-              {renderActions(model, false)}
-            </TableCell>
-          </TableRow>
+          <QueueModelCard
+            key={model.id}
+            model={model}
+            pending={pendingId === model.id}
+            locked={pendingId != null && pendingId !== model.id}
+            onApprove={() => handleApprove(model)}
+            onReject={() => openReject(model)}
+          />
         ))}
       </ModelReviewLedger>
 
@@ -193,25 +143,104 @@ export function ModelQueueTab() {
           <Textarea
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
-            placeholder="Reason"
+            placeholder="What should the author fix?"
+            aria-label="Reason"
             rows={4}
           />
           <DialogFooter>
-            <Button type="button" variant="outline" className="h-10" onClick={() => setRejectTarget(null)}>
+            <Button type="button" variant="outline" className="h-10 motion-reduce:active:scale-100" onClick={() => setRejectTarget(null)}>
               Cancel
             </Button>
             <Button
               type="button"
               variant="destructive"
-              className="h-10"
-              disabled={actionLoading}
+              className="h-10 motion-reduce:active:scale-100"
+              disabled={pendingId != null}
               onClick={handleRejectConfirm}
             >
-              Reject
+              {pendingId != null ? "Rejecting" : "Reject"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function QueueModelCard({
+  model,
+  pending,
+  locked,
+  onApprove,
+  onReject,
+}: {
+  model: ModelModerationQueueItem;
+  pending: boolean;
+  locked: boolean;
+  onApprove: () => void;
+  onReject: () => void;
+}) {
+  const thumbnail = isImageUrl(model.thumbnailUrl) ? model.thumbnailUrl : undefined;
+  const description = model.description?.trim();
+  const disabled = pending || locked;
+
+  return (
+    <article className="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:gap-5" aria-busy={pending}>
+      <div className="flex min-w-0 flex-1 items-start gap-4">
+        <Link
+          href={`/models/${model.id}`}
+          aria-label={`View ${model.name}`}
+          className="relative size-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-white/[0.04] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+        >
+          {thumbnail ? (
+            <img src={thumbnail} alt="" className="size-full object-cover" />
+          ) : (
+            <span className="flex size-full items-center justify-center text-white/35">
+              <Box className="size-6" aria-hidden />
+            </span>
+          )}
+        </Link>
+
+        <div className="min-w-0 flex-1">
+          <ModelNameLink id={model.id} name={model.name} fileFormat={model.fileFormat} />
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/55">
+            <span>
+            by <ReviewPerson name={model.userName} />
+          </span>
+            <span aria-hidden className="text-white/25">
+              ·
+            </span>
+            <ReviewDate value={model.createdAt} />
+          </p>
+          {description ? (
+            <p className="mt-2 line-clamp-2 text-pretty text-sm text-white/70">{description}</p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex w-full items-center gap-3 sm:w-auto sm:shrink-0">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={onReject}
+          className="h-10 flex-1 border-rose-300/30 bg-transparent text-rose-100 shadow-none motion-reduce:active:scale-100 hover:border-rose-300/55 hover:bg-rose-400/10 hover:text-rose-50 sm:min-w-28 sm:flex-none"
+        >
+          Reject
+        </Button>
+        <Button
+          type="button"
+          variant="default"
+          disabled={disabled}
+          onClick={onApprove}
+          className={cn(
+            "h-10 flex-1 motion-reduce:active:scale-100 sm:min-w-32 sm:flex-none",
+            pending && "tabular-nums"
+          )}
+        >
+          {pending ? "Approving" : "Approve"}
+        </Button>
+      </div>
+    </article>
   );
 }

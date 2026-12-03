@@ -1,5 +1,4 @@
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -25,7 +24,7 @@ public class GetCollectionByIdControllerTests
         // Arrange
         var id = Guid.NewGuid();
         var dto = new GetCollectionByIdResponseDto { Id = id, Name = "Mine" };
-        _mediator.SetupSend<GetCollectionByIdQuery, GetCollectionByIdResponseDto?>(dto);
+        _mediator.SetupSend<GetCollectionByIdQuery, GetCollectionByIdResult>(GetCollectionByIdResult.Success(dto));
 
         // Act
         var result = await _controller.GetCollectionById(id);
@@ -38,14 +37,25 @@ public class GetCollectionByIdControllerTests
     public async Task GetCollectionById_Missing_ReturnsNotFound()
     {
         // Arrange
-        _mediator
-            .Setup(m => m.Send(It.IsAny<GetCollectionByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((GetCollectionByIdResponseDto?)null);
+        _mediator.SetupSend<GetCollectionByIdQuery, GetCollectionByIdResult>(GetCollectionByIdResult.NotFound());
 
         // Act
         var result = await _controller.GetCollectionById(Guid.NewGuid());
 
         // Assert
         result.Result.ShouldBeOfType<NotFoundResult>();
+    }
+
+    [Fact(DisplayName = "When a password is required, GetCollectionById returns Unauthorized.")]
+    public async Task GetCollectionById_PasswordRequired_ReturnsUnauthorized()
+    {
+        // Arrange
+        _mediator.SetupSend<GetCollectionByIdQuery, GetCollectionByIdResult>(GetCollectionByIdResult.PasswordRequired());
+
+        // Act
+        var result = await _controller.GetCollectionById(Guid.NewGuid());
+
+        // Assert
+        result.Result.ShouldBeOfType<UnauthorizedResult>();
     }
 }

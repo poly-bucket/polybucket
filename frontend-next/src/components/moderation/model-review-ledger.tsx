@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/glass/skeleton";
 import { TableRowsSkeleton } from "@/components/ui/skeletons";
 import { cn } from "@/lib/utils";
 
@@ -110,7 +111,8 @@ interface ModelReviewLedgerProps {
   pageSize: number;
   totalCount: number;
   onPageChange: (page: number) => void;
-  head: React.ReactNode;
+  presentation?: "table" | "cards";
+  head?: React.ReactNode;
   mobile?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -129,6 +131,7 @@ export function ModelReviewLedger({
   pageSize,
   totalCount,
   onPageChange,
+  presentation = "table",
   head,
   mobile,
   children,
@@ -147,7 +150,7 @@ export function ModelReviewLedger({
           )}
           aria-busy="true"
         >
-          <TableRowsSkeleton rows={6} />
+          {presentation === "cards" ? <ReviewCardSkeleton /> : <TableRowsSkeleton rows={6} />}
         </div>
       ) : error && isEmpty ? (
         <AdminErrorState message={error} onRetry={onRetry} />
@@ -182,6 +185,8 @@ export function ModelReviewLedger({
               title={emptyTitle}
               description={emptyDescription}
             />
+          ) : presentation === "cards" ? (
+            <div className="divide-y divide-white/[0.06]">{children}</div>
           ) : (
             <>
               {mobile ? (
@@ -209,6 +214,25 @@ export function ModelReviewLedger({
           />
         </div>
       )}
+    </div>
+  );
+}
+
+function ReviewCardSkeleton() {
+  return (
+    <div className="divide-y divide-white/[0.06]">
+      {Array.from({ length: 3 }).map((_, index) => (
+        <div key={index} className="flex items-center gap-5 px-4 py-4">
+          <Skeleton className="size-[4.5rem] shrink-0 rounded-lg" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-32" />
+            <Skeleton className="h-3 w-full max-w-md" />
+          </div>
+          <Skeleton className="hidden h-10 w-28 rounded-md sm:block" />
+          <Skeleton className="hidden h-10 w-32 rounded-md sm:block" />
+        </div>
+      ))}
     </div>
   );
 }

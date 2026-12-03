@@ -1,4 +1,5 @@
 using System;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -59,11 +60,12 @@ public class GetCollectionByIdSanitizationTests
         var response = await _handler.Handle(new GetCollectionByIdQuery { Id = collectionId }, CancellationToken.None);
 
         // Assert
-        response.ShouldNotBeNull();
-        response!.IsPasswordProtected.ShouldBeTrue();
-        response.Owner!.Username.ShouldBe("alice");
+        response.Collection.ShouldNotBeNull();
+        response.RequiresPassword.ShouldBeFalse();
+        response.Collection!.IsPasswordProtected.ShouldBeTrue();
+        response.Collection.Owner!.Username.ShouldBe("alice");
 
-        var json = JsonSerializer.Serialize(response);
+        var json = JsonSerializer.Serialize(response.Collection);
         json.ShouldNotContain("super-secret-hash");
         json.ShouldNotContain("super-secret-salt");
         json.ShouldNotContain("hashed-collection-password");
@@ -105,7 +107,111 @@ public class GetCollectionByIdSanitizationTests
         var response = await _handler.Handle(new GetCollectionByIdQuery { Id = collectionId }, CancellationToken.None);
 
         // Assert
-        response.ShouldNotBeNull();
-        response!.CollectionModels[0].Model!.ThumbnailUrl.ShouldBe("https://storage.example/models/example/preview.png");
+        response.Collection.ShouldNotBeNull();
+        response.Collection!.CollectionModels[0].Model!.ThumbnailUrl.ShouldBe("https://storage.example/models/example/preview.png");
+    }
+
+    [Fact(DisplayName = "When the owner opens an unlisted collection, the handler returns the collection without a password challenge.")]
+    public async Task Handle_OwnerOfUnlistedCollection_ReturnsCollection()
+    {
+        // Arrange
+        var collectionId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        SignIn(ownerId);
+        var collection = new Collection
+        {
+            Id = collectionId,
+            Name = "Owner Shelf",
+            Visibility = CollectionVisibility.Unlisted,
+            OwnerId = ownerId,
+            PasswordHash = "hashed-collection-password"
+        };
+        _repository.Setup(r => r.GetCollectionByIdAsync(collectionId)).ReturnsAsync(collection);
+
+        // Act
+        var response = await _handler.Handle(new GetCollectionByIdQuery { Id = collectionId }, CancellationToken.None);
+
+        // Assert
+        response.RequiresPassword.ShouldBeFalse();
+        response.Collection.ShouldNotBeNull();
+        response.Collection!.Name.ShouldBe("Owner Shelf");
+    }
+
+    [Fact(DisplayName = "When a non-owner opens a password-protected unlisted collection, the handler requires a password and hides the models.")]
+    public async Task Handle_PasswordProtectedUnlisted_RequiresPassword()
+    {
+        // Arrange
+        var collectionId = Guid.NewGuid();
+        var collection = new Collection
+        {
+            Id = collectionId,
+            Name = "Locked Shelf",
+            Visibility = CollectionVisibility.Unlisted,
+            OwnerId = Guid.NewGuid(),
+            PasswordHash = "hashed-collection-password"
+        };
+        _repository.Setup(r => r.GetCollectionByIdAsync(collectionId)).ReturnsAsync(collection);
+
+        // Act
+        var response = await _handler.Handle(new GetCollectionByIdQuery { Id = collectionId }, CancellationToken.None);
+
+        // Assert
+        response.RequiresPassword.ShouldBeTrue();
+        response.Collection.ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "When a non-owner opens an unlisted collection with no password, the handler returns the collection.")]
+    public async Task Handle_OpenUnlisted_ReturnsCollection()
+    {
+        // Arrange
+        var collectionId = Guid.NewGuid();
+        var collection = new Collection
+        {
+            Id = collectionId,
+            Name = "Open Shelf",
+            Visibility = CollectionVisibility.Unlisted,
+            OwnerId = Guid.NewGuid()
+        };
+        _repository.Setup(r => r.GetCollectionByIdAsync(collectionId)).ReturnsAsync(collection);
+
+        // Act
+        var response = await _handler.Handle(new GetCollectionByIdQuery { Id = collectionId }, CancellationToken.None);
+
+        // Assert
+        response.RequiresPassword.ShouldBeFalse();
+        response.Collection.ShouldNotBeNull();
+        response.Collection!.Name.ShouldBe("Open Shelf");
+    }
+
+    [Fact(DisplayName = "When a non-owner opens a private collection, the handler hides it.")]
+    public async Task Handle_PrivateCollectionForOtherUser_ReturnsNotFound()
+    {
+        // Arrange
+        var collectionId = Guid.NewGuid();
+        SignIn(Guid.NewGuid());
+        var collection = new Collection
+        {
+            Id = collectionId,
+            Name = "Private Shelf",
+            Visibility = CollectionVisibility.Private,
+            OwnerId = Guid.NewGuid()
+        };
+        _repository.Setup(r => r.GetCollectionByIdAsync(collectionId)).ReturnsAsync(collection);
+
+        // Act
+        var response = await _handler.Handle(new GetCollectionByIdQuery { Id = collectionId }, CancellationToken.None);
+
+        // Assert
+        response.RequiresPassword.ShouldBeFalse();
+        response.Collection.ShouldBeNull();
+    }
+
+    private void SignIn(Guid userId)
+    {
+        var context = new DefaultHttpContext();
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, userId.ToString())],
+            "test"));
+        _httpContextAccessor.Setup(x => x.HttpContext).Returns(context);
     }
 }

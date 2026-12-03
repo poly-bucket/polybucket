@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, useId, useRef } from "react";
-import { EyeOff, Globe, ImageUp, KeyRound, Link2, Lock, LockOpen, RefreshCw, Sparkles } from "lucide-react";
+import { Eye, EyeOff, Globe, ImageUp, KeyRound, Link2, Lock, LockOpen, RefreshCw, Sparkles } from "lucide-react";
 import { Card, CardContent, CardFooter } from "@/components/ui/glass/card";
 import { Input } from "@/components/ui/glass/input";
 import { Button } from "@/components/ui/glass/button";
@@ -75,6 +75,29 @@ function initialIconMode(
   return initialAvatar?.trim() ? "upload" : "generate";
 }
 
+function PasswordVisibilityIcon({ visible }: { visible: boolean }) {
+  const iconClass =
+    "absolute inset-0 size-4 transition-[opacity,transform,filter] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
+  return (
+    <span className="relative size-4">
+      <Eye
+        aria-hidden
+        className={cn(
+          iconClass,
+          visible ? "scale-[0.25] opacity-0 blur-[4px]" : "scale-100 opacity-100 blur-none"
+        )}
+      />
+      <EyeOff
+        aria-hidden
+        className={cn(
+          iconClass,
+          visible ? "scale-100 opacity-100 blur-none" : "scale-[0.25] opacity-0 blur-[4px]"
+        )}
+      />
+    </span>
+  );
+}
+
 function SeedLockIcon({ locked }: { locked: boolean }) {
   const iconClass =
     "absolute inset-0 size-4 transition-[opacity,transform,filter] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
@@ -115,6 +138,7 @@ export function CollectionForm({
     "Public" | "Private" | "Unlisted"
   >(initialValues?.visibility ?? "Private");
   const [password, setPassword] = useState(initialValues?.password ?? "");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [iconMode, setIconMode] = useState<"upload" | "generate">(() =>
     initialIconMode(initialValues?.avatar)
@@ -467,17 +491,30 @@ export function CollectionForm({
                 <Label htmlFor="collection-password">Password</Label>
                 <span className="text-xs font-normal text-white/45">Optional</span>
               </div>
-              <Input
-                id="collection-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Ask for a password"
-                maxLength={100}
-                autoComplete="new-password"
-                icon={<KeyRound className="size-4" aria-hidden />}
-                aria-describedby="collection-password-hint"
-              />
+              <div className="relative">
+                <Input
+                  id="collection-password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Ask for a password"
+                  maxLength={100}
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  icon={<KeyRound className="size-4" aria-hidden />}
+                  aria-describedby="collection-password-hint"
+                  className="pr-11"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((current) => !current)}
+                  className="absolute right-0.5 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-white/55 transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.2,0,0,1)] before:absolute before:-inset-0.5 before:content-[''] hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-[0.96] motion-reduce:transition-none"
+                >
+                  <PasswordVisibilityIcon visible={showPassword} />
+                </button>
+              </div>
               <p id="collection-password-hint" className="text-pretty text-xs leading-relaxed text-white/50">
                 People with the link need this password to open the collection.
               </p>

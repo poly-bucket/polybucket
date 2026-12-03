@@ -12,7 +12,17 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/plugins", () => ({
   useCollectionDetailTabs: () => [
-    { id: "models", label: "Models", icon: () => null, order: 0, component: () => <div>Models tab</div> },
+    {
+      id: "models",
+      label: "Models",
+      icon: () => null,
+      order: 0,
+      component: ({
+        collection,
+      }: {
+        collection?: { collectionModels?: { model?: { name?: string } }[] };
+      }) => <div>{collection?.collectionModels?.[0]?.model?.name}</div>,
+    },
   ],
   PluginBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -75,6 +85,98 @@ describe("CollectionDetailsPage", () => {
     await waitFor(() => {
       expect(screen.getByPlaceholderText("Enter password")).toBeInTheDocument();
     });
+    expect(screen.queryByText("Model 1")).not.toBeInTheDocument();
+  });
+
+  it("shows the password prompt when getCollectionById rejects with status 401", async () => {
+    vi.mocked(collectionsService.getCollectionById).mockRejectedValue({ status: 401 });
+
+    render(<CollectionDetailsPage />, {
+      mockAuth: { user: { id: "other-user", email: "bob@test.com", username: "bob", accessToken: "x" } },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Enter password")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Model 1")).not.toBeInTheDocument();
+  });
+
+  it("shows an unlisted collection to its owner without a password prompt", async () => {
+    vi.mocked(collectionsService.getCollectionById).mockResolvedValue({
+      ...mockCollection,
+      visibility: "Unlisted",
+    } as never);
+
+    render(<CollectionDetailsPage />, {
+      mockAuth: { user: { id: "user-1", email: "alice@test.com", username: "alice", accessToken: "x" } },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Model 1")).toBeInTheDocument();
+    });
+    expect(screen.queryByPlaceholderText("Enter password")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /edit/i })).toBeInTheDocument();
+  });
+
+  it("shows the model after the correct password is submitted", async () => {
+    const user = userEvent.setup();
+    vi.mocked(collectionsService.getCollectionById).mockRejectedValue({ status: 401 });
+    vi.mocked(collectionsService.accessCollection).mockResolvedValue({
+      ...mockCollection,
+      visibility: "Unlisted",
+    } as never);
+
+    render(<CollectionDetailsPage />, {
+      mockAuth: { user: { id: "other-user", email: "bob@test.com", username: "bob", accessToken: "x" } },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Enter password")).toBeInTheDocument();
+    });
+    await user.type(screen.getByPlaceholderText("Enter password"), "shelf-key");
+    await user.click(screen.getByRole("button", { name: /access collection/i }));
+
+    await waitFor(() => {
+      expect(collectionsService.accessCollection).toHaveBeenCalledWith("coll-1", "shelf-key");
+      expect(screen.getByText("Model 1")).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("link", { name: /edit/i })).not.toBeInTheDocument();
+  });
+
+  it("keeps the password prompt when the password is wrong", async () => {
+    const user = userEvent.setup();
+    vi.mocked(collectionsService.getCollectionById).mockRejectedValue({ status: 401 });
+    vi.mocked(collectionsService.accessCollection).mockRejectedValue(new Error("Unauthorized"));
+
+    render(<CollectionDetailsPage />, {
+      mockAuth: { user: { id: "other-user", email: "bob@test.com", username: "bob", accessToken: "x" } },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Enter password")).toBeInTheDocument();
+    });
+    await user.type(screen.getByPlaceholderText("Enter password"), "wrong-key");
+    await user.click(screen.getByRole("button", { name: /access collection/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Incorrect password")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Model 1")).not.toBeInTheDocument();
+  });
+
+  it("shows a load failure for 404 and does not ask for a password", async () => {
+    vi.mocked(collectionsService.getCollectionById).mockRejectedValue({
+      response: { status: 404 },
+    });
+
+    render(<CollectionDetailsPage />, {
+      mockAuth: { user: { id: "other-user", email: "bob@test.com", username: "bob", accessToken: "x" } },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Failed to load collection")).toBeInTheDocument();
+    });
+    expect(screen.queryByPlaceholderText("Enter password")).not.toBeInTheDocument();
   });
 
   it("shows error when load fails with non-401", async () => {

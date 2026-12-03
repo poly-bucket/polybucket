@@ -137,6 +137,40 @@ describe("CollectionForm", () => {
     expect(refreshButton).toBeDisabled();
   });
 
+  it("Arrange: unlisted collection; Act: toggle password visibility; Assert: field shows then hides the typed value", async () => {
+    const user = userEvent.setup();
+    render(
+      <CollectionForm
+        onSubmit={onSubmit}
+        onCancel={onCancel}
+        isSubmitting={false}
+        submitLabel="Create"
+      />
+    );
+
+    await user.click(screen.getByRole("radio", { name: /Unlisted/i }));
+    const passwordInput = screen.getByLabelText(/^Password/i);
+    await user.type(passwordInput, "shelf-key");
+
+    expect(passwordInput).toHaveAttribute("type", "password");
+    expect(passwordInput).toHaveValue("shelf-key");
+
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(passwordInput).toHaveAttribute("type", "text");
+    expect(passwordInput).toHaveValue("shelf-key");
+    expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(passwordInput).toHaveAttribute("type", "password");
+    expect(screen.getByRole("button", { name: "Show password" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+  });
+
   it("Arrange: uploaded image selected; Act: submit; Assert: onSubmit includes uploaded avatar data URL", async () => {
     const user = userEvent.setup();
     render(

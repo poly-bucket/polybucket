@@ -15,6 +15,14 @@ import { CollectionModelsTab } from "./collection-models-tab";
 import { Button } from "@/components/primitives/button";
 import { PasswordPrompt } from "./password-prompt";
 import { DeleteCollectionDialog } from "./delete-collection-dialog";
+function readHttpStatus(err: unknown): number | undefined {
+  if (typeof err !== "object" || err === null) return undefined;
+  const candidate = err as { status?: unknown; response?: { status?: unknown } };
+  if (typeof candidate.response?.status === "number") return candidate.response.status;
+  if (typeof candidate.status === "number") return candidate.status;
+  return undefined;
+}
+
 function getVisibilityIcon(visibility?: string) {
   switch (visibility) {
     case "Public":
@@ -54,8 +62,7 @@ export function CollectionDetailsPage() {
       const data = await collectionsService.getCollectionById(id);
       setCollection(data);
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { status?: number } };
-      if (axiosErr?.response?.status === 401) {
+      if (readHttpStatus(err) === 401) {
         setShowPasswordPrompt(true);
         setError("");
       } else {

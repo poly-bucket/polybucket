@@ -1,9 +1,19 @@
+import { useEffect } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@/test/test-utils";
 import ModerationModelsPage from "./page";
 
 vi.mock("@/components/moderation/model-queue-tab", () => ({
-  ModelQueueTab: () => <div>Model Queue Tab</div>,
+  ModelQueueTab: ({
+    onTotalCountChange,
+  }: {
+    onTotalCountChange?: (count: number) => void;
+  }) => {
+    useEffect(() => {
+      onTotalCountChange?.(4);
+    }, [onTotalCountChange]);
+    return <div>Model Queue Tab</div>;
+  },
 }));
 
 vi.mock("@/components/moderation/approved-models-list", () => ({
@@ -21,7 +31,7 @@ describe("ModerationModelsPage", () => {
     render(<ModerationModelsPage />);
 
     // Assert
-    expect(screen.getByRole("tab", { name: "Queue" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Queue 4" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Approved" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Rejected" })).toBeInTheDocument();
     expect(screen.getByText("Model Queue Tab")).toBeInTheDocument();

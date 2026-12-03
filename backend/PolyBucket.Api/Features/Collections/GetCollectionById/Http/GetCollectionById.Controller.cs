@@ -16,21 +16,28 @@ namespace PolyBucket.Api.Features.Collections.GetCollectionById.Http
 
         /// <summary>
         /// Gets a collection by id with owner summary and model thumbnails.
+        /// An unlisted collection with a password returns 401 when the caller is not the owner.
         /// </summary>
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(GetCollectionByIdResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<GetCollectionByIdResponseDto>> GetCollectionById(Guid id)
         {
             var query = new GetCollectionByIdQuery { Id = id };
-            var collection = await _mediator.Send(query);
+            var result = await _mediator.Send(query);
 
-            if (collection == null)
+            if (result.RequiresPassword)
+            {
+                return Unauthorized();
+            }
+
+            if (result.Collection == null)
             {
                 return NotFound();
             }
 
-            return Ok(collection);
+            return Ok(result.Collection);
         }
     }
 } 

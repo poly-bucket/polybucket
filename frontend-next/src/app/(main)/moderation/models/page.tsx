@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   AdminTabs,
   AdminTabsContent,
@@ -17,6 +18,8 @@ const REVIEW_TABS = [
 ] as const;
 
 export default function ModerationModelsPage() {
+  const [queueCount, setQueueCount] = useState<number | null>(null);
+
   return (
     <AdminTabs defaultValue="queue">
       <AdminTabsList aria-label="Model review">
@@ -24,11 +27,16 @@ export default function ModerationModelsPage() {
           <AdminTabsTrigger key={tab.value} value={tab.value} className="min-h-10 gap-2">
             <span className={`size-1.5 rounded-full ${tab.dot}`} aria-hidden />
             {tab.label}
+            {tab.value === "queue" && queueCount !== null ? (
+              <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#e4b15a] px-1 font-mono text-[11px] font-semibold tabular-nums leading-none text-[#24180a]">
+                {queueCount}
+              </span>
+            ) : null}
           </AdminTabsTrigger>
         ))}
       </AdminTabsList>
       <AdminTabsContent value="queue">
-        <ModelQueueTab />
+        <ModelQueueTab onTotalCountChange={setQueueCount} />
       </AdminTabsContent>
       <AdminTabsContent value="approved">
         <ApprovedModelsList />

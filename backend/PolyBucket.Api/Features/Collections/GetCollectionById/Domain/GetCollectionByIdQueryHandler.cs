@@ -13,34 +13,40 @@ namespace PolyBucket.Api.Features.Collections.GetCollectionById.Domain
     public class GetCollectionByIdQueryHandler(
         ICollectionRepository repository,
         IHttpContextAccessor httpContextAccessor,
-        IStorageService storageService) : IRequestHandler<GetCollectionByIdQuery, GetCollectionByIdResponseDto?>
+        IStorageService storageService) : IRequestHandler<GetCollectionByIdQuery, GetCollectionByIdResult>
     {
         private readonly ICollectionRepository _repository = repository;
         private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
         private readonly IStorageService _storageService = storageService;
         private static readonly TimeSpan ThumbnailUrlLifetime = TimeSpan.FromHours(1);
 
-        public async Task<GetCollectionByIdResponseDto?> Handle(GetCollectionByIdQuery request, CancellationToken cancellationToken)
+        public async Task<GetCollectionByIdResult> Handle(GetCollectionByIdQuery request, CancellationToken cancellationToken)
         {
             var collection = await _repository.GetCollectionByIdAsync(request.Id);
 
             if (collection == null)
             {
-                return null;
+                return GetCollectionByIdResult.NotFound();
             }
 
-            if (collection.Visibility == CollectionVisibility.Private || collection.Visibility == CollectionVisibility.Unlisted)
+            var userId = _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var isOwner = userId != null && collection.OwnerId == Guid.Parse(userId);
+
+            if (!isOwner && collection.Visibility == CollectionVisibility.Private)
             {
-                var userId = _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
-                if (userId == null || collection.OwnerId != Guid.Parse(userId))
-                {
-                    return null;
-                }
+                return GetCollectionByIdResult.NotFound();
+            }
+
+            if (!isOwner
+                && collection.Visibility == CollectionVisibility.Unlisted
+                && !string.IsNullOrEmpty(collection.PasswordHash))
+            {
+                return GetCollectionByIdResult.PasswordRequired();
             }
 
             var dto = GetCollectionByIdMapper.ToDto(collection);
             await PresignModelThumbnailsAsync(dto, cancellationToken);
-            return dto;
+            return GetCollectionByIdResult.Success(dto);
         }
 
         private async Task PresignModelThumbnailsAsync(GetCollectionByIdResponseDto dto, CancellationToken cancellationToken)
