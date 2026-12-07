@@ -270,6 +270,29 @@ public class GetUsersRepositoryTests
         Assert.Equal("user2", users[3].Username);
     }
 
+    [Fact(DisplayName = "When getting users, the get users repository returns each user's last login from the database.")]
+    public async Task GetPagedAsync_ReturnsLastLoginAtFromDatabase()
+    {
+        await using var context = CreateContext(_options);
+        await SeedTestData(context);
+        var repository = new GetUsersRepository(context);
+        var expectedAdminLastLogin = await context.Users
+            .Where(u => u.Username == "admin")
+            .Select(u => u.LastLoginAt)
+            .SingleAsync();
+        var expectedUser2LastLogin = await context.Users
+            .Where(u => u.Username == "user2")
+            .Select(u => u.LastLoginAt)
+            .SingleAsync();
+
+        var result = await repository.GetPagedAsync(new GetUsersQuery(), CancellationToken.None);
+
+        var admin = result.Users.Single(u => u.Username == "admin");
+        var user2 = result.Users.Single(u => u.Username == "user2");
+        Assert.Equal(expectedAdminLastLogin, admin.LastLoginAt);
+        Assert.Equal(expectedUser2LastLogin, user2.LastLoginAt);
+    }
+
     [Fact(DisplayName = "When getting users sorted by last login, the get users repository orders users by their last login time.")]
     public async Task GetPagedAsync_WithLastLoginSorting_SortsByLastLogin()
     {

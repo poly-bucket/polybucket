@@ -85,7 +85,7 @@ public class GetUsersRepository(PolyBucketDbContext context) : IGetUsersReposito
                 RequiresPasswordChange = u.RequiresPasswordChange,
                 EmailVerifiedAt = u.EmailVerifiedAt,
                 Avatar = u.Avatar,
-                LastLoginAt = null,
+                LastLoginAt = u.LastLoginAt,
                 CreatedAt = u.CreatedAt,
                 UpdatedAt = u.UpdatedAt ?? DateTime.UtcNow
             })

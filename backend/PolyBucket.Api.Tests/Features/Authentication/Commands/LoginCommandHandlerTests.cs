@@ -212,6 +212,71 @@ public class LoginCommandHandlerTests
         _mockAuthRepository.Verify(x => x.CreateRefreshTokenAsync(It.IsAny<RefreshToken>()), Times.Never);
     }
 
+    [Fact(DisplayName = "When handling a successful login, the login command handler updates the user's last login timestamp.")]
+    public async Task Handle_ValidCredentials_ShouldUpdateLastLoginAt()
+    {
+        var command = new LoginCommand
+        {
+            EmailOrUsername = "test@example.com",
+            Password = "password123"
+        };
+
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = "test@example.com",
+            Username = "testuser",
+            PasswordHash = "hashedpassword",
+            RequiresPasswordChange = false,
+            HasCompletedFirstTimeSetup = true
+        };
+
+        var userForUpdate = new User
+        {
+            Id = user.Id,
+            Email = user.Email,
+            Username = user.Username,
+            PasswordHash = user.PasswordHash
+        };
+
+        var authResponse = new AuthenticationResponse
+        {
+            AccessToken = "access-token",
+            RefreshToken = "refresh-token",
+            AccessTokenExpiresAt = DateTime.UtcNow.AddMinutes(60),
+            RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(7)
+        };
+
+        _mockAuthRepository.Setup(x => x.GetUserByEmailAsync(It.IsAny<string>()))
+            .ReturnsAsync(user);
+        _mockPasswordHasher.Setup(x => x.VerifyPassword(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns(true);
+        _mockTokenService.Setup(x => x.GenerateAuthenticationResponse(It.IsAny<User>()))
+            .Returns(authResponse);
+        _mockAuthRepository.Setup(x => x.CreateRefreshTokenAsync(It.IsAny<RefreshToken>()))
+            .ReturnsAsync(new RefreshToken());
+        _mockAuthRepository.Setup(x => x.CreateLoginRecordAsync(It.IsAny<UserLogin>()))
+            .Returns(Task.CompletedTask);
+        _mockLoginTwoFactorAuthRepository.Setup(x => x.GetByUserIdAsync(It.IsAny<Guid>()))
+            .ReturnsAsync((PolyBucket.Database.Entities.Authentication.TwoFactorAuth?)null);
+        _mockAuthRepository
+            .Setup(x => x.GetUserForUpdateByIdAsync(user.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(userForUpdate);
+        _mockAuthRepository.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var beforeLogin = DateTime.UtcNow;
+
+        await _handler.Handle(command, CancellationToken.None);
+
+        userForUpdate.LastLoginAt.ShouldNotBeNull();
+        userForUpdate.LastLoginAt!.Value.ShouldBeGreaterThanOrEqualTo(beforeLogin);
+        _mockAuthRepository.Verify(
+            x => x.GetUserForUpdateByIdAsync(user.Id, It.IsAny<CancellationToken>()),
+            Times.Once);
+        _mockAuthRepository.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact(DisplayName = "When handling a login with invalid credentials, the login command handler throws an UnauthorizedAccessException.")]
     public async Task Handle_InvalidCredentials_ShouldThrowUnauthorizedAccessException()
     {
@@ -242,6 +307,10 @@ public class LoginCommandHandlerTests
         {
             await _handler.Handle(command, CancellationToken.None);
         });
+
+        _mockAuthRepository.Verify(
+            x => x.GetUserForUpdateByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact(DisplayName = "When recent failed login attempts exceed the limit, login is rejected before password verification.")]

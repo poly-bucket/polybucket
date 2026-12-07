@@ -161,7 +161,14 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
 
             // Log successful login attempt (both application log and database record)
             await LogLoginAttempt(loginIdentifier, true, user.Id, command);
-            
+
+            var userForUpdate = await _authRepository.GetUserForUpdateByIdAsync(user.Id, cancellationToken);
+            if (userForUpdate is not null)
+            {
+                userForUpdate.LastLoginAt = DateTime.UtcNow;
+                await _authRepository.SaveChangesAsync(cancellationToken);
+            }
+
             var authResponse = _tokenService.GenerateAuthenticationResponse(user);
 
             if (!string.IsNullOrEmpty(authResponse.RefreshToken))
