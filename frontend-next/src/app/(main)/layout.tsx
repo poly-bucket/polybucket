@@ -15,7 +15,7 @@ export default function MainLayout({
       <UserPreferencesApplier />
       <SiteThemedShell>
         <NavigationBar />
-        <main className="pt-20">
+        <main className="app-header-offset">
           <ImpersonationBanner />
           <EmailVerificationBanner />
           {children}

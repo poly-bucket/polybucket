@@ -319,13 +319,46 @@
   );
 }
 
+.app-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.app-header-offset {
+  padding-top: calc(5rem + env(safe-area-inset-top, 0px));
+}
+
+.app-auth-screen {
+  padding-top: calc(3rem + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+}
+
+.app-safe-y {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.app-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.app-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.sheet-safe-close {
+  top: calc(1rem + env(safe-area-inset-top, 0px));
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-body {
-  @apply text-foreground;
-  background-color: transparent;
+  html {
+    background-color: var(--site-bg-primary, #0f172a);
+  }
+  body {
+    @apply text-foreground;
+    background-color: transparent;
   }
 }
 
