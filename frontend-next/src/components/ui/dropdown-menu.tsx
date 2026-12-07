@@ -47,7 +47,7 @@ function DropdownMenuContent({
         className={cn(
           "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md",
           variant === "glass" &&
-            "glass-bg border-white/20 text-white [&_[data-slot=dropdown-menu-item]]:focus:bg-white/10 [&_[data-slot=dropdown-menu-item]]:focus:text-white",
+            "glass-overlay rounded-lg p-1.5 text-white shadow-none [&_[data-slot=dropdown-menu-item]]:text-white/90 [&_[data-slot=dropdown-menu-item]]:focus:bg-white/14 [&_[data-slot=dropdown-menu-item]]:focus:text-white [&_[data-slot=dropdown-menu-item]_svg:not([class*='text-'])]:text-white/65 [&_[data-slot=dropdown-menu-separator]]:bg-white/12",
           variant === "default" && "bg-popover text-popover-foreground",
           className
         )}

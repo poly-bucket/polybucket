@@ -144,6 +144,20 @@
     0 0 0 0.5px rgba(255, 255, 255, 0.15) inset,
     0 0 20px rgba(255, 255, 255, 0.18) inset;
   --blur-frosted: 25px;
+
+  /* Floating overlays (menus, listboxes) — legible glass over busy surfaces */
+  --glass-overlay-base: rgba(248, 250, 252, 0.94);
+  --glass-overlay-highlight: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.4) 0%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(240, 248, 255, 0.16) 100%
+  );
+  --glass-overlay-shadow:
+    0 16px 48px rgba(15, 23, 42, 0.16),
+    0 4px 14px rgba(15, 23, 42, 0.1),
+    0 0 0 0.5px rgba(255, 255, 255, 0.45) inset;
+  --blur-overlay: 20px;
   
   /* Fluted glass variant - Vertical ridges pattern */
   --glass-fluted-pattern: repeating-linear-gradient(
@@ -210,6 +224,20 @@
     0 2px 8px rgba(0, 0, 0, 0.3),
     0 0 0 0.5px rgba(255, 255, 255, 0.2) inset,
     0 0 20px rgba(255, 255, 255, 0.22) inset;
+
+  --glass-overlay-base: rgba(14, 12, 26, 0.94);
+  --glass-overlay-highlight: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.04) 55%,
+    rgba(168, 85, 247, 0.1) 100%
+  );
+  --glass-overlay-shadow:
+    0 22px 56px rgba(0, 0, 0, 0.58),
+    0 8px 22px rgba(0, 0, 0, 0.38),
+    0 0 0 0.5px rgba(255, 255, 255, 0.2) inset,
+    0 0 28px rgba(255, 255, 255, 0.07) inset;
+  --blur-overlay: 24px;
   
   /* Fluted glass variant - Vertical ridges pattern for dark mode */
   --glass-fluted-pattern: repeating-linear-gradient(
@@ -318,6 +346,16 @@ body {
   }
   
   /* Frosted glass utility - Enhanced blur and higher opacity */
+  .glass-overlay {
+    background-color: var(--glass-overlay-base);
+    background-image: var(--glass-overlay-highlight);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(160%);
+    border: 0.5px solid var(--glass-frosted-border);
+    box-shadow: var(--glass-overlay-shadow);
+    isolation: isolate;
+  }
+
   .glass-frosted {
     background-image: var(--glass-frosted-bg) !important;
     background-color: transparent !important;

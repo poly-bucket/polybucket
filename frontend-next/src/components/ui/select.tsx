@@ -75,7 +75,7 @@ function SelectContent({
         className={cn(
           "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 relative z-[100] max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border shadow-md",
           variant === "glass" &&
-            "border-white/20 bg-white/10 text-white shadow-lg backdrop-blur-md [&_[data-slot=select-item]]:focus:bg-white/10 [&_[data-slot=select-item]]:focus:text-white",
+            "glass-overlay border-white/20 p-1.5 text-white shadow-none [&_[data-slot=select-item]]:text-white/90 [&_[data-slot=select-item]]:focus:bg-white/14 [&_[data-slot=select-item]]:focus:text-white [&_[data-slot=select-item]_svg:not([class*='text-'])]:text-white/65",
           variant === "default" && "bg-popover text-popover-foreground",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
