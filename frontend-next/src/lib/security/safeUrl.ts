@@ -39,3 +39,12 @@ export function safeExternalHrefForImage(
   if (allowHttpInDev && href.startsWith("http:")) return href;
   return null;
 }
+
+export function safeImageSrc(
+  raw: string | undefined | null,
+  allowHttpInDev: boolean
+): string | null {
+  return (
+    safeExternalHrefForImage(raw, allowHttpInDev) ?? safeInternalPath(raw)
+  );
+}

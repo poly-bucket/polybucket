@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   safeExternalHref,
+  safeImageSrc,
   safeInternalPath,
   safeNotificationHref,
 } from "./safeUrl";
@@ -32,6 +33,20 @@ describe("safeInternalPath", () => {
 
   it("rejects backslash paths", () => {
     expect(safeInternalPath("/path\\evil")).toBeNull();
+  });
+});
+
+describe("safeImageSrc", () => {
+  it("allows BFF-relative stream URLs used for model previews", () => {
+    expect(
+      safeImageSrc("/api/polybucket/api/files/stream/model/m1/photo.png", false)
+    ).toBe("/api/polybucket/api/files/stream/model/m1/photo.png");
+  });
+
+  it("prefers https external URLs", () => {
+    expect(safeImageSrc("https://cdn.example.com/a.png", false)).toBe(
+      "https://cdn.example.com/a.png"
+    );
   });
 });
 

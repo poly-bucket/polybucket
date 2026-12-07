@@ -12,12 +12,12 @@ import { ApiClientFactory } from "@/lib/api/clientFactory";
 import { PreviewPanelSkeleton } from "@/components/ui/skeletons";
 import { cn } from "@/lib/utils";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
-import { safeExternalHrefForImage } from "@/lib/security/safeUrl";
+import { safeImageSrc } from "@/lib/security/safeUrl";
 
 const allowHttpImages = process.env.NODE_ENV !== "production";
 
 function trustedImageSrc(url: string | undefined): string | null {
-  return safeExternalHrefForImage(url, allowHttpImages);
+  return safeImageSrc(url, allowHttpImages);
 }
 
 const ModelViewer = lazy(
