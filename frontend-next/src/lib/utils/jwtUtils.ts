@@ -74,7 +74,8 @@ function readStringClaim(value: unknown): string | undefined {
 }
 
 function readRoleClaims(record: JWTPayload & Record<string, unknown>): string[] {
-  const rawRole = record.role ?? record[ROLE_CLAIM] ?? record.roles;
+  const rawRole: unknown =
+    record.role ?? record[ROLE_CLAIM] ?? record.roles;
   if (typeof rawRole === "string") {
     const trimmed = rawRole.trim();
     return trimmed ? [trimmed] : [];
