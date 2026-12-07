@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Http;
 using System;
 using System.Linq;
 using PolyBucket.Api.Features.Models.Common;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
 namespace PolyBucket.Api.Features.Models.GetModelById.Domain
 {
@@ -25,6 +26,7 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IStorageService _storageService;
         private readonly ISiteModelVersioningPolicy _versioningPolicy;
+        private readonly IThumbnailUrlResolver _thumbnailUrlResolver;
 
         public GetModelByIdQueryHandler(
             IGetModelByIdRepository repository, 
@@ -32,7 +34,8 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
             IPermissionService permissionService,
             IHttpContextAccessor httpContextAccessor,
             IStorageService storageService,
-            ISiteModelVersioningPolicy versioningPolicy)
+            ISiteModelVersioningPolicy versioningPolicy,
+            IThumbnailUrlResolver thumbnailUrlResolver)
         {
             _repository = repository;
             _logger = logger;
@@ -40,6 +43,7 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
             _httpContextAccessor = httpContextAccessor;
             _storageService = storageService;
             _versioningPolicy = versioningPolicy;
+            _thumbnailUrlResolver = thumbnailUrlResolver;
         }
 
         public async Task<GetModelByIdResponse> Handle(GetModelByIdQuery request, CancellationToken cancellationToken)
@@ -74,9 +78,23 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
                 }
                 if (model.ThumbnailUrl != null)
                 {
-                    _logger.LogDebug("Generating presigned URL for ThumbnailUrl: {ThumbnailUrl}", model.ThumbnailUrl);
-                    model.ThumbnailUrl = await _storageService.GetPresignedUrlAsync(model.ThumbnailUrl, TimeSpan.FromHours(1), cancellationToken);
-                    _logger.LogDebug("Generated presigned URL for ThumbnailUrl: {ThumbnailUrl}", model.ThumbnailUrl);
+                    model.ThumbnailUrl = await _thumbnailUrlResolver.ResolveAsync(
+                        model.Id,
+                        model.Privacy,
+                        model.ThumbnailUrl,
+                        cancellationToken);
+                }
+
+                if (model.Versions != null)
+                {
+                    foreach (var version in model.Versions)
+                    {
+                        version.ThumbnailUrl = await _thumbnailUrlResolver.ResolveAsync(
+                            model.Id,
+                            model.Privacy,
+                            version.ThumbnailUrl,
+                            cancellationToken);
+                    }
                 }
 
                 // Generate fresh presigned URLs for all files

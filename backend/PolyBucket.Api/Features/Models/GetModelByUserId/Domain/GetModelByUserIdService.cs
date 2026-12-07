@@ -4,6 +4,7 @@ using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Models.GetModelByUserId.Http;
 using PolyBucket.Api.Features.Models.GetModelByUserId.Repository;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using System;
 using System.Security.Claims;
 using System.Threading;
@@ -17,13 +18,20 @@ namespace PolyBucket.Api.Features.Models.GetModelByUserId.Domain
         private readonly IPermissionService _permissionService;
         private readonly ILogger<GetModelByUserIdService> _logger;
         private readonly IStorageService _storageService;
+        private readonly IThumbnailUrlResolver _thumbnailUrlResolver;
 
-        public GetModelByUserIdService(IGetModelByUserIdRepository repository, IPermissionService permissionService, ILogger<GetModelByUserIdService> logger, IStorageService storageService)
+        public GetModelByUserIdService(
+            IGetModelByUserIdRepository repository,
+            IPermissionService permissionService,
+            ILogger<GetModelByUserIdService> logger,
+            IStorageService storageService,
+            IThumbnailUrlResolver thumbnailUrlResolver)
         {
             _repository = repository;
             _permissionService = permissionService;
             _logger = logger;
             _storageService = storageService;
+            _thumbnailUrlResolver = thumbnailUrlResolver;
         }
 
         /// <summary>
@@ -88,7 +96,11 @@ namespace PolyBucket.Api.Features.Models.GetModelByUserId.Domain
                 {
                     if (!string.IsNullOrEmpty(model.ThumbnailUrl))
                     {
-                        model.ThumbnailUrl = await GetPresignedUrlSafelyAsync(model.ThumbnailUrl, TimeSpan.FromHours(1), cancellationToken);
+                        model.ThumbnailUrl = await _thumbnailUrlResolver.ResolveAsync(
+                            model.Id,
+                            model.Privacy,
+                            model.ThumbnailUrl,
+                            cancellationToken);
                     }
 
                     if (!string.IsNullOrEmpty(model.FileUrl))
@@ -137,7 +149,11 @@ namespace PolyBucket.Api.Features.Models.GetModelByUserId.Domain
                 // Generate fresh presigned URLs for thumbnail and file URLs
                 if (!string.IsNullOrEmpty(model.ThumbnailUrl))
                 {
-                    model.ThumbnailUrl = await GetPresignedUrlSafelyAsync(model.ThumbnailUrl, TimeSpan.FromHours(1), cancellationToken);
+                    model.ThumbnailUrl = await _thumbnailUrlResolver.ResolveAsync(
+                        model.Id,
+                        model.Privacy,
+                        model.ThumbnailUrl,
+                        cancellationToken);
                 }
 
                 if (!string.IsNullOrEmpty(model.FileUrl))

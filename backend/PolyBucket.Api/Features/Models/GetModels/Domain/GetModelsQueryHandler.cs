@@ -6,15 +6,21 @@ using System.Threading;
 using System.Threading.Tasks;
 using PolyBucket.Api.Features.Models.GetModels.Domain;
 using PolyBucket.Api.Features.Models.Common;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using System.Linq;
 
 namespace PolyBucket.Api.Features.Models.GetModels.Domain
 {
-    public class GetModelsQueryHandler(IGetModelsRepository repository, ILogger<GetModelsQueryHandler> logger, IStorageService storageService) : IRequestHandler<GetModelsQuery, GetModelsResponse>
+    public class GetModelsQueryHandler(
+        IGetModelsRepository repository,
+        ILogger<GetModelsQueryHandler> logger,
+        IStorageService storageService,
+        IThumbnailUrlResolver thumbnailUrlResolver) : IRequestHandler<GetModelsQuery, GetModelsResponse>
     {
         private readonly IGetModelsRepository _repository = repository;
         private readonly ILogger<GetModelsQueryHandler> _logger = logger;
         private readonly IStorageService _storageService = storageService;
+        private readonly IThumbnailUrlResolver _thumbnailUrlResolver = thumbnailUrlResolver;
 
         public async Task<GetModelsResponse> Handle(GetModelsQuery request, CancellationToken cancellationToken)
         {
@@ -32,10 +38,13 @@ namespace PolyBucket.Api.Features.Models.GetModels.Domain
                         model.FileUrl = await _storageService.GetPresignedUrlAsync(model.FileUrl, TimeSpan.FromHours(1), cancellationToken);
                     }
 
-                    // Generate fresh presigned URL for ThumbnailUrl (stored as object key)
                     if (!string.IsNullOrEmpty(model.ThumbnailUrl))
                     {
-                        model.ThumbnailUrl = await _storageService.GetPresignedUrlAsync(model.ThumbnailUrl, TimeSpan.FromHours(1), cancellationToken);
+                        model.ThumbnailUrl = await _thumbnailUrlResolver.ResolveAsync(
+                            model.Id,
+                            model.Privacy,
+                            model.ThumbnailUrl,
+                            cancellationToken);
                     }
                 }
 

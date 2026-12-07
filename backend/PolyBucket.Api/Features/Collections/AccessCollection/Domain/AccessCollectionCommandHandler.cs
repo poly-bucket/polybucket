@@ -3,6 +3,7 @@ using PolyBucket.Api.Features.Collections.Domain;
 using PolyBucket.Api.Features.Collections.Domain.Enums;
 using PolyBucket.Api.Features.Collections.AccessCollection.Repository;
 using PolyBucket.Api.Features.Authentication.Services;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using System;
@@ -15,13 +16,12 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
         ICollectionRepository repository,
         IHttpContextAccessor httpContextAccessor,
         IPasswordHasher passwordHasher,
-        IStorageService storageService) : IRequestHandler<AccessCollectionCommand, AccessCollectionResponse>
+        IThumbnailUrlResolver thumbnailUrlResolver) : IRequestHandler<AccessCollectionCommand, AccessCollectionResponse>
     {
         private readonly ICollectionRepository _repository = repository;
         private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
         private readonly IPasswordHasher _passwordHasher = passwordHasher;
-        private readonly IStorageService _storageService = storageService;
-        private static readonly TimeSpan ThumbnailUrlLifetime = TimeSpan.FromHours(1);
+        private readonly IThumbnailUrlResolver _thumbnailUrlResolver = thumbnailUrlResolver;
 
         public async Task<AccessCollectionResponse> Handle(AccessCollectionCommand request, CancellationToken cancellationToken)
         {
@@ -108,17 +108,23 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
             var dto = AccessCollectionMapper.ToDto(collection);
             foreach (var item in dto.CollectionModels)
             {
-                var thumbnailUrl = item.Model?.ThumbnailUrl;
-                if (string.IsNullOrWhiteSpace(thumbnailUrl)
-                    || thumbnailUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                    || thumbnailUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                if (item.Model == null)
                 {
                     continue;
                 }
 
-                item.Model!.ThumbnailUrl = await _storageService.GetPresignedUrlAsync(
-                    thumbnailUrl,
-                    ThumbnailUrlLifetime,
+                var source = collection.CollectionModels
+                    .FirstOrDefault(entry => entry.ModelId == item.ModelId)
+                    ?.Model;
+                if (source == null)
+                {
+                    continue;
+                }
+
+                item.Model.ThumbnailUrl = await _thumbnailUrlResolver.ResolveAsync(
+                    source.Id,
+                    source.Privacy,
+                    source.ThumbnailUrl,
                     cancellationToken);
             }
 

@@ -22,6 +22,7 @@ namespace PolyBucket.Api.Features.Models.GetModelByUserId.Repository
         public async Task<(IEnumerable<Model> Models, int TotalCount)> GetModelsByUserIdAsync(Guid userId, int page, int take, bool includePrivate, bool includeDeleted, CancellationToken cancellationToken)
         {
             var query = _dbContext.Models
+                .AsNoTracking()
                 .Include(m => m.Files)
                 .Include(m => m.Categories)
                 .Include(m => m.Tags)

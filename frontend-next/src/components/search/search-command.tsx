@@ -29,7 +29,7 @@ import {
 } from "@/lib/services/searchService";
 import { UserAvatar } from "@/components/layout/user-avatar";
 import { splitAvatarForDisplay } from "@/lib/avatar/minidenticon";
-import { formatNumber } from "@/lib/utils/modelUtils";
+import { formatNumber, resolveModelThumbnailSrc } from "@/lib/utils/modelUtils";
 
 interface SearchCommandProps {
   open: boolean;
@@ -162,16 +162,18 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
             heading="Models"
             className="[&_[cmdk-group-heading]]:text-white/50"
           >
-            {models.map((result) => (
+            {models.map((result) => {
+              const thumbnailUrl = resolveModelThumbnailSrc(result.thumbnailUrl);
+              return (
               <CommandItem
                 key={`model-${result.id}`}
                 value={`model-${result.id}-${result.title}`}
                 onSelect={() => handleSelect(result)}
                 className="gap-3 text-white/80 data-[selected=true]:bg-white/10 data-[selected=true]:text-white"
               >
-                {result.thumbnailUrl ? (
+                {thumbnailUrl ? (
                   <img
-                    src={result.thumbnailUrl}
+                    src={thumbnailUrl}
                     alt=""
                     className="h-8 w-8 shrink-0 rounded object-cover"
                   />
@@ -205,7 +207,8 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
                   )}
                 </div>
               </CommandItem>
-            ))}
+              );
+            })}
           </CommandGroup>
         )}
 

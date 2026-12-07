@@ -7,12 +7,14 @@ namespace PolyBucket.Storage;
 public class MinioStorageService : IStorageService
 {
     private readonly IMinioClient _client;
+    private readonly IMinioClient _signingClient;
     private readonly StorageSettings _settings;
 
     public MinioStorageService(StorageSettings settings)
     {
         _settings = settings;
         _client = MinioStorageOperations.CreateClient(_settings);
+        _signingClient = MinioStorageOperations.CreateSigningClient(_settings);
     }
 
     public async Task<string> UploadAsync(string objectName, Stream data, string contentType, CancellationToken cancellationToken = default)
@@ -54,20 +56,10 @@ public class MinioStorageService : IStorageService
 
     public async Task<string> GetPresignedUrlAsync(string objectName, TimeSpan expiry, CancellationToken cancellationToken = default)
     {
-        var endpoint = _settings.ExternalEndpoint ?? _settings.Endpoint;
-        var port = _settings.ExternalPort ?? _settings.Port;
-        var useSsl = _settings.ExternalUseSSL ?? _settings.UseSSL;
-
-        var externalClient = new MinioClient()
-            .WithEndpoint(endpoint, port)
-            .WithCredentials(_settings.AccessKey, _settings.SecretKey)
-            .WithSSL(useSsl)
-            .Build();
-
         var args = new PresignedGetObjectArgs()
             .WithBucket(_settings.BucketName)
             .WithObject(objectName)
             .WithExpiry((int)expiry.TotalSeconds);
-        return await externalClient.PresignedGetObjectAsync(args).ConfigureAwait(false);
+        return await _signingClient.PresignedGetObjectAsync(args).ConfigureAwait(false);
     }
 }

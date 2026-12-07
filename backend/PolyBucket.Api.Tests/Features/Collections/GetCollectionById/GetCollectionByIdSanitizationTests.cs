@@ -10,6 +10,8 @@ using PolyBucket.Api.Features.Collections.Domain;
 using PolyBucket.Api.Features.Collections.Domain.Enums;
 using PolyBucket.Api.Features.Collections.GetCollectionById.Domain;
 using PolyBucket.Api.Features.Collections.GetCollectionById.Repository;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
+using PolyBucket.Database.Entities.Models.Enums;
 using Shouldly;
 using Xunit;
 
@@ -19,16 +21,17 @@ public class GetCollectionByIdSanitizationTests
 {
     private readonly Mock<ICollectionRepository> _repository = new();
     private readonly Mock<IHttpContextAccessor> _httpContextAccessor = new();
-    private readonly Mock<IStorageService> _storage = new();
+    private readonly Mock<IThumbnailUrlResolver> _thumbnails = new();
     private readonly GetCollectionByIdQueryHandler _handler;
 
     public GetCollectionByIdSanitizationTests()
     {
         _httpContextAccessor.Setup(x => x.HttpContext).Returns((HttpContext?)null);
-        _storage
-            .Setup(s => s.GetPresignedUrlAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string key, TimeSpan _, CancellationToken _) => $"https://storage.example/{key}");
-        _handler = new GetCollectionByIdQueryHandler(_repository.Object, _httpContextAccessor.Object, _storage.Object);
+        _thumbnails
+            .Setup(s => s.ResolveAsync(It.IsAny<Guid>(), It.IsAny<PrivacySettings>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid id, PrivacySettings _, string? url, CancellationToken _) =>
+                string.IsNullOrWhiteSpace(url) ? url : $"/api/models/{id}/thumbnail/{url.Split('/')[^1]}");
+        _handler = new GetCollectionByIdQueryHandler(_repository.Object, _httpContextAccessor.Object, _thumbnails.Object);
     }
 
     [Fact(DisplayName = "When getting a public collection, the handler returns a DTO without leaking owner credentials or password hashes.")]
@@ -74,8 +77,8 @@ public class GetCollectionByIdSanitizationTests
         json.ShouldNotContain("alice@example.com");
     }
 
-    [Fact(DisplayName = "When a collection model thumbnail is an object key, the handler returns a presigned image URL.")]
-    public async Task Handle_ModelThumbnailObjectKey_ReturnsPresignedUrl()
+    [Fact(DisplayName = "When a collection model thumbnail is an object key, the handler returns the stable cover path.")]
+    public async Task Handle_ModelThumbnailObjectKey_ReturnsStablePath()
     {
         // Arrange
         var collectionId = Guid.NewGuid();
@@ -96,6 +99,7 @@ public class GetCollectionByIdSanitizationTests
                     {
                         Id = modelId,
                         Name = "linear trap",
+                        Privacy = PrivacySettings.Public,
                         ThumbnailUrl = "models/example/preview.png"
                     }
                 }
@@ -108,7 +112,7 @@ public class GetCollectionByIdSanitizationTests
 
         // Assert
         response.Collection.ShouldNotBeNull();
-        response.Collection!.CollectionModels[0].Model!.ThumbnailUrl.ShouldBe("https://storage.example/models/example/preview.png");
+        response.Collection!.CollectionModels[0].Model!.ThumbnailUrl.ShouldBe($"/api/models/{modelId}/thumbnail/preview.png");
     }
 
     [Fact(DisplayName = "When the owner opens an unlisted collection, the handler returns the collection without a password challenge.")]

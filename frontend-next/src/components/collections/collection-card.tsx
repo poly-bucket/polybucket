@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/primitives/button";
 import { resolvedImageSrcFromAvatarField } from "@/lib/avatar/minidenticon";
+import { resolveModelThumbnailSrc } from "@/lib/utils/modelUtils";
 
 export interface CollectionCardData {
   id: string;
@@ -57,7 +58,7 @@ export function CollectionCard({
     <div className="flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-br from-gray-700 to-gray-900">
       {collection.thumbnailUrl ? (
         <img
-          src={collection.thumbnailUrl}
+          src={resolveModelThumbnailSrc(collection.thumbnailUrl) ?? collection.thumbnailUrl}
           alt={collection.name}
           className="h-full w-full object-cover outline outline-1 -outline-offset-1 outline-white/10 transition-transform duration-300 group-hover:scale-105"
         />

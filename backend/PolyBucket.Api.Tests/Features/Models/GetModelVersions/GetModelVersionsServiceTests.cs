@@ -7,6 +7,7 @@ using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Models.CreateModel.Domain;
 using PolyBucket.Api.Features.Models.CreateModelVersion.Domain;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.Models.GetModelVersions.Domain;
 using Microsoft.AspNetCore.Http;
 using Moq;
@@ -27,6 +28,7 @@ public class GetModelVersionsServiceTests
     private readonly Mock<IStorageService> _storage = new();
     private readonly Mock<ISiteModelVersioningPolicy> _versioning = new();
     private readonly IHttpContextAccessor _httpContextAccessor = new HttpContextAccessor();
+    private readonly Mock<IThumbnailUrlResolver> _thumbnails = new();
     private readonly GetModelVersionsService _service;
 
     public GetModelVersionsServiceTests()
@@ -52,12 +54,16 @@ public class GetModelVersionsServiceTests
                 },
                 new() { Id = Guid.NewGuid(), ModelId = ModelId, Name = "v1", VersionNumber = 1 }
             });
+        _thumbnails
+            .Setup(t => t.ResolveAsync(It.IsAny<Guid>(), It.IsAny<PrivacySettings>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid _, PrivacySettings _, string? url, CancellationToken _) => url);
         _service = new GetModelVersionsService(
             _repository.Object,
             _permissions.Object,
             _storage.Object,
             _versioning.Object,
-            _httpContextAccessor);
+            _httpContextAccessor,
+            _thumbnails.Object);
     }
 
     private void GivenAccess(PrivacySettings privacy, bool isPublic = true, bool passedModeration = true)

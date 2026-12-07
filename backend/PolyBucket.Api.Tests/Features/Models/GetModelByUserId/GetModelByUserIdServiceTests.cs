@@ -7,6 +7,8 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Database.Entities.Models;
+using PolyBucket.Database.Entities.Models.Enums;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.Models.GetModelByUserId.Domain;
 using PolyBucket.Api.Features.Models.GetModelByUserId.Http;
 using PolyBucket.Api.Features.Models.GetModelByUserId.Repository;
@@ -29,7 +31,16 @@ namespace PolyBucket.Api.Tests.Features.Models.GetModelByUserId
             _mockPermissionService = new Mock<IPermissionService>();
             _mockLogger = new Mock<ILogger<GetModelByUserIdService>>();
             _mockStorageService = new Mock<IStorageService>();
-            _service = new GetModelByUserIdService(_mockRepository.Object, _mockPermissionService.Object, _mockLogger.Object, _mockStorageService.Object);
+            var thumbnails = new Mock<IThumbnailUrlResolver>();
+            thumbnails
+                .Setup(t => t.ResolveAsync(It.IsAny<Guid>(), It.IsAny<PrivacySettings>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Guid _, PrivacySettings _, string? url, CancellationToken _) => url);
+            _service = new GetModelByUserIdService(
+                _mockRepository.Object,
+                _mockPermissionService.Object,
+                _mockLogger.Object,
+                _mockStorageService.Object,
+                thumbnails.Object);
         }
 
         [Fact(DisplayName = "When getting models for the current user's own id, the get model by user id service returns their models.")]

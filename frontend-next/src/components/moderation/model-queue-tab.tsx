@@ -26,7 +26,7 @@ import {
   ReviewDate,
   ReviewPerson,
 } from "@/components/moderation/model-review-ledger";
-import { isImageUrl } from "@/lib/utils/modelUtils";
+import { resolveModelThumbnailSrc } from "@/lib/utils/modelUtils";
 import { cn } from "@/lib/utils";
 
 export function ModelQueueTab({
@@ -181,7 +181,7 @@ function QueueModelCard({
   onApprove: () => void;
   onReject: () => void;
 }) {
-  const thumbnail = isImageUrl(model.thumbnailUrl) ? model.thumbnailUrl : undefined;
+  const thumbnail = resolveModelThumbnailSrc(model.thumbnailUrl);
   const description = model.description?.trim();
   const disabled = pending || locked;
 

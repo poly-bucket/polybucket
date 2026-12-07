@@ -1,3 +1,5 @@
+import { getApiConfig } from "@/lib/api/config";
+
 export type ModelFileType = "3d" | "image" | "pdf" | "markdown" | "unknown";
 
 export function getFileType(fileName: string): ModelFileType {
@@ -28,6 +30,21 @@ export function getFileType(fileName: string): ModelFileType {
 
 export function isImageUrl(url: string | undefined | null): boolean {
   return isTrustedImageUrl(url);
+}
+
+const STABLE_THUMBNAIL_PATH =
+  /^\/api\/models\/[^/]+\/thumbnail\/.+\.(jpg|jpeg|png|gif|webp|bmp)$/i;
+
+export function resolveModelThumbnailSrc(
+  url: string | undefined | null
+): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (isImageUrl(trimmed)) return trimmed;
+  const path = trimmed.split("?")[0];
+  if (!STABLE_THUMBNAIL_PATH.test(path)) return undefined;
+  const base = getApiConfig().baseUrl.replace(/\/$/, "");
+  return `${base}${path}`;
 }
 
 export function isTrustedImageUrl(url: string | undefined | null): boolean {

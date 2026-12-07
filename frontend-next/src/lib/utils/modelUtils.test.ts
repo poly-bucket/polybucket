@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isImageUrl } from "./modelUtils";
+import { isImageUrl, resolveModelThumbnailSrc } from "./modelUtils";
 
 describe("isImageUrl", () => {
   it("returns true for image extensions", () => {
@@ -36,5 +36,40 @@ describe("isImageUrl", () => {
     expect(isImageUrl(undefined)).toBe(false);
     expect(isImageUrl(null)).toBe(false);
     expect(isImageUrl("")).toBe(false);
+  });
+});
+
+describe("resolveModelThumbnailSrc", () => {
+  it("returns an absolute image URL unchanged", () => {
+    // Arrange
+    const url = "https://example.com/preview.png";
+
+    // Act
+    const src = resolveModelThumbnailSrc(url);
+
+    // Assert
+    expect(src).toBe(url);
+  });
+
+  it("prefixes a stable cover path with the API base", () => {
+    // Arrange
+    const url = "/api/models/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/thumbnail/cover.png";
+
+    // Act
+    const src = resolveModelThumbnailSrc(url);
+
+    // Assert
+    expect(src).toBe(`/api/polybucket${url}`);
+  });
+
+  it("returns undefined for a storage object key", () => {
+    // Arrange
+    const url = "models/a/cover.png";
+
+    // Act
+    const src = resolveModelThumbnailSrc(url);
+
+    // Assert
+    expect(src).toBeUndefined();
   });
 });

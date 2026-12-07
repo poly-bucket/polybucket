@@ -1,15 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PolyBucket.Database.Persistence;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.Users.GetUserLikedModels.Repository;
 
 namespace PolyBucket.Api.Features.Users.GetUserLikedModels.Domain;
 
 public class GetUserLikedModelsService(
     IGetUserLikedModelsRepository repository,
-    PolyBucketDbContext dbContext) : IGetUserLikedModelsService
+    PolyBucketDbContext dbContext,
+    IThumbnailUrlResolver thumbnailUrlResolver) : IGetUserLikedModelsService
 {
     public async Task<GetUserLikedModelsResult> GetUserLikedModelsAsync(GetUserLikedModelsQuery query, CancellationToken cancellationToken = default)
     {
@@ -32,6 +35,19 @@ public class GetUserLikedModelsService(
             throw new ArgumentException("UserId or Username must be provided");
         }
 
-        return await repository.GetUserLikedModelsAsync(query, cancellationToken);
+        var result = await repository.GetUserLikedModelsAsync(query, cancellationToken);
+        var models = new List<UserLikedModelListItemDto>();
+        foreach (var model in result.Models)
+        {
+            model.ThumbnailUrl = await thumbnailUrlResolver.ResolveAsync(
+                model.Id,
+                model.Privacy,
+                model.ThumbnailUrl,
+                cancellationToken);
+            models.Add(model);
+        }
+
+        result.Models = models;
+        return result;
     }
 }

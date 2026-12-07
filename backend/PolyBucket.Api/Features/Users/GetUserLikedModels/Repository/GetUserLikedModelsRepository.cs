@@ -79,6 +79,7 @@ public class GetUserLikedModelsRepository(PolyBucketDbContext dbContext) : IGetU
             AIGenerated = x.model.AIGenerated,
             WIP = x.model.WIP,
             NSFW = x.model.NSFW,
+            Privacy = x.model.Privacy,
             Author = new LikedModelAuthorDto
             {
                 Id = x.author.Id,

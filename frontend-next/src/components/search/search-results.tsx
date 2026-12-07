@@ -12,7 +12,7 @@ import type { SearchResult } from "@/lib/services/searchService";
 import { SearchType } from "@/lib/services/searchService";
 import { Skeleton } from "@/components/ui/glass/skeleton";
 import type { ModelWithReactions } from "@/lib/types/modelReactions";
-import { formatNumber } from "@/lib/utils/modelUtils";
+import { formatNumber, resolveModelThumbnailSrc } from "@/lib/utils/modelUtils";
 import { formatDate } from "@/lib/utils/format";
 import { useUserLocale } from "@/lib/locale/user-locale";
 
@@ -89,15 +89,16 @@ function UserResultCard({ result }: { result: SearchResult }) {
 
 function CollectionResultCard({ result }: { result: SearchResult }) {
   const { timeZone } = useUserLocale();
+  const thumbnailUrl = resolveModelThumbnailSrc(result.thumbnailUrl) ?? result.thumbnailUrl;
   return (
     <Link href={`/collections/${result.id}`}>
       <Card
         variant="glass"
         className="flex cursor-pointer flex-row items-center gap-4 border-white/20 px-4 py-4 transition-[transform,background-color] duration-200 hover:scale-[1.01] hover:bg-white/10"
       >
-        {result.thumbnailUrl ? (
+        {thumbnailUrl ? (
           <img
-            src={result.thumbnailUrl}
+            src={thumbnailUrl}
             alt=""
             className="h-12 w-12 shrink-0 rounded-lg object-cover outline outline-1 -outline-offset-1 outline-white/10"
           />

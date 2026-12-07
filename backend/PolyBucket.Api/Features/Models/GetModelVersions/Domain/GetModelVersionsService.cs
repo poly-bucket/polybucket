@@ -6,6 +6,7 @@ using PolyBucket.Database.Entities.Models.Enums;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Models.Common;
 using Microsoft.AspNetCore.Http;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.Models.GetModelVersions.Repository;
 using PolyBucket.Api.Features.SystemSettings.Services;
 
@@ -16,7 +17,8 @@ public class GetModelVersionsService(
     IPermissionService permissionService,
     IStorageService storageService,
     ISiteModelVersioningPolicy versioningPolicy,
-    IHttpContextAccessor httpContextAccessor) : IGetModelVersionsService
+    IHttpContextAccessor httpContextAccessor,
+    IThumbnailUrlResolver thumbnailUrlResolver) : IGetModelVersionsService
 {
     private static readonly TimeSpan PresignedUrlLifetime = TimeSpan.FromHours(1);
 
@@ -49,7 +51,11 @@ public class GetModelVersionsService(
 
             if (!string.IsNullOrEmpty(version.ThumbnailUrl))
             {
-                version.ThumbnailUrl = await storageService.GetPresignedUrlAsync(version.ThumbnailUrl, PresignedUrlLifetime, cancellationToken);
+                version.ThumbnailUrl = await thumbnailUrlResolver.ResolveAsync(
+                    modelId,
+                    access.Privacy,
+                    version.ThumbnailUrl,
+                    cancellationToken);
             }
 
             foreach (var file in version.Files.Where(f => !string.IsNullOrEmpty(f.Path)))

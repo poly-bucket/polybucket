@@ -6,6 +6,7 @@ import type { CollectionCardData } from "./collection-card";
 import { Button } from "@/components/primitives/button";
 import { Skeleton } from "@/components/ui/glass/skeleton";
 import { cn } from "@/lib/utils";
+import { resolveModelThumbnailSrc } from "@/lib/utils/modelUtils";
 
 export const SIDEBAR_STORAGE_KEY = "collectionsSidebarCollapsed";
 
@@ -83,7 +84,7 @@ export function CollectionsBar({
                 <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white/10">
                   {c.thumbnailUrl ? (
                     <img
-                      src={c.thumbnailUrl}
+                      src={resolveModelThumbnailSrc(c.thumbnailUrl) ?? c.thumbnailUrl}
                       alt=""
                       className="size-full object-cover outline outline-1 -outline-offset-1 outline-white/10"
                     />

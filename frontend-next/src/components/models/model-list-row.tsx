@@ -6,7 +6,7 @@ import { Heart, Download, MessageCircle, ThumbsDown } from "lucide-react";
 import type { ModelWithReactions } from "@/lib/types/modelReactions";
 import { Skeleton } from "@/components/ui/glass/skeleton";
 import { cn } from "@/lib/utils";
-import { isImageUrl } from "@/lib/utils/modelUtils";
+import { resolveModelThumbnailSrc } from "@/lib/utils/modelUtils";
 import { ModelStamps } from "@/components/models/model-stamps";
 import { shortLicense } from "@/components/models/model-card-meta";
 import type { ModelCardSize } from "@/lib/layout/model-browse-layout";
@@ -45,7 +45,7 @@ interface ModelListRowProps {
 
 export function ModelListRow({ model, onClick, className, size = "medium" }: ModelListRowProps) {
   const styles = ROW_SIZE[size] ?? ROW_SIZE.medium;
-  const thumbnailUrl = isImageUrl(model.thumbnailUrl) ? model.thumbnailUrl : undefined;
+  const thumbnailUrl = resolveModelThumbnailSrc(model.thumbnailUrl);
   const authorName = model.author?.username ?? "Unknown";
   const totalLikes = model.likes ?? 0;
   const totalDislikes = model.dislikes ?? 0;

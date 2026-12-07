@@ -1,6 +1,7 @@
 using MediatR;
 using PolyBucket.Api.Features.Collections.GetCollectionById.Http;
 using PolyBucket.Api.Features.Collections.GetCollectionById.Repository;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.Collections.Domain.Enums;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
@@ -13,12 +14,11 @@ namespace PolyBucket.Api.Features.Collections.GetCollectionById.Domain
     public class GetCollectionByIdQueryHandler(
         ICollectionRepository repository,
         IHttpContextAccessor httpContextAccessor,
-        IStorageService storageService) : IRequestHandler<GetCollectionByIdQuery, GetCollectionByIdResult>
+        IThumbnailUrlResolver thumbnailUrlResolver) : IRequestHandler<GetCollectionByIdQuery, GetCollectionByIdResult>
     {
         private readonly ICollectionRepository _repository = repository;
         private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
-        private readonly IStorageService _storageService = storageService;
-        private static readonly TimeSpan ThumbnailUrlLifetime = TimeSpan.FromHours(1);
+        private readonly IThumbnailUrlResolver _thumbnailUrlResolver = thumbnailUrlResolver;
 
         public async Task<GetCollectionByIdResult> Handle(GetCollectionByIdQuery request, CancellationToken cancellationToken)
         {
@@ -45,29 +45,36 @@ namespace PolyBucket.Api.Features.Collections.GetCollectionById.Domain
             }
 
             var dto = GetCollectionByIdMapper.ToDto(collection);
-            await PresignModelThumbnailsAsync(dto, cancellationToken);
+            await ResolveModelThumbnailsAsync(collection, dto, cancellationToken);
             return GetCollectionByIdResult.Success(dto);
         }
 
-        private async Task PresignModelThumbnailsAsync(GetCollectionByIdResponseDto dto, CancellationToken cancellationToken)
+        private async Task ResolveModelThumbnailsAsync(
+            Collection collection,
+            GetCollectionByIdResponseDto dto,
+            CancellationToken cancellationToken)
         {
             foreach (var item in dto.CollectionModels)
             {
-                var thumbnailUrl = item.Model?.ThumbnailUrl;
-                if (string.IsNullOrWhiteSpace(thumbnailUrl) || IsAbsoluteHttpUrl(thumbnailUrl))
+                if (item.Model == null)
                 {
                     continue;
                 }
 
-                item.Model!.ThumbnailUrl = await _storageService.GetPresignedUrlAsync(
-                    thumbnailUrl,
-                    ThumbnailUrlLifetime,
+                var source = collection.CollectionModels
+                    .FirstOrDefault(entry => entry.ModelId == item.ModelId)
+                    ?.Model;
+                if (source == null)
+                {
+                    continue;
+                }
+
+                item.Model.ThumbnailUrl = await _thumbnailUrlResolver.ResolveAsync(
+                    source.Id,
+                    source.Privacy,
+                    source.ThumbnailUrl,
                     cancellationToken);
             }
         }
-
-        private static bool IsAbsoluteHttpUrl(string value) =>
-            value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
     }
 } 

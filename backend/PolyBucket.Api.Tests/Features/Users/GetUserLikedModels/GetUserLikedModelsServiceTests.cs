@@ -6,6 +6,7 @@ using Moq;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Database.Entities.Models;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.Users.GetUserLikedModels.Domain;
 using PolyBucket.Api.Features.Users.GetUserLikedModels.Repository;
 using Shouldly;
@@ -50,7 +51,8 @@ public class GetUserLikedModelsServiceTests : IDisposable
             .Callback<GetUserLikedModelsQuery, CancellationToken>((q, _) => capturedQuery = q)
             .ReturnsAsync(new GetUserLikedModelsResult());
 
-        var service = new GetUserLikedModelsService(_mockRepository.Object, _context);
+        var thumbnails = new Mock<IThumbnailUrlResolver>();
+        var service = new GetUserLikedModelsService(_mockRepository.Object, _context, thumbnails.Object);
 
         await service.GetUserLikedModelsAsync(new GetUserLikedModelsQuery
         {

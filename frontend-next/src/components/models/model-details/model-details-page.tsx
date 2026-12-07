@@ -9,7 +9,7 @@ import { useModelDetailTabs, PluginBoundary } from "@/lib/plugins";
 import { ApiClientFactory } from "@/lib/api/clientFactory";
 import { fetchModelById } from "@/lib/services/modelsService";
 import { getApiConfig } from "@/lib/api/config";
-import { isMarkdownFile, isImageUrl } from "@/lib/utils/modelUtils";
+import { isMarkdownFile, resolveModelThumbnailSrc } from "@/lib/utils/modelUtils";
 import type { ModelFile } from "@/lib/api/client";
 import { applyModelReaction, type ModelWithReactions } from "@/lib/types/modelReactions";
 import {
@@ -55,11 +55,12 @@ export function buildCarouselItems(model: ModelWithReactions): CarouselItem[] {
   const items: CarouselItem[] = [];
   const baseUrl = getApiConfig().baseUrl;
 
-  if (isImageUrl(model.thumbnailUrl)) {
+  const thumbnailUrl = resolveModelThumbnailSrc(model.thumbnailUrl);
+  if (thumbnailUrl) {
     items.push({
       id: "thumbnail",
       type: "image",
-      url: model.thumbnailUrl,
+      url: thumbnailUrl,
     });
   }
 

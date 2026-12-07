@@ -13,6 +13,18 @@ public static class MinioStorageOperations
             .WithSSL(settings.UseSSL)
             .Build();
 
+    public static IMinioClient CreateSigningClient(StorageSettings settings)
+    {
+        var endpoint = settings.ExternalEndpoint ?? settings.Endpoint;
+        var port = settings.ExternalPort ?? settings.Port;
+        var useSsl = settings.ExternalUseSSL ?? settings.UseSSL;
+        return new MinioClient()
+            .WithEndpoint(endpoint, port)
+            .WithCredentials(settings.AccessKey, settings.SecretKey)
+            .WithSSL(useSsl)
+            .Build();
+    }
+
     public static async Task EnsureBucketExistsAsync(
         IMinioClient client,
         string bucketName,

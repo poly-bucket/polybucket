@@ -6,7 +6,7 @@ import { Download, Eye, Heart } from "lucide-react";
 import type { ModelWithReactions } from "@/lib/types/modelReactions";
 import { Skeleton } from "@/components/ui/glass/skeleton";
 import { cn } from "@/lib/utils";
-import { formatNumber, isImageUrl } from "@/lib/utils/modelUtils";
+import { formatNumber, resolveModelThumbnailSrc } from "@/lib/utils/modelUtils";
 import type { ModelCardSize } from "@/lib/layout/model-browse-layout";
 import {
   modelCardShellClass,
@@ -29,31 +29,7 @@ interface ModelCardProps {
 
 export function ModelCard({ model, onClick, className, size = "medium" }: ModelCardProps) {
   const sizeStyles = modelCardSizeClasses(size);
-  const thumbnailUrl = isImageUrl(model.thumbnailUrl)
-    ? model.thumbnailUrl
-    : undefined;
-  // #region agent log
-  if (typeof window !== "undefined" && window.location.pathname.startsWith("/profile")) {
-    const raw = model.thumbnailUrl ?? null;
-    fetch("http://127.0.0.1:7425/ingest/0e4469e7-8733-4f5f-86f7-c22a81b7a59f", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "2c9bd1" },
-      body: JSON.stringify({
-        sessionId: "2c9bd1",
-        runId: "pre-fix",
-        hypothesisId: "A-E",
-        location: "model-card.tsx:ModelCard",
-        message: "card thumbnail accept",
-        data: {
-          name: model.name,
-          accepted: Boolean(thumbnailUrl),
-          kind: !raw ? "empty" : raw.startsWith("http://") || raw.startsWith("https://") ? "absolute" : "object-key",
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-  }
-  // #endregion
+  const thumbnailUrl = resolveModelThumbnailSrc(model.thumbnailUrl);
   const authorName = model.author?.username ?? "Unknown";
   const license = shortLicense(model.license);
   const age = formatModelAge(model.createdAt);

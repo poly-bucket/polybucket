@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PolyBucket.Database.Entities.Models.Enums;
 
 namespace PolyBucket.Api.Features.Users.GetUserLikedModels.Domain;
 
@@ -38,6 +39,7 @@ public class UserLikedModelListItemDto
     public bool AIGenerated { get; set; }
     public bool WIP { get; set; }
     public bool NSFW { get; set; }
+    public PrivacySettings Privacy { get; set; }
     public LikedModelAuthorDto Author { get; set; } = new();
 }
 

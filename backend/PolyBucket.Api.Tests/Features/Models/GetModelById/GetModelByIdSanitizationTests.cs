@@ -10,6 +10,7 @@ using PolyBucket.Database.Entities.Models.Enums;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Models.GetModelById.Domain;
 using PolyBucket.Api.Features.Models.GetModelById.Repository;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using Shouldly;
 using Xunit;
@@ -24,6 +25,7 @@ namespace PolyBucket.Api.Tests.Features.Models.GetModelById
         private readonly Mock<IHttpContextAccessor> _mockHttpContextAccessor;
         private readonly Mock<IStorageService> _mockStorage;
         private readonly Mock<ISiteModelVersioningPolicy> _mockVersioningPolicy;
+        private readonly Mock<IThumbnailUrlResolver> _mockThumbnails;
         private readonly GetModelByIdQueryHandler _handler;
 
         public GetModelByIdSanitizationTests()
@@ -37,13 +39,18 @@ namespace PolyBucket.Api.Tests.Features.Models.GetModelById
             _mockVersioningPolicy
                 .Setup(v => v.IsModelVersioningEnabledAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
+            _mockThumbnails = new Mock<IThumbnailUrlResolver>();
+            _mockThumbnails
+                .Setup(t => t.ResolveAsync(It.IsAny<Guid>(), It.IsAny<PrivacySettings>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Guid _, PrivacySettings _, string? url, CancellationToken _) => url);
             _handler = new GetModelByIdQueryHandler(
                 _mockRepository.Object,
                 _mockLogger.Object,
                 _mockPermissionService.Object,
                 _mockHttpContextAccessor.Object,
                 _mockStorage.Object,
-                _mockVersioningPolicy.Object);
+                _mockVersioningPolicy.Object,
+                _mockThumbnails.Object);
         }
 
         [Fact(DisplayName = "When getting a public model, the handler returns the author without leaking credentials or other sensitive account data.")]

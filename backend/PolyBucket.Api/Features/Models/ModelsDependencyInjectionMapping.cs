@@ -173,6 +173,9 @@ public static class ModelsDependencyInjectionMapping
         services.AddTransient<RemoveModelDislike.Repository.IRemoveModelDislikeRepository, RemoveModelDislike.Repository.RemoveModelDislikeRepository>();
         services.AddScoped<GenerateCustomThumbnail.Domain.IGenerateCustomThumbnailService, GenerateCustomThumbnail.Domain.GenerateCustomThumbnailService>();
         services.AddTransient<GenerateCustomThumbnail.Repository.IGenerateCustomThumbnailRepository, GenerateCustomThumbnail.Repository.GenerateCustomThumbnailRepository>();
+        services.AddScoped<GetModelThumbnail.Domain.IThumbnailUrlResolver, GetModelThumbnail.Domain.ThumbnailUrlResolver>();
+        services.AddScoped<GetModelThumbnail.Domain.IGetModelThumbnailService, GetModelThumbnail.Domain.GetModelThumbnailService>();
+        services.AddTransient<GetModelThumbnail.Repository.IGetModelThumbnailRepository, GetModelThumbnail.Repository.GetModelThumbnailRepository>();
 
         return services;
     }
