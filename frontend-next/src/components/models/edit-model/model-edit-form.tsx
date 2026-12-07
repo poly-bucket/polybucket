@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef, type CSSProperties } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -36,6 +36,37 @@ import { X } from "lucide-react";
 
 type EditModelFormData = ModelMetadataFormValues;
 
+const LICENSE_OPTIONS: { value: LicenseTypes; label: string }[] = [
+  { value: LicenseTypes.MIT, label: "MIT License — anyone can use, change, and share" },
+  { value: LicenseTypes.GPLv3, label: "GPL v3 — shared copies stay under GPL" },
+  { value: LicenseTypes.Apache2, label: "Apache 2.0 — use and change, with a patent grant" },
+  { value: LicenseTypes.CCBy4, label: "CC BY 4.0 — use and share if you give credit" },
+  { value: LicenseTypes.CCBySA4, label: "CC BY-SA 4.0 — credit, and keep the same license" },
+  { value: LicenseTypes.CCByND4, label: "CC BY-ND 4.0 — share with credit, without changes" },
+  { value: LicenseTypes.CCByNC4, label: "CC BY-NC 4.0 — credit, and not for sale" },
+  { value: LicenseTypes.CCByNCSA4, label: "CC BY-NC-SA 4.0 — credit, same license, not for sale" },
+  { value: LicenseTypes.CCByNCND4, label: "CC BY-NC-ND 4.0 — credit, no changes, not for sale" },
+  { value: LicenseTypes.BSD, label: "BSD License — use and share with the license notice" },
+];
+
+const MODEL_PROPERTIES = [
+  { name: "aiGenerated" as const, label: "AI Generated", hint: "Shown on the listing" },
+  { name: "wip" as const, label: "Work in Progress", hint: "Marks the model unfinished" },
+  { name: "nsfw" as const, label: "NSFW", hint: "Hidden from safe feeds" },
+  { name: "isRemix" as const, label: "Remix of another model", hint: "Credit the model this one is based on" },
+];
+
+function sameMembers(left: string[], right: string[]) {
+  if (left.length !== right.length) return false;
+  const a = [...left].sort();
+  const b = [...right].sort();
+  return a.every((value, index) => value === b[index]);
+}
+
+function namesFrom(items: { name?: string | null }[] | null | undefined) {
+  return items?.map((item) => item.name ?? "").filter(Boolean) ?? [];
+}
+
 interface ModelEditFormProps {
   model: ModelWithReactions;
   onSave: (model: ModelWithReactions) => void;
@@ -49,12 +80,13 @@ export function ModelEditForm({
   onCancel,
   onDirtyChange,
 }: ModelEditFormProps) {
-  const [categories, setCategories] = useState<string[]>(
-    () => model.categories?.map((c) => c.name ?? "").filter(Boolean) ?? []
+  const initialCategories = useMemo(
+    () => namesFrom(model.categories),
+    [model.categories]
   );
-  const [tags, setTags] = useState<string[]>(
-    () => model.tags?.map((t) => t.name ?? "").filter(Boolean) ?? []
-  );
+  const initialTags = useMemo(() => namesFrom(model.tags), [model.tags]);
+  const [categories, setCategories] = useState<string[]>(initialCategories);
+  const [tags, setTags] = useState<string[]>(initialTags);
   const [newTag, setNewTag] = useState("");
   const [metadataRules, setMetadataRules] =
     useState<ModelMetadataRules>(defaultModelMetadataRules);
@@ -101,9 +133,17 @@ export function ModelEditForm({
     void trigger();
   }, [metadataRules, trigger]);
 
+  const metadataDirty =
+    !sameMembers(categories, initialCategories) || !sameMembers(tags, initialTags);
+  const canSave = isDirty || metadataDirty;
+
   useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
+    onDirtyChange?.(canSave);
+  }, [canSave, onDirtyChange]);
+
+  useEffect(() => {
+    return () => onDirtyChange?.(false);
+  }, [onDirtyChange]);
 
   const isRemix = watch("isRemix");
 
@@ -213,19 +253,30 @@ export function ModelEditForm({
     }
   };
 
+  const categoryCountLabel =
+    categories.length === 0
+      ? "None selected"
+      : categories.length === 1
+        ? "1 selected"
+        : `${categories.length} selected`;
+
+  const properties = MODEL_PROPERTIES.filter(
+    (property) => property.name !== "isRemix" || metadataRules.allowModelRemixing
+  );
+
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="space-y-6 py-4"
+      className="flex min-h-0 flex-1 flex-col"
       aria-busy={isSubmitting}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-        <SettingsField label="Model Title" error={errors.name?.message}>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">
+        <SettingsField label="Model title" error={errors.name?.message}>
           <Input
             {...register("name")}
             variant="glass"
             placeholder="Enter model title"
-            className="w-full"
+            className="w-full focus-visible:scale-100"
             aria-invalid={!!errors.name}
           />
         </SettingsField>
@@ -253,148 +304,161 @@ export function ModelEditForm({
             )}
           />
         </SettingsField>
-      </div>
 
-      <SettingsField label="Description" error={errors.description?.message}>
-        <Textarea
-          {...register("description")}
-          variant="glass"
-          placeholder="Describe your model..."
-          rows={4}
-          className="w-full resize-none"
-          aria-invalid={!!errors.description}
-        />
-      </SettingsField>
-
-      <SettingsField label="License" error={errors.license?.message}>
-        <Controller
-          name="license"
-          control={control}
-          render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger variant="glass" className="w-full">
-                <SelectValue placeholder="Select license" />
-              </SelectTrigger>
-              <SelectContent variant="glass">
-                {Object.entries(LicenseTypes).map(([key, value]) => (
-                  <SelectItem key={value} value={value}>
-                    {value}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        />
-      </SettingsField>
-
-      <div>
-        <label className="block text-sm font-medium text-white mb-2">Categories</label>
-        <div className="flex flex-wrap gap-2" role="list">
-          {MODEL_CATEGORIES.map((category) => (
-            <button
-              key={category}
-              type="button"
-              role="listitem"
-              onClick={() => handleCategoryToggle(category)}
-              className={cn(
-                "px-3 py-1.5 rounded-full text-sm border transition-colors min-h-[32px]",
-                categories.includes(category)
-                  ? "bg-primary border-primary text-primary-foreground"
-                  : "bg-transparent border-white/20 text-white/80 hover:border-white/40"
-              )}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-white mb-2">Tags</label>
-        <div className="flex flex-wrap gap-2 mb-2" role="list" aria-live="polite">
-          {tags.map((tag) => (
-            <span
-              key={tag}
-              role="listitem"
-              className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-white/20 text-white"
-            >
-              {tag}
-              <button
-                type="button"
-                onClick={() => handleRemoveTag(tag)}
-                className="ml-2 text-white/80 hover:text-white"
-                aria-label={`Remove tag ${tag}`}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </span>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <Input
-            type="text"
-            value={newTag}
-            onChange={(e) => setNewTag(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddTag())}
+        <SettingsField label="Description" error={errors.description?.message}>
+          <Textarea
+            {...register("description")}
             variant="glass"
-            placeholder="Add a tag..."
-            className="flex-1"
-          />
-          <Button type="button" variant="glass" onClick={handleAddTag}>
-            Add
-          </Button>
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-white mb-3">Model Properties</label>
-        <div className="space-y-3">
-          {(
-            [
-              { name: "aiGenerated" as const, label: "AI Generated" },
-              { name: "wip" as const, label: "Work in Progress" },
-              { name: "nsfw" as const, label: "NSFW (Not Safe for Work)" },
-              ...(metadataRules.allowModelRemixing
-                ? [{ name: "isRemix" as const, label: "Remix of Another Model" }]
-                : []),
-            ] as const
-          ).map(({ name, label }) => (
-            <div key={name} className="flex items-center gap-3">
-              <Controller
-                name={name}
-                control={control}
-                render={({ field }) => (
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                )}
-              />
-              <span className="text-sm text-white/80">{label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {metadataRules.allowModelRemixing && isRemix && (
-        <SettingsField label="Original Model URL" error={errors.remixUrl?.message}>
-          <Input
-            {...register("remixUrl")}
-            variant="glass"
-            type="url"
-            placeholder="https://..."
-            className="w-full"
-            aria-invalid={!!errors.remixUrl}
+            placeholder="Describe your model..."
+            rows={6}
+            className="min-h-32 w-full resize-y overflow-y-auto"
+            style={{ fieldSizing: "fixed", maxHeight: "16rem" } as CSSProperties}
+            aria-invalid={!!errors.description}
           />
         </SettingsField>
-      )}
 
-      <div className="flex justify-end gap-4 pt-6 border-t border-white/10">
+        <SettingsField label="License" error={errors.license?.message}>
+          <Controller
+            name="license"
+            control={control}
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger variant="glass" className="w-full">
+                  <SelectValue placeholder="Select license" />
+                </SelectTrigger>
+                <SelectContent variant="glass" className="max-w-[var(--radix-select-trigger-width)]">
+                  {LICENSE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value} className="whitespace-normal">
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+        </SettingsField>
+
+        <div className="border-b border-white/10 py-3">
+          <p className="mb-2 text-sm font-medium text-white">
+            Categories
+            <span className="ml-2 font-normal text-white/50">· {categoryCountLabel}</span>
+          </p>
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label={`Categories, ${categoryCountLabel}`}
+          >
+            {MODEL_CATEGORIES.map((category) => {
+              const selected = categories.includes(category);
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => handleCategoryToggle(category)}
+                  className={cn(
+                    "min-h-[32px] rounded-full border px-3 py-1.5 text-sm transition-colors",
+                    selected
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-white/20 bg-transparent text-white/80 hover:border-white/40"
+                  )}
+                >
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="border-b border-white/10 py-3">
+          <p className="mb-2 text-sm font-medium text-white">Tags</p>
+          <div className="mb-2 flex flex-wrap gap-2" role="list" aria-live="polite">
+            {tags.map((tag) => (
+              <span
+                key={tag}
+                role="listitem"
+                className="inline-flex items-center rounded-full bg-white/20 px-3 py-1 text-sm text-white"
+              >
+                {tag}
+                <button
+                  type="button"
+                  onClick={() => handleRemoveTag(tag)}
+                  className="ml-2 text-white/80 hover:text-white"
+                  aria-label={`Remove tag ${tag}`}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="relative">
+            <Input
+              type="text"
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddTag())}
+              variant="glass"
+              placeholder="Add a tag..."
+              className="w-full pr-16 focus-visible:scale-100"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              className="absolute top-1/2 right-1 h-7 -translate-y-1/2 px-2 text-white/80 hover:bg-white/10 hover:text-white"
+              onClick={handleAddTag}
+              disabled={!newTag.trim()}
+            >
+              Add
+            </Button>
+          </div>
+        </div>
+
+        <div className="py-3">
+          <p className="mb-3 text-sm font-medium text-white">Model properties</p>
+          <div className="space-y-4">
+            {properties.map(({ name, label, hint }) => (
+              <div key={name} className="flex items-start gap-3">
+                <Controller
+                  name={name}
+                  control={control}
+                  render={({ field }) => (
+                    <Switch
+                      id={`model-property-${name}`}
+                      className="mt-0.5"
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  )}
+                />
+                <label htmlFor={`model-property-${name}`} className="cursor-pointer">
+                  <span className="block text-sm text-white">{label}</span>
+                  <span className="block text-xs text-white/55">{hint}</span>
+                </label>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {metadataRules.allowModelRemixing && isRemix && (
+          <SettingsField label="Original model URL" error={errors.remixUrl?.message}>
+            <Input
+              {...register("remixUrl")}
+              variant="glass"
+              type="url"
+              placeholder="https://..."
+              className="w-full focus-visible:scale-100"
+              aria-invalid={!!errors.remixUrl}
+            />
+          </SettingsField>
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/10 bg-black/20 px-5 py-3">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
           Cancel
         </Button>
-        <Button type="submit" variant="glass" disabled={isSubmitting}>
-          {isSubmitting ? "Saving..." : "Save Changes"}
+        <Button type="submit" variant="default" disabled={!canSave || isSubmitting}>
+          {isSubmitting ? "Saving..." : "Save changes"}
         </Button>
       </div>
     </form>

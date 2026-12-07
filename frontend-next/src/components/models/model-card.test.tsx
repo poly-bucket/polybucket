@@ -36,14 +36,48 @@ describe("ModelCard", () => {
 
     render(<ModelCard model={model} />);
 
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Test Model" })).not.toBeInTheDocument();
     expect(screen.getByText("Test Model")).toBeInTheDocument();
   });
 
   it("renders the placeholder when there is no thumbnail", () => {
     render(<ModelCard model={baseModel} />);
 
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Test Model" })).not.toBeInTheDocument();
+  });
+
+  it("shows inspection stamps, license, file mark, and views when the model has them", () => {
+    const model = {
+      ...baseModel,
+      wip: true,
+      aiGenerated: true,
+      nsfw: true,
+      isRemix: true,
+      license: "MIT",
+      views: 24,
+      createdAt: new Date("2020-01-01"),
+      files: [{ name: "bracket.stl" }, { name: "bracket-v2.stl" }],
+    } as unknown as Model;
+
+    render(<ModelCard model={model} />);
+
+    expect(screen.getByText("WIP")).toBeInTheDocument();
+    expect(screen.getByText("AI")).toBeInTheDocument();
+    expect(screen.getByText("NSFW")).toBeInTheDocument();
+    expect(screen.getByText("Remix")).toBeInTheDocument();
+    expect(screen.getByText("MIT")).toBeInTheDocument();
+    expect(screen.getByText("STL · 2")).toBeInTheDocument();
+    expect(screen.getByTitle("Views")).toHaveTextContent("24");
+  });
+
+  it("hides stamps and views when those fields are absent", () => {
+    render(<ModelCard model={baseModel} />);
+
+    expect(screen.queryByText("WIP")).not.toBeInTheDocument();
+    expect(screen.queryByText("AI")).not.toBeInTheDocument();
+    expect(screen.queryByText("NSFW")).not.toBeInTheDocument();
+    expect(screen.queryByText("Remix")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Views")).not.toBeInTheDocument();
   });
 
   it("applies small size shell classes when size is small", () => {

@@ -47,16 +47,17 @@ interface ModelVersionManagerProps {
   model: ModelWithReactions;
   onCreateVersion: () => void;
   onCancel: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function ModelVersionManager({
   model,
   onCreateVersion,
   onCancel,
+  onDirtyChange,
 }: ModelVersionManagerProps) {
-  const [versionName, setVersionName] = useState(
-    `${model.name ?? "Model"} v${(model.versions?.length ?? 0) + 1}`
-  );
+  const defaultVersionName = `${model.name ?? "Model"} v${(model.versions?.length ?? 0) + 1}`;
+  const [versionName, setVersionName] = useState(defaultVersionName);
   const [versionNotes, setVersionNotes] = useState("");
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [selectedThumbnailFileId, setSelectedThumbnailFileId] = useState<string | null>(null);
@@ -108,6 +109,18 @@ export function ModelVersionManager({
   }, []);
 
   const versionCount = model.versions?.length ?? 0;
+  const draftDirty =
+    versionName !== defaultVersionName ||
+    versionNotes.trim().length > 0 ||
+    uploadedFiles.length > 0;
+
+  useEffect(() => {
+    onDirtyChange?.(draftDirty);
+  }, [draftDirty, onDirtyChange]);
+
+  useEffect(() => {
+    return () => onDirtyChange?.(false);
+  }, [onDirtyChange]);
   const canAddMore = uploadedFiles.length < maxFilesPerUpload;
   const has3DFile = uploadedFiles.some(
     (fileItem) =>
@@ -242,22 +255,18 @@ export function ModelVersionManager({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 py-4">
+    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4">
       <Card variant="glass" className="border-white/20">
         <CardContent className="pt-6">
-          <div className="space-y-1 mb-4">
-            <h3 className="text-lg font-semibold text-white">
-              {model.name ?? "Untitled Model"}
-            </h3>
-            <p className="text-sm text-white/60">
-              Current: v{versionCount} · Creating: v{versionCount + 1}
-            </p>
-          </div>
+          <p className="mb-4 text-sm text-white/70">
+            Current: v{versionCount} · Creating: v{versionCount + 1}
+          </p>
 
           <div className="grid grid-cols-1 gap-4">
             <div>
               <label htmlFor="version-name" className="block text-sm font-medium text-white mb-2">
-                Version Name *
+                Version name
               </label>
               <Input
                 id="version-name"
@@ -271,7 +280,7 @@ export function ModelVersionManager({
             </div>
             <div>
               <label htmlFor="version-notes" className="block text-sm font-medium text-white mb-2">
-                Version Notes
+                Version notes
               </label>
               <Textarea
                 id="version-notes"
@@ -289,12 +298,12 @@ export function ModelVersionManager({
       </Card>
 
       <div className="rounded-lg border border-white/20 bg-white/5 p-3 text-sm text-white/70">
-        Version notes, files, and thumbnail are persisted. Bill of materials and print settings are managed in Edit Versions and remain local-only for now.
+        Version notes, files, and the thumbnail are saved with the version. Bill of materials and print settings stay on this device until you edit versions.
       </div>
 
       <div>
         <label className="block text-sm font-medium text-white mb-2">
-          Files for New Version *
+          Files for this version
         </label>
         <FileDropZone
           onFilesSelected={handleFilesSelected}
@@ -351,16 +360,17 @@ export function ModelVersionManager({
         />
       )}
 
-      <div className="flex justify-end gap-4 pt-6 border-t border-white/10">
+      </div>
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/10 bg-black/20 px-5 py-3">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
           Cancel
         </Button>
         <Button
           type="submit"
-          variant="glass"
+          variant="default"
           disabled={isSubmitting || !versionName.trim() || !has3DFile}
         >
-          {isSubmitting ? "Creating Version..." : "Create Version"}
+          {isSubmitting ? "Creating version..." : "Create version"}
         </Button>
       </div>
     </form>

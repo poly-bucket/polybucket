@@ -98,7 +98,7 @@ describe("ModelEditForm", () => {
     await user.type(screen.getByPlaceholderText("Add a tag..."), "newtag");
     await user.click(screen.getByRole("button", { name: "Add" }));
     await user.click(screen.getByRole("button", { name: "Remove tag old" }));
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(addTag).toHaveBeenCalledWith("model-1", "newtag");
@@ -110,5 +110,24 @@ describe("ModelEditForm", () => {
     expect(toast.error).toHaveBeenCalledWith("Some category updates failed (1)");
     expect(getModelById).toHaveBeenCalledWith("model-1");
     expect(onSave).toHaveBeenCalled();
+  });
+
+  it("Arrange: unchanged model; Act: read the form; Assert: save stays off until the listing changes", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ModelEditForm model={model} onSave={vi.fn()} onCancel={vi.fn()} />
+    );
+
+    const save = screen.getByRole("button", { name: "Save changes" });
+    expect(save).toBeDisabled();
+    expect(screen.getByText(/1 selected/)).toBeInTheDocument();
+    expect(screen.getByText("MIT License — anyone can use, change, and share")).toBeInTheDocument();
+    expect(screen.getByText("Shown on the listing")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: /AI Generated/ })).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("Enter model title"), "!");
+
+    expect(save).toBeEnabled();
   });
 });

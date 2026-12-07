@@ -133,8 +133,8 @@ export function ModelQueueTab({
       </ModelReviewLedger>
 
       <Dialog open={rejectTarget != null} onOpenChange={(open) => !open && setRejectTarget(null)}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent variant="glass">
+          <DialogHeader className="text-left">
             <DialogTitle>Reject model</DialogTitle>
             <DialogDescription>
               Reject &quot;{rejectNameRef.current}&quot;. The author sees this reason.
@@ -146,6 +146,7 @@ export function ModelQueueTab({
             placeholder="What should the author fix?"
             aria-label="Reason"
             rows={4}
+            className="min-h-24 border-white/25 bg-black/80 text-white shadow-none placeholder:text-white/60 focus-visible:border-white/50 dark:bg-black/80"
           />
           <DialogFooter>
             <Button type="button" variant="outline" className="h-10 motion-reduce:active:scale-100" onClick={() => setRejectTarget(null)}>

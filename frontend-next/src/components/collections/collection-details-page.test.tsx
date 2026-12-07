@@ -61,6 +61,20 @@ describe("CollectionDetailsPage", () => {
     vi.mocked(collectionsService.getCollectionById).mockResolvedValue(mockCollection as never);
   });
 
+  it("shows the owner avatar to the left of the byline", async () => {
+    // Arrange
+    render(<CollectionDetailsPage />, {
+      mockAuth: { user: { id: "user-1", email: "alice@test.com", username: "alice", accessToken: "x" } },
+    });
+
+    // Act
+    const byline = await screen.findByRole("link", { name: /by alice/i });
+
+    // Assert
+    const avatar = screen.getByRole("img", { name: "alice's avatar" });
+    expect(byline.firstElementChild).toBe(avatar);
+  });
+
   it("shows loading skeleton initially then collection content", async () => {
     render(<CollectionDetailsPage />, {
       mockAuth: { user: { id: "user-1", email: "alice@test.com", username: "alice", accessToken: "x" } },

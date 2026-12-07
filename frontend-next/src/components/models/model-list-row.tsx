@@ -7,6 +7,8 @@ import type { ModelWithReactions } from "@/lib/types/modelReactions";
 import { Skeleton } from "@/components/ui/glass/skeleton";
 import { cn } from "@/lib/utils";
 import { isImageUrl } from "@/lib/utils/modelUtils";
+import { ModelStamps } from "@/components/models/model-stamps";
+import { shortLicense } from "@/components/models/model-card-meta";
 import type { ModelCardSize } from "@/lib/layout/model-browse-layout";
 
 function formatNumber(num: number | undefined): string {
@@ -49,12 +51,13 @@ export function ModelListRow({ model, onClick, className, size = "medium" }: Mod
   const totalDislikes = model.dislikes ?? 0;
   const downloads = model.downloads ?? 0;
   const commentsCount = model.comments?.length ?? 0;
+  const license = shortLicense(model.license);
 
   const content = (
     <Card
       variant="glass"
       className={cn(
-        "group flex w-full flex-row items-center border-white/20 py-0 transition-all duration-200 hover:border-white/30",
+        "group flex w-full flex-row items-center border-white/20 py-0 transition-[border-color] duration-200 hover:border-white/30",
         styles.row,
         className
       )}
@@ -84,11 +87,15 @@ export function ModelListRow({ model, onClick, className, size = "medium" }: Mod
           </div>
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col justify-center">
-        <h3 className={cn("truncate font-semibold text-white", styles.title)}>
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+        <h3 className={cn("truncate font-semibold tracking-tight text-white", styles.title)}>
           {model.name ?? "Untitled Model"}
         </h3>
-        <p className="truncate text-xs text-white/60">by {authorName}</p>
+        <p className="truncate text-xs text-white/60">
+          by {authorName}
+          {license ? <span className="text-white/40"> · {license}</span> : null}
+        </p>
+        <ModelStamps model={model} />
       </div>
       <div className="hidden shrink-0 items-center gap-3 text-xs text-white/60 sm:flex">
         <span className="flex items-center gap-1">

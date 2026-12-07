@@ -41,7 +41,7 @@ import { ModelDetailsSidebar } from "./model-details-sidebar";
 import { ModelDetailsFiles } from "./model-details-files";
 import { DeleteModelDialog } from "./delete-model-dialog";
 import { ModelComments } from "./model-comments";
-import { EditModelModal } from "../edit-model/edit-model-modal";
+import { EditModelSheet } from "../edit-model/edit-model-sheet";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/primitives/card";
 import { Button } from "@/components/primitives/button";
 import { ModelDetailsPageSkeleton } from "@/components/ui/skeletons";
@@ -622,7 +622,7 @@ export function ModelDetailsPage() {
         onConfirm={handleDelete}
       />
 
-      <EditModelModal
+      <EditModelSheet
         model={model}
         open={showEditModal}
         onOpenChange={setShowEditModal}

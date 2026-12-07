@@ -33,7 +33,7 @@ export function modelCardSizeClasses(size: ModelCardSize = "medium") {
 export function modelCardShellClass(size: ModelCardSize | undefined, className?: string) {
   const { shell } = modelCardSizeClasses(size ?? "medium");
   return cn(
-    "group flex cursor-pointer flex-col overflow-hidden transition-[transform,box-shadow] duration-200 active:scale-[0.98]",
+    "group flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl outline-none transition-[transform,box-shadow] duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/80 motion-reduce:transition-none motion-reduce:active:scale-100",
     shell,
     className
   );
@@ -41,5 +41,5 @@ export function modelCardShellClass(size: ModelCardSize | undefined, className?:
 
 export function modelCardSkeletonShellClass(size: ModelCardSize | undefined) {
   const { shell } = modelCardSizeClasses(size ?? "medium");
-  return cn("flex flex-col overflow-hidden border-white/20 py-0", shell);
+  return cn("flex flex-col gap-0 overflow-hidden border-white/15 py-0", shell);
 }

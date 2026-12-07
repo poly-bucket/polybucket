@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCollectionDetailTabs, PluginBoundary } from "@/lib/plugins";
 import { collectionsService, type Collection } from "@/lib/services/collectionsService";
 import { resolvedImageSrcFromAvatarField } from "@/lib/avatar/minidenticon";
+import { UserAvatar } from "@/components/layout/user-avatar";
 import { ModelCardSkeleton } from "@/components/models/model-card";
 import { Skeleton } from "@/components/ui/glass/skeleton";
 import { CollectionDetailProvider } from "@/contexts/CollectionDetailContext";
@@ -228,8 +229,16 @@ export function CollectionDetailsPage() {
               {owner && (
                 <Link
                   href={`/profile/${owner.id ?? owner.username}`}
-                  className="text-white/60 hover:text-white/90"
+                  className="inline-flex items-center gap-1.5 text-white/60 hover:text-white/90"
                 >
+                  <UserAvatar
+                    userId={owner.id}
+                    username={owner.username}
+                    profilePictureUrl={owner.profilePictureUrl}
+                    avatar={owner.avatar}
+                    size="sm"
+                    className="size-5 outline outline-1 -outline-offset-1 outline-white/10"
+                  />
                   by {owner.username}
                 </Link>
               )}

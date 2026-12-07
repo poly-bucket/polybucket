@@ -186,18 +186,20 @@ export function VersionEditor({
 
   if (versions.length === 0) {
     return (
-      <Card variant="glass" className="border-white/20">
-        <CardContent className="py-12 text-center">
-          <FileText className="mx-auto h-12 w-12 text-white/40 mb-4" />
-          <h3 className="text-lg font-medium text-white mb-2">No Versions Available</h3>
-          <p className="text-white/60 mb-6">
-            This model doesn&apos;t have any versions yet. Create one from the New Version tab.
-          </p>
-          <Button variant="outline" onClick={onCancel}>
-            Close
-          </Button>
-        </CardContent>
-      </Card>
+      <div className="flex flex-1 items-center px-5 py-8">
+        <Card variant="glass" className="w-full border-white/20">
+          <CardContent className="py-12 text-center">
+            <FileText className="mx-auto h-12 w-12 text-white/40 mb-4" />
+            <h3 className="text-lg font-medium text-white mb-2">No versions yet</h3>
+            <p className="text-white/60 mb-6">
+              This model doesn&apos;t have any versions yet. Create one from New version.
+            </p>
+            <Button variant="outline" onClick={onCancel}>
+              Close
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
@@ -212,7 +214,8 @@ export function VersionEditor({
   }
 
   return (
-    <div className="space-y-6 py-4">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4">
       <div>
         <label className="block text-sm font-medium text-white mb-2">
           {readOnly ? "Select Version" : "Select Version to Edit"}
@@ -349,7 +352,8 @@ export function VersionEditor({
         </TabsContent>
       </Tabs>
 
-      <div className="flex justify-end pt-6 border-t border-white/10">
+      </div>
+      <div className="flex shrink-0 items-center justify-end border-t border-white/10 bg-black/20 px-5 py-3">
         <Button variant="outline" onClick={onCancel}>
           Close
         </Button>
