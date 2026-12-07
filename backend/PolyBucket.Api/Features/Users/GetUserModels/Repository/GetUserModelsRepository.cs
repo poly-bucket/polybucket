@@ -96,6 +96,38 @@ public class GetUserModelsRepository(PolyBucketDbContext dbContext) : IGetUserMo
             Privacy = m.Privacy
         }).ToList();
 
+        // #region agent log
+        try
+        {
+            var sample = userModels.Take(6).Select(m =>
+            {
+                var raw = m.ThumbnailUrl;
+                var path = string.IsNullOrEmpty(raw) ? "" : raw.Split('?')[0];
+                var ext = path.Contains('.') ? path[(path.LastIndexOf('.') + 1)..].ToLowerInvariant() : "";
+                var kind = string.IsNullOrEmpty(raw)
+                    ? "empty"
+                    : raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        ? "absolute"
+                        : "object-key";
+                return new { name = m.Name, kind, ext, hasQuery = raw != null && raw.Contains('?') };
+            });
+            var line = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                sessionId = "2c9bd1",
+                runId = "pre-fix",
+                hypothesisId = "A-C",
+                location = "GetUserModelsRepository.cs:GetUserPublicModelsAsync",
+                message = "stored thumbnail uri shape",
+                data = sample,
+                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            });
+            System.IO.File.AppendAllText("/home/dodecuplet/git/polybucket/.cursor/debug-2c9bd1.log", line + "\n");
+        }
+        catch
+        {
+        }
+        // #endregion
+
         return new GetUserModelsResult
         {
             Models = userModels,

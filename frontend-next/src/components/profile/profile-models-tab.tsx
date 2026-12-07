@@ -12,6 +12,7 @@ import { SimplePagination } from "@/components/collections/simple-pagination";
 import { fetchUserModels } from "@/lib/services/userProfileService";
 import type { Model } from "@/lib/api/client";
 import type { UserModelListItemDto } from "@/lib/api/client";
+import { isImageUrl } from "@/lib/utils/modelUtils";
 import { ProfileTabToolbar } from "./profile-tab-toolbar";
 import { ProfileEmptyState } from "./profile-empty-state";
 
@@ -63,7 +64,38 @@ export function ProfileModelsTab({
         PAGE_SIZE,
         debouncedSearch || undefined
       );
-      setModels(response.models ?? []);
+      const loaded = response.models ?? [];
+      // #region agent log
+      fetch("http://127.0.0.1:7425/ingest/0e4469e7-8733-4f5f-86f7-c22a81b7a59f", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "2c9bd1" },
+        body: JSON.stringify({
+          sessionId: "2c9bd1",
+          runId: "pre-fix",
+          hypothesisId: "A-D",
+          location: "profile-models-tab.tsx:loadModels",
+          message: "profile model thumbnail decision",
+          data: {
+            count: loaded.length,
+            samples: loaded.slice(0, 6).map((model) => {
+              const raw = model.thumbnailUrl ?? null;
+              const path = raw?.split("?")[0] ?? "";
+              const mapped = mapToModel(model, profileUsername).thumbnailUrl ?? null;
+              return {
+                name: model.name,
+                kind: !raw ? "empty" : raw.startsWith("http://") || raw.startsWith("https://") ? "absolute" : "object-key",
+                ext: path.includes(".") ? path.slice(path.lastIndexOf(".") + 1).toLowerCase() : "",
+                hasQuery: Boolean(raw?.includes("?")),
+                isImage: isImageUrl(raw),
+                mappedMatchesRaw: mapped === raw,
+              };
+            }),
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
+      setModels(loaded);
       setTotalPages(response.totalPages ?? 1);
       setTotalCount(response.totalCount ?? 0);
     } catch (err) {
