@@ -2,6 +2,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using PolyBucket.Api.Features.Users.GetUserLikedModels.Domain;
 using Shouldly;
@@ -12,6 +13,12 @@ namespace PolyBucket.Api.Tests.Features.Users.GetUserLikedModels;
 [Collection("TestCollection")]
 public class GetUserLikedModelsIntegrationTests : BaseIntegrationTest
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
     public GetUserLikedModelsIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
     }
@@ -33,10 +40,7 @@ public class GetUserLikedModelsIntegrationTests : BaseIntegrationTest
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var content = await response.Content.ReadAsStringAsync();
-        var result = JsonSerializer.Deserialize<GetUserLikedModelsResult>(content, new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        });
+        var result = JsonSerializer.Deserialize<GetUserLikedModelsResult>(content, JsonOptions);
 
         result.ShouldNotBeNull();
         result!.Models.Count().ShouldBe(1);
@@ -60,10 +64,7 @@ public class GetUserLikedModelsIntegrationTests : BaseIntegrationTest
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var content = await response.Content.ReadAsStringAsync();
-        var result = JsonSerializer.Deserialize<GetUserLikedModelsResult>(content, new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        });
+        var result = JsonSerializer.Deserialize<GetUserLikedModelsResult>(content, JsonOptions);
 
         result.ShouldNotBeNull();
         result!.Models.Count().ShouldBe(1);
