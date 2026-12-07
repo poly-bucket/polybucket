@@ -15,6 +15,12 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    return [
+      { source: "/apple-touch-icon.png", destination: "/brand/apple-touch-icon.png" },
+      { source: "/apple-touch-icon-precomposed.png", destination: "/brand/apple-touch-icon.png" },
+    ];
+  },
   async redirects() {
     return [
       { source: "/upload-model", destination: "/models/upload", permanent: true },
