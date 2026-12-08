@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Moq;
-using PolyBucket.Api.Features.Federation.GetCatalog.Http;
+using PolyBucket.Api.Features.Federation.GetCatalogChanges.Http;
 using PolyBucket.Api.Features.Federation.GetCatalogChanges.Domain;
 using PolyBucket.Api.Features.Federation.GetCatalogChanges.Repository;
 using PolyBucket.Api.Features.Federation.Services;
@@ -49,7 +49,14 @@ public class GetCatalogChangesServiceTests
             .Options;
         using var context = new PolyBucketDbContext(options);
         var since = DateTime.UtcNow.AddHours(-2);
-        var author = new User { Id = Guid.NewGuid(), Username = "bob", Email = "bob@example.com" };
+        var author = new User
+        {
+            Id = Guid.NewGuid(),
+            Username = "bob",
+            Email = "bob@example.com",
+            PasswordHash = "x",
+            Salt = "x"
+        };
         context.Users.Add(author);
 
         context.Models.AddRange(

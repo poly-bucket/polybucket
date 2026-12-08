@@ -52,7 +52,14 @@ public class GetCatalogServiceTests
             .Options;
         using var context = new PolyBucketDbContext(options);
 
-        var author = new User { Id = Guid.NewGuid(), Username = "alice", Email = "alice@example.com" };
+        var author = new User
+        {
+            Id = Guid.NewGuid(),
+            Username = "alice",
+            Email = "alice@example.com",
+            PasswordHash = "x",
+            Salt = "x"
+        };
         context.Users.Add(author);
 
         var publicModelId = Guid.NewGuid();
