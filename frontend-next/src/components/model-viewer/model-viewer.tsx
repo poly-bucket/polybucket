@@ -9,19 +9,42 @@ import React, {
   startTransition,
   type ComponentProps,
 } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
 import { PreviewPanelSkeleton } from "@/components/ui/skeletons";
+import {
+  disposeThreeObject,
+  hasDrawableGeometry,
+  parse3MFProject,
+  type Parsed3MFProject,
+  type ThreeMFPlateInfo,
+} from "./parse-3mf-project";
+import {
+  DEFAULT_BUILD_VOLUME,
+  fitCameraToBox,
+  placeOnPlate,
+  type BuildVolume,
+  type PlatePlacement,
+} from "./place-on-plate";
+
+const VIEWER_VERTICAL_FOV = 50;
 
 interface ModelViewerProps {
   file: File;
   fileName: string;
   autoRotate?: boolean;
+  buildVolume?: BuildVolume;
   onResetCamera?: () => void;
+}
+
+interface ViewerPlate {
+  width: number;
+  depth: number;
+  center: [number, number, number];
 }
 
 type ViewerMode = "solid" | "wireframe";
@@ -30,8 +53,8 @@ const STLModel = React.memo(
   ({
     fileData,
     renderSettings,
-    autoRotate,
-    onBoundingBoxCalculated,
+    buildVolume,
+    onPlaced,
   }: {
     fileData: ArrayBuffer | Blob;
     renderSettings: {
@@ -40,44 +63,11 @@ const STLModel = React.memo(
       metalness: number;
       roughness: number;
     };
-    autoRotate: boolean;
-    onBoundingBoxCalculated?: (boundingBox: THREE.Box3) => void;
+    buildVolume: BuildVolume;
+    onPlaced?: (placement: PlatePlacement) => void;
   }) => {
-    const meshRef = useRef<THREE.Mesh>(null);
-    const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
+    const [model, setModel] = useState<THREE.Group | null>(null);
     const invalidate = useThree((s) => s.invalidate);
-
-    useEffect(() => {
-      const loadSTL = async () => {
-        try {
-          const loader = new STLLoader();
-          const arrayBuffer =
-            fileData instanceof Blob ? await fileData.arrayBuffer() : fileData;
-          const geom = loader.parse(arrayBuffer);
-          startTransition(() => {
-            setGeometry(geom);
-            if (onBoundingBoxCalculated) {
-              geom.computeBoundingBox();
-              const boundingBox = geom.boundingBox!.clone();
-              onBoundingBoxCalculated(boundingBox);
-            }
-          });
-        } catch (error) {
-          console.error("Error loading STL:", error);
-        }
-      };
-      loadSTL();
-    }, [fileData, onBoundingBoxCalculated]);
-
-    useEffect(() => {
-      return () => {
-        if (geometry) geometry.dispose();
-      };
-    }, [geometry]);
-
-    useEffect(() => {
-      if (geometry) invalidate();
-    }, [geometry, invalidate]);
 
     const material = useMemo(
       () =>
@@ -94,37 +84,79 @@ const STLModel = React.memo(
         renderSettings.roughness,
       ]
     );
+    const materialRef = useRef(material);
+    materialRef.current = material;
 
-    useFrame(() => {
-      if (meshRef.current && autoRotate) {
-        meshRef.current.rotation.y += 0.005;
-      }
-    });
+    useEffect(() => {
+      let cancelled = false;
+      let placement: PlatePlacement | null = null;
+      const loadSTL = async () => {
+        try {
+          const loader = new STLLoader();
+          const arrayBuffer =
+            fileData instanceof Blob ? await fileData.arrayBuffer() : fileData;
+          const geom = loader.parse(arrayBuffer);
+          const mesh = new THREE.Mesh(geom, materialRef.current);
+          placement = placeOnPlate(mesh, {
+            upright: true,
+            preserveLayout: false,
+            buildVolume,
+          });
+          if (cancelled) {
+            geom.dispose();
+            return;
+          }
+          startTransition(() => {
+            setModel(placement!.wrapper);
+            onPlaced?.(placement!);
+          });
+        } catch (error) {
+          console.error("Error loading STL:", error);
+        }
+      };
+      loadSTL();
+      return () => {
+        cancelled = true;
+        if (placement) {
+          placement.wrapper.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) obj.geometry?.dispose();
+          });
+        }
+      };
+    }, [fileData, buildVolume, onPlaced]);
+
+    useEffect(() => {
+      if (!model) return;
+      model.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) obj.material = material;
+      });
+      invalidate();
+    }, [model, material, invalidate]);
 
     useEffect(() => {
       return () => material.dispose();
     }, [material]);
 
-    if (!geometry) return null;
-    return <mesh ref={meshRef} geometry={geometry} material={material} />;
+    if (!model) return null;
+    return <primitive object={model} />;
   }
 );
 
 const GLTFModel = React.memo(
   ({
     fileData,
-    autoRotate,
-    onBoundingBoxCalculated,
+    buildVolume,
+    onPlaced,
   }: {
     fileData: ArrayBuffer | Blob;
-    autoRotate: boolean;
-    onBoundingBoxCalculated?: (boundingBox: THREE.Box3) => void;
+    buildVolume: BuildVolume;
+    onPlaced?: (placement: PlatePlacement) => void;
   }) => {
     const [scene, setScene] = useState<THREE.Group | null>(null);
-    const meshRef = useRef<THREE.Group>(null);
     const invalidate = useThree((s) => s.invalidate);
 
     useEffect(() => {
+      let cancelled = false;
       const loadGLTF = async () => {
         try {
           const loader = new GLTFLoader();
@@ -133,95 +165,264 @@ const GLTFModel = React.memo(
           const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
             loader.parse(arrayBuffer, "", resolve, reject);
           });
+          if (cancelled) {
+            disposeThreeObject(gltf.scene);
+            return;
+          }
+          const placement = placeOnPlate(gltf.scene, {
+            upright: false,
+            preserveLayout: false,
+            buildVolume,
+          });
           startTransition(() => {
-            setScene(gltf.scene);
-            if (onBoundingBoxCalculated) {
-              const boundingBox = new THREE.Box3().setFromObject(gltf.scene);
-              onBoundingBoxCalculated(boundingBox);
-            }
+            setScene(placement.wrapper);
+            onPlaced?.(placement);
           });
         } catch (error) {
           console.error("Error loading GLTF:", error);
         }
       };
       loadGLTF();
-    }, [fileData, onBoundingBoxCalculated]);
+      return () => {
+        cancelled = true;
+      };
+    }, [fileData, buildVolume, onPlaced]);
 
     useEffect(() => {
       if (scene) invalidate();
     }, [scene, invalidate]);
 
-    useFrame(() => {
-      if (meshRef.current && autoRotate) {
-        meshRef.current.rotation.y += 0.005;
-      }
-    });
+    useEffect(() => {
+      return () => {
+        if (scene) disposeThreeObject(scene);
+      };
+    }, [scene]);
 
     if (!scene) return null;
-    return <primitive ref={meshRef} object={scene} />;
+    return <primitive object={scene} />;
   }
 );
 
-const ThreeMFModel = React.memo(
-  ({
+function restoreOriginalMaterials(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.userData.__originalMaterial) {
+      obj.material = obj.userData.__originalMaterial;
+      delete obj.userData.__originalMaterial;
+    }
+  });
+}
+
+const ThreeMFModel = React.memo(function ThreeMFModel({
     fileData,
-    autoRotate,
-    onBoundingBoxCalculated,
+    renderSettings,
+    hasCustomColor,
+    selectedPlateId,
+    buildVolume,
+    onPlaced,
+    onPlatesChange,
+    onError,
   }: {
     fileData: ArrayBuffer | Blob;
-    autoRotate: boolean;
-    onBoundingBoxCalculated?: (boundingBox: THREE.Box3) => void;
-  }) => {
+    renderSettings: {
+      viewMode: ViewerMode;
+      color: string;
+      metalness: number;
+      roughness: number;
+    };
+    hasCustomColor: boolean;
+    selectedPlateId: number | null;
+    buildVolume: BuildVolume;
+    onPlaced?: (placement: PlatePlacement) => void;
+    onPlatesChange?: (plates: ThreeMFPlateInfo[]) => void;
+    onError?: (error: string | null) => void;
+  }) {
     const [scene, setScene] = useState<THREE.Group | null>(null);
-    const meshRef = useRef<THREE.Group>(null);
+    const projectRef = useRef<Parsed3MFProject | null>(null);
+    const appliedPlateIdRef = useRef<number | null>(null);
+    const overrideMaterialRef = useRef<THREE.MeshStandardMaterial | null>(null);
     const invalidate = useThree((s) => s.invalidate);
 
     useEffect(() => {
+      let cancelled = false;
       const load3MF = async () => {
         let blobUrl: string | null = null;
         try {
-          const loader = new ThreeMFLoader();
+          onError?.(null);
           const arrayBuffer =
             fileData instanceof Blob ? await fileData.arrayBuffer() : fileData;
-          let group: THREE.Group;
+          if (cancelled) return;
+
+          let coreGroup: THREE.Group | null = null;
           try {
-            group = loader.parse(arrayBuffer);
-          } catch {
-            const blob = new Blob([arrayBuffer], { type: "model/3mf" });
-            blobUrl = URL.createObjectURL(blob);
-            group = await loader.loadAsync(blobUrl);
-          }
-          if (!group || !(group instanceof THREE.Group)) {
-            throw new Error("Invalid 3MF group");
-          }
-          startTransition(() => {
-            setScene(group);
-            if (onBoundingBoxCalculated) {
-              const boundingBox = new THREE.Box3().setFromObject(group);
-              onBoundingBoxCalculated(boundingBox);
+            const loader = new ThreeMFLoader();
+            let parsed: THREE.Group;
+            try {
+              parsed = loader.parse(arrayBuffer);
+            } catch {
+              const blob = new Blob([arrayBuffer], { type: "model/3mf" });
+              blobUrl = URL.createObjectURL(blob);
+              parsed = await loader.loadAsync(blobUrl);
             }
+            if (parsed instanceof THREE.Group && hasDrawableGeometry(parsed)) {
+              coreGroup = parsed;
+            } else if (parsed instanceof THREE.Group) {
+              disposeThreeObject(parsed);
+            }
+          } catch {
+            coreGroup = null;
+          } finally {
+            if (blobUrl) {
+              URL.revokeObjectURL(blobUrl);
+              blobUrl = null;
+            }
+          }
+
+          if (cancelled) {
+            if (coreGroup) disposeThreeObject(coreGroup);
+            return;
+          }
+
+          if (coreGroup) {
+            projectRef.current = null;
+            appliedPlateIdRef.current = null;
+            const placement = placeOnPlate(coreGroup, {
+              upright: true,
+              preserveLayout: false,
+              buildVolume,
+            });
+            onPlatesChange?.([]);
+            startTransition(() => {
+              setScene(placement.wrapper);
+              onPlaced?.(placement);
+            });
+            return;
+          }
+
+          const project = await parse3MFProject(arrayBuffer);
+          if (cancelled) {
+            disposeThreeObject(project.group);
+            return;
+          }
+
+          projectRef.current = project;
+          appliedPlateIdRef.current = null;
+          const placement = placeOnPlate(project.group, {
+            upright: true,
+            preserveLayout: project.hasBuildLayout,
+            buildVolume,
+          });
+          onPlatesChange?.(project.plates);
+          startTransition(() => {
+            setScene(placement.wrapper);
+            onPlaced?.(placement);
           });
         } catch (error) {
-          console.error("Error loading 3MF:", error);
+          if (cancelled) return;
+          projectRef.current = null;
+          appliedPlateIdRef.current = null;
+          onPlatesChange?.([]);
+          setScene(null);
+          const message =
+            error instanceof Error && error.message
+              ? error.message
+              : "Failed to load 3MF model.";
+          onError?.(message);
         } finally {
           if (blobUrl) URL.revokeObjectURL(blobUrl);
         }
       };
       load3MF();
-    }, [fileData, onBoundingBoxCalculated]);
+      return () => {
+        cancelled = true;
+      };
+    }, [fileData, buildVolume, onPlaced, onPlatesChange, onError]);
 
     useEffect(() => {
-      if (scene) invalidate();
-    }, [scene, invalidate]);
+      const project = projectRef.current;
+      if (!project) return;
+      if (appliedPlateIdRef.current === selectedPlateId) return;
 
-    useFrame(() => {
-      if (meshRef.current && autoRotate) {
-        meshRef.current.rotation.y += 0.005;
+      appliedPlateIdRef.current = selectedPlateId;
+      const plateGroup = project.buildGroup(selectedPlateId);
+      const placement = placeOnPlate(plateGroup, {
+        upright: true,
+        preserveLayout: project.hasBuildLayout,
+        buildVolume,
+      });
+      startTransition(() => {
+        setScene(placement.wrapper);
+        onPlaced?.(placement);
+      });
+    }, [selectedPlateId, buildVolume, onPlaced]);
+
+    useEffect(() => {
+      return () => {
+        if (scene) {
+          restoreOriginalMaterials(scene);
+          disposeThreeObject(scene);
+        }
+      };
+    }, [scene]);
+
+    useEffect(() => {
+      return () => {
+        overrideMaterialRef.current?.dispose();
+        overrideMaterialRef.current = null;
+      };
+    }, []);
+
+    useEffect(() => {
+      if (!scene) return;
+      const isWireframe = renderSettings.viewMode === "wireframe";
+
+      if (hasCustomColor) {
+        if (!overrideMaterialRef.current) {
+          overrideMaterialRef.current = new THREE.MeshStandardMaterial();
+        }
+        const overrideMat = overrideMaterialRef.current;
+        overrideMat.color.set(renderSettings.color);
+        overrideMat.metalness = renderSettings.metalness;
+        overrideMat.roughness = renderSettings.roughness;
+        overrideMat.wireframe = isWireframe;
+        overrideMat.needsUpdate = true;
+
+        scene.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            if (!obj.userData.__originalMaterial) {
+              obj.userData.__originalMaterial = obj.material;
+            }
+            obj.material = overrideMat;
+          }
+        });
+      } else {
+        scene.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            if (obj.userData.__originalMaterial) {
+              obj.material = obj.userData.__originalMaterial;
+            }
+            const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const mat of materials) {
+              if (mat && "wireframe" in mat) {
+                (mat as THREE.MeshStandardMaterial).wireframe = isWireframe;
+              }
+            }
+          }
+        });
       }
-    });
+
+      invalidate();
+    }, [
+      scene,
+      hasCustomColor,
+      renderSettings.viewMode,
+      renderSettings.color,
+      renderSettings.metalness,
+      renderSettings.roughness,
+      invalidate,
+    ]);
 
     if (!scene) return null;
-    return <primitive ref={meshRef} object={scene} />;
+    return <primitive object={scene} />;
   }
 );
 
@@ -241,30 +442,62 @@ function OrbitControlsWithInvalidate(
 
 function CameraController({
   cameraSettings,
-  resetCamera,
+  fitVersion,
 }: {
   cameraSettings: {
     position: [number, number, number];
     minDistance: number;
     maxDistance: number;
     target: [number, number, number];
+    near: number;
+    far: number;
   };
-  resetCamera?: boolean;
+  fitVersion: number;
 }) {
-  const { camera, invalidate } = useThree();
-  const [hasSetInitialPosition, setHasSetInitialPosition] = useState(false);
+  const { camera, controls, invalidate } = useThree();
+  const appliedVersionRef = useRef(-1);
 
   useEffect(() => {
-    if (!hasSetInitialPosition || resetCamera) {
-      camera.position.set(...cameraSettings.position);
-      camera.lookAt(...cameraSettings.target);
-      camera.updateMatrixWorld();
-      setHasSetInitialPosition(true);
-      invalidate();
+    if (appliedVersionRef.current === fitVersion) return;
+    camera.position.set(...cameraSettings.position);
+    camera.near = cameraSettings.near;
+    camera.far = cameraSettings.far;
+    camera.updateProjectionMatrix();
+    camera.lookAt(...cameraSettings.target);
+    camera.updateMatrixWorld();
+    const orbit = controls as { target?: THREE.Vector3; update?: () => void } | null;
+    if (orbit?.target) {
+      orbit.target.set(...cameraSettings.target);
+      orbit.update?.();
     }
-  }, [camera, cameraSettings.position, cameraSettings.target, resetCamera, hasSetInitialPosition, invalidate]);
+    appliedVersionRef.current = fitVersion;
+    invalidate();
+  }, [camera, controls, cameraSettings, fitVersion, invalidate]);
 
   return null;
+}
+
+function ViewportAspect({ onAspect }: { onAspect: (aspect: number) => void }) {
+  const width = useThree((s) => s.size.width);
+  const height = useThree((s) => s.size.height);
+  useEffect(() => {
+    onAspect(width / Math.max(height, 1));
+  }, [width, height, onAspect]);
+  return null;
+}
+
+function BuildPlate({ plate }: { plate: ViewerPlate }) {
+  const gridSize = Math.max(plate.width, plate.depth);
+  const divisions = Math.max(2, Math.round(gridSize / 16));
+  return (
+    <group position={[plate.center[0], -0.5, plate.center[2]]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[plate.width, plate.depth]} />
+        <meshBasicMaterial color="#c5c8ce" transparent opacity={0.28} side={THREE.DoubleSide} />
+      </mesh>
+      <gridHelper args={[gridSize, divisions, "#8b909a", "#5c616a"]} position={[0, 0.02, 0]} />
+    </group>
+  );
 }
 
 function getFileExtension(fileName: string): string {
@@ -277,6 +510,7 @@ export default function ModelViewer({
   file,
   fileName,
   autoRotate = false,
+  buildVolume = DEFAULT_BUILD_VOLUME,
   onResetCamera,
 }: ModelViewerProps) {
   const [fileData, setFileData] = useState<ArrayBuffer | null>(null);
@@ -290,15 +524,23 @@ export default function ModelViewer({
     minDistance: 2,
     maxDistance: 2000,
     target: [0, 0, 0] as [number, number, number],
+    near: 0.1,
+    far: 5000,
   });
+  const [plate, setPlate] = useState<ViewerPlate | null>(null);
+  const aspectRef = useRef(1);
   const [lastBoundingBox, setLastBoundingBox] = useState<THREE.Box3 | null>(null);
-  const [shouldResetCamera, setShouldResetCamera] = useState(false);
+  const [cameraFitVersion, setCameraFitVersion] = useState(0);
   const [renderSettings, setRenderSettings] = useState({
     viewMode: "solid" as ViewerMode,
     color: "#888888",
     metalness: 0.5,
     roughness: 0.5,
   });
+  const [hasCustomColor, setHasCustomColor] = useState(false);
+  const [plates, setPlates] = useState<ThreeMFPlateInfo[]>([]);
+  const [selectedPlateId, setSelectedPlateId] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [lightSettings, setLightSettings] = useState({
     angle: 27,
     height: 10,
@@ -316,54 +558,69 @@ export default function ModelViewer({
   );
 
   useEffect(() => {
-    file.arrayBuffer().then((buf) => setFileData(buf));
+    let cancelled = false;
+    setPlates([]);
+    setSelectedPlateId(null);
+    setPlate(null);
+    setLoadError(null);
+    setHasCustomColor(false);
+    file.arrayBuffer().then((buf) => {
+      if (!cancelled) {
+        setFileData(buf);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [file]);
 
   const calculateCameraPosition = useCallback((boundingBox: THREE.Box3) => {
-    const size = boundingBox.getSize(new THREE.Vector3());
-    const center = boundingBox.getCenter(new THREE.Vector3());
-    const maxDimension = Math.max(size.x, size.y, size.z, 1);
-    const optimalDistance = maxDimension * 2.5;
-    const clampedDistance = Math.max(optimalDistance, 1);
-    const minDistance = Math.max(maxDimension * 0.3, 0.5);
-    const maxDistance = Math.max(clampedDistance * 6, 100);
-    const cameraPosition: [number, number, number] = [
-      center.x,
-      center.y,
-      center.z + clampedDistance,
-    ];
-    const newTarget = [center.x, center.y, center.z] as [number, number, number];
+    const fit = fitCameraToBox(boundingBox, aspectRef.current, VIEWER_VERTICAL_FOV);
     setCameraSettings((prev) => {
       if (
-        prev.position[0] === cameraPosition[0] &&
-        prev.position[1] === cameraPosition[1] &&
-        prev.position[2] === cameraPosition[2] &&
-        prev.minDistance === minDistance &&
-        prev.maxDistance === maxDistance &&
-        prev.target[0] === newTarget[0] &&
-        prev.target[1] === newTarget[1] &&
-        prev.target[2] === newTarget[2]
+        prev.position[0] === fit.position[0] &&
+        prev.position[1] === fit.position[1] &&
+        prev.position[2] === fit.position[2] &&
+        prev.minDistance === fit.minDistance &&
+        prev.maxDistance === fit.maxDistance &&
+        prev.target[0] === fit.target[0] &&
+        prev.target[1] === fit.target[1] &&
+        prev.target[2] === fit.target[2] &&
+        prev.near === fit.near &&
+        prev.far === fit.far
       ) {
         return prev;
       }
-      return {
-        position: cameraPosition,
-        minDistance,
-        maxDistance,
-        target: newTarget,
-      };
+      return fit;
     });
   }, []);
 
-  const handleBoundingBoxCalculated = useCallback(
-    (boundingBox: THREE.Box3) => {
+  const handleAspect = useCallback((aspect: number) => {
+    aspectRef.current = aspect;
+  }, []);
+
+  const handlePlaced = useCallback(
+    (placement: PlatePlacement) => {
+      setPlate({
+        width: placement.plate.width,
+        depth: placement.plate.depth,
+        center: [
+          placement.plate.center.x,
+          placement.plate.center.y,
+          placement.plate.center.z,
+        ],
+      });
       setLastBoundingBox((prev) => {
+        const boundingBox = placement.boundingBox;
         if (prev?.min.equals(boundingBox.min) && prev?.max.equals(boundingBox.max)) {
           return prev;
         }
         return boundingBox.clone();
       });
-      startTransition(() => calculateCameraPosition(boundingBox));
+      startTransition(() => {
+        calculateCameraPosition(placement.boundingBox);
+        setCameraFitVersion((prev) => prev + 1);
+      });
     },
     [calculateCameraPosition]
   );
@@ -371,11 +628,19 @@ export default function ModelViewer({
   const handleResetCamera = useCallback(() => {
     if (lastBoundingBox) {
       calculateCameraPosition(lastBoundingBox);
-      setShouldResetCamera(true);
-      setTimeout(() => setShouldResetCamera(false), 100);
+      setCameraFitVersion((prev) => prev + 1);
     }
     onResetCamera?.();
   }, [lastBoundingBox, calculateCameraPosition, onResetCamera]);
+
+  const handlePlatesChange = useCallback((nextPlates: ThreeMFPlateInfo[]) => {
+    setPlates(nextPlates);
+    setSelectedPlateId(null);
+  }, []);
+
+  const handleLoadError = useCallback((message: string | null) => {
+    setLoadError(message);
+  }, []);
 
   const ext = getFileExtension(fileName);
   const isSTL = ext === "stl";
@@ -431,12 +696,13 @@ export default function ModelViewer({
                 <input
                   type="color"
                   value={renderSettings.color}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setHasCustomColor(true);
                     setRenderSettings((prev) => ({
                       ...prev,
                       color: e.target.value,
-                    }))
-                  }
+                    }));
+                  }}
                   className="h-9 w-full cursor-pointer rounded border border-white/15 bg-white/5 p-1"
                 />
               </label>
@@ -553,8 +819,56 @@ export default function ModelViewer({
         </div>
       )}
 
+      {is3MF && plates.length > 1 && !loadError && (
+        <div
+          className="absolute bottom-2 left-2 right-2 z-20 flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Build plates"
+        >
+          <button
+            type="button"
+            aria-pressed={selectedPlateId === null}
+            onClick={() => setSelectedPlateId(null)}
+            className={`rounded px-2.5 py-1 text-xs font-medium backdrop-blur transition-colors ${
+              selectedPlateId === null
+                ? "bg-white text-black"
+                : "bg-black/55 text-white/85 ring-1 ring-white/15 hover:bg-white/20"
+            }`}
+          >
+            All
+          </button>
+          {plates.map((plate) => (
+            <button
+              key={plate.id}
+              type="button"
+              aria-pressed={selectedPlateId === plate.id}
+              onClick={() => setSelectedPlateId(plate.id)}
+              className={`rounded px-2.5 py-1 text-xs font-medium backdrop-blur transition-colors ${
+                selectedPlateId === plate.id
+                  ? "bg-white text-black"
+                  : "bg-black/55 text-white/85 ring-1 ring-white/15 hover:bg-white/20"
+              }`}
+            >
+              {plate.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {loadError && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-10 flex items-center justify-center p-4"
+        >
+          <div className="max-w-md rounded-lg border border-white/15 bg-black/70 px-4 py-3 text-center text-sm text-white/90 backdrop-blur">
+            <p className="font-medium text-white">Unable to display 3D model</p>
+            <p className="mt-1 text-xs text-white/70">{loadError}</p>
+          </div>
+        </div>
+      )}
+
       <Canvas
-        camera={{ position: cameraSettings.position, fov: 50 }}
+        camera={{ position: cameraSettings.position, fov: VIEWER_VERTICAL_FOV }}
         frameloop={autoRotateState ? "always" : "demand"}
         dpr={Math.min(window.devicePixelRatio, 2)}
         gl={{
@@ -566,35 +880,45 @@ export default function ModelViewer({
         }}
         style={{ background: "transparent" }}
       >
+        <ViewportAspect onAspect={handleAspect} />
         <CameraController
           cameraSettings={cameraSettings}
-          resetCamera={shouldResetCamera}
+          fitVersion={cameraFitVersion}
         />
         <ambientLight intensity={0.5} />
         <directionalLight position={directionalLightPosition} intensity={1} />
+        {plate && <BuildPlate plate={plate} />}
         {isSTL && (
           <STLModel
             fileData={fileData}
             renderSettings={renderSettings}
-            autoRotate={autoRotateState}
-            onBoundingBoxCalculated={handleBoundingBoxCalculated}
+            buildVolume={buildVolume}
+            onPlaced={handlePlaced}
           />
         )}
         {isGLTF && (
           <GLTFModel
             fileData={fileData}
-            autoRotate={autoRotateState}
-            onBoundingBoxCalculated={handleBoundingBoxCalculated}
+            buildVolume={buildVolume}
+            onPlaced={handlePlaced}
           />
         )}
         {is3MF && (
           <ThreeMFModel
             fileData={fileData}
-            autoRotate={autoRotateState}
-            onBoundingBoxCalculated={handleBoundingBoxCalculated}
+            renderSettings={renderSettings}
+            hasCustomColor={hasCustomColor}
+            selectedPlateId={selectedPlateId}
+            buildVolume={buildVolume}
+            onPlaced={handlePlaced}
+            onPlatesChange={handlePlatesChange}
+            onError={handleLoadError}
           />
         )}
         <OrbitControlsWithInvalidate
+          makeDefault
+          autoRotate={autoRotateState}
+          autoRotateSpeed={1}
           minDistance={cameraSettings.minDistance}
           maxDistance={cameraSettings.maxDistance}
           target={cameraSettings.target}

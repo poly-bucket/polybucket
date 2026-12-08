@@ -142,8 +142,15 @@ namespace PolyBucket.Api.Features.Models.GenerateModelPreview.Services
 
         private string GenerateModelViewerHtml(string modelFileUrl, string fileType, PreviewGenerationSettings settings)
         {
-            var isSTL = fileType.ToLowerInvariant().EndsWith(".stl");
-            var isGLTF = fileType.ToLowerInvariant().EndsWith(".gltf") || fileType.ToLowerInvariant().EndsWith(".glb");
+            var normalizedFileType = fileType.ToLowerInvariant();
+            if (!normalizedFileType.StartsWith("."))
+            {
+                normalizedFileType = "." + normalizedFileType;
+            }
+
+            var isSTL = normalizedFileType.EndsWith(".stl");
+            var isGLTF = normalizedFileType.EndsWith(".gltf") || normalizedFileType.EndsWith(".glb");
+            var is3MF = normalizedFileType.EndsWith(".3mf");
 
             var html = new StringBuilder();
             html.AppendLine("<!DOCTYPE html>");
@@ -161,8 +168,10 @@ namespace PolyBucket.Api.Features.Models.GenerateModelPreview.Services
             
             // Include Three.js
             html.AppendLine("<script src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'></script>");
+            html.AppendLine("<script src='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js'></script>");
             html.AppendLine("<script src='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js'></script>");
             html.AppendLine("<script src='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js'></script>");
+            html.AppendLine("<script src='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/3MFLoader.js'></script>");
             html.AppendLine("<script src='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js'></script>");
             
             html.AppendLine("<script>");
@@ -215,6 +224,18 @@ namespace PolyBucket.Api.Features.Models.GenerateModelPreview.Services
                 html.AppendLine("  const loader = new THREE.GLTFLoader();");
                 html.AppendLine("  loader.load('" + modelFileUrl + "', function (gltf) {");
                 html.AppendLine("    model = gltf.scene;");
+                html.AppendLine("    scene.add(model);");
+                html.AppendLine("    centerModel(model);");
+                html.AppendLine("    window.modelLoaded = true;");
+                html.AppendLine("  });");
+            }
+            else if (is3MF)
+            {
+                html.AppendLine("  const loader = new THREE.ThreeMFLoader();");
+                html.AppendLine("  loader.load('" + modelFileUrl + "', function (object) {");
+                html.AppendLine("    object.rotation.x = -Math.PI / 2;");
+                html.AppendLine("    object.updateMatrixWorld(true);");
+                html.AppendLine("    model = object;");
                 html.AppendLine("    scene.add(model);");
                 html.AppendLine("    centerModel(model);");
                 html.AppendLine("    window.modelLoaded = true;");

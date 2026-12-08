@@ -102,7 +102,7 @@ function fromSettings(settings: UserSettingsData): Preferences {
     timeZone: settings.timeZone ?? "UTC",
     measurementSystem: settings.measurementSystem ?? "metric",
     defaultPrinterId: settings.defaultPrinterId ?? "",
-    autoRotateModels: settings.autoRotateModels ?? true,
+    autoRotateModels: settings.autoRotateModels ?? false,
     dashboardViewType: settings.dashboardViewType ?? "grid",
     cardSize: settings.cardSize ?? "medium",
     cardSpacing: settings.cardSpacing ?? "normal",

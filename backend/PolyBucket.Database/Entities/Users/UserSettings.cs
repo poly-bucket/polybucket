@@ -16,7 +16,7 @@ namespace PolyBucket.Database.Entities.Users
         public Guid? DefaultPrinterId { get; set; }
         public string MeasurementSystem { get; set; } = "metric";
         public string TimeZone { get; set; } = "UTC";
-        public bool AutoRotateModels { get; set; } = true;
+        public bool AutoRotateModels { get; set; } = false;
         
         // Dashboard Layout Settings
         public string DashboardViewType { get; set; } = "grid"; // "grid" or "list"
