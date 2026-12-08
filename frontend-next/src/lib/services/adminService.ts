@@ -473,7 +473,7 @@ export async function startFederationHandshake(
 ): Promise<StartFederationHandshakeResponse> {
   const axios = (await import("@/lib/api/axiosConfig")).default;
   const { data } = await axios.post<StartFederationHandshakeResponse>(
-    "/api/polybucket/federation/handshake/start",
+    "/api/federation/handshake/start",
     request
   );
   return data;
@@ -486,7 +486,7 @@ export type RegenerateFederationInviteCodeResponse = {
 export async function regenerateFederationInviteCode(): Promise<RegenerateFederationInviteCodeResponse> {
   const axios = (await import("@/lib/api/axiosConfig")).default;
   const { data } = await axios.post<RegenerateFederationInviteCodeResponse>(
-    "/api/polybucket/federation/invite-code/regenerate"
+    "/api/federation/invite-code/regenerate"
   );
   return data;
 }
