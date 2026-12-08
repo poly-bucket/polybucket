@@ -3235,6 +3235,9 @@ namespace PolyBucket.Database.Migrations
                     b.Property<int>("GridColumns")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("HideCollectionsSidebarOnMobile")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Language")
                         .IsRequired()
                         .HasColumnType("text");

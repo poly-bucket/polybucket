@@ -15,6 +15,7 @@ interface CollectionsBarProps {
   isCollapsed: boolean;
   onToggle: () => void;
   loading?: boolean;
+  hideOnMobile?: boolean;
 }
 
 export function CollectionsBar({
@@ -22,13 +23,15 @@ export function CollectionsBar({
   isCollapsed,
   onToggle,
   loading = false,
+  hideOnMobile = false,
 }: CollectionsBarProps) {
   return (
     <aside
       className={cn(
         "flex shrink-0 flex-col border-r border-white/10 transition-all duration-300",
         "glass-bg",
-        isCollapsed ? "w-16" : "w-64"
+        isCollapsed ? "w-16" : "w-64",
+        hideOnMobile && "max-md:hidden"
       )}
     >
       <div className="flex h-14 items-center justify-between border-b border-white/10 px-2">

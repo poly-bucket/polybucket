@@ -20,5 +20,6 @@ public class UpdateUserSettingsRequest
     public string? CardSize { get; set; }
     public string? CardSpacing { get; set; }
     public int? GridColumns { get; set; }
+    public bool? HideCollectionsSidebarOnMobile { get; set; }
     public Dictionary<string, string>? CustomSettings { get; set; }
 }

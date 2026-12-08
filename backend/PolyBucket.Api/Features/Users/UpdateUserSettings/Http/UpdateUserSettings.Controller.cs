@@ -68,6 +68,7 @@ public class UpdateUserSettingsController : ControllerBase
                 CardSize = request.CardSize,
                 CardSpacing = request.CardSpacing,
                 GridColumns = request.GridColumns,
+                HideCollectionsSidebarOnMobile = request.HideCollectionsSidebarOnMobile,
                 CustomSettings = request.CustomSettings
             };
 

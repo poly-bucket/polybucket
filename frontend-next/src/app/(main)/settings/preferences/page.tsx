@@ -70,6 +70,7 @@ interface Preferences {
   cardSize: string;
   cardSpacing: string;
   gridColumns: number;
+  hideCollectionsSidebarOnMobile: boolean;
 }
 
 type SectionId = "regional" | "display" | "printing" | "layout";
@@ -78,7 +79,13 @@ const SECTION_KEYS: Record<SectionId, (keyof Preferences)[]> = {
   regional: ["language", "timeZone", "measurementSystem"],
   display: ["theme", "autoRotateModels"],
   printing: ["defaultPrinterId"],
-  layout: ["dashboardViewType", "cardSize", "cardSpacing", "gridColumns"],
+  layout: [
+    "dashboardViewType",
+    "cardSize",
+    "cardSpacing",
+    "gridColumns",
+    "hideCollectionsSidebarOnMobile",
+  ],
 };
 
 const SECTION_LABELS: Record<SectionId, string> = {
@@ -100,6 +107,7 @@ function fromSettings(settings: UserSettingsData): Preferences {
     cardSize: settings.cardSize ?? "medium",
     cardSpacing: settings.cardSpacing ?? "normal",
     gridColumns: settings.gridColumns ?? 4,
+    hideCollectionsSidebarOnMobile: settings.hideCollectionsSidebarOnMobile ?? true,
   };
 }
 

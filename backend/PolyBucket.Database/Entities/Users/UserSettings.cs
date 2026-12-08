@@ -28,6 +28,8 @@ namespace PolyBucket.Database.Entities.Users
         public bool NotifyOnFollows { get; set; } = true;
         public bool NotifyOnLikes { get; set; } = true;
         public bool NotifyOnComments { get; set; } = true;
+
+        public bool HideCollectionsSidebarOnMobile { get; set; } = true;
         
         [NotMapped]
         public Dictionary<string, string> CustomSettings { get; set; } = new();

@@ -46,4 +46,27 @@ public class UpdateUserSettingsControllerTests
         result.ShouldBeOfType<UnauthorizedObjectResult>();
         _service.VerifyNoOtherCalls();
     }
+
+    [Fact(DisplayName = "When hide collections on mobile is sent, the command carries the same value.")]
+    public async Task UpdateUserSettings_HideCollectionsSidebarOnMobile_MapsToCommand()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        UpdateUserSettingsCommand? captured = null;
+        _service
+            .Setup(s => s.UpdateAsync(It.IsAny<UpdateUserSettingsCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<UpdateUserSettingsCommand, CancellationToken>((command, _) => captured = command)
+            .Returns(Task.CompletedTask);
+        var controller = new UpdateUserSettingsController(_service.Object, _logger.Object).WithUser(userId);
+        var request = new UpdateUserSettingsRequest { HideCollectionsSidebarOnMobile = true };
+
+        // Act
+        var result = await controller.UpdateUserSettings(request, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<OkObjectResult>();
+        captured.ShouldNotBeNull();
+        captured!.HideCollectionsSidebarOnMobile.ShouldBe(true);
+        captured.UserId.ShouldBe(userId);
+    }
 }

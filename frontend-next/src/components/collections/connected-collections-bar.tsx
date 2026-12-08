@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useUserSettings } from "@/contexts/UserSettingsContext";
 import { collectionsService, type Collection } from "@/lib/services/collectionsService";
 import { mapCollectionToCardData, type CollectionCardData } from "./collection-card";
 import { CollectionsBar, SIDEBAR_STORAGE_KEY } from "./collections-bar";
@@ -10,6 +11,8 @@ import { canShowCollectionsNav } from "@/lib/auth/featureAccess";
 
 export function ConnectedCollectionsBar() {
   const { user, isAuthenticated } = useAuth();
+  const { settings } = useUserSettings();
+  const hideOnMobile = settings?.hideCollectionsSidebarOnMobile ?? true;
   const [navVisible, setNavVisible] = useState(true);
   const [collections, setCollections] = useState<CollectionCardData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,6 +72,7 @@ export function ConnectedCollectionsBar() {
       isCollapsed={isCollapsed}
       onToggle={handleToggle}
       loading={loading}
+      hideOnMobile={hideOnMobile}
     />
   );
 }

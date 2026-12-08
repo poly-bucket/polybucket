@@ -50,6 +50,7 @@ export interface UserSettingsData {
   cardSize?: string;
   cardSpacing?: string;
   gridColumns?: number;
+  hideCollectionsSidebarOnMobile?: boolean;
 }
 
 export function getDefaultSettings(): UserSettingsData {
@@ -68,6 +69,7 @@ export function getDefaultSettings(): UserSettingsData {
     cardSize: "medium",
     cardSpacing: "normal",
     gridColumns: 4,
+    hideCollectionsSidebarOnMobile: true,
   };
 }
 
@@ -92,6 +94,7 @@ export async function getUserSettings(): Promise<UserSettingsData | null> {
       cardSize: settings.cardSize ?? "medium",
       cardSpacing: settings.cardSpacing ?? "normal",
       gridColumns: settings.gridColumns ?? 4,
+      hideCollectionsSidebarOnMobile: settings.hideCollectionsSidebarOnMobile ?? true,
     };
   } catch (error) {
     if (isRecoverableSettingsFetchError(error)) {
@@ -123,6 +126,7 @@ export async function updateUserSettings(
       cardSize: partial.cardSize,
       cardSpacing: partial.cardSpacing,
       gridColumns: partial.gridColumns,
+      hideCollectionsSidebarOnMobile: partial.hideCollectionsSidebarOnMobile,
     });
     await api().updateUserSettings_UpdateUserSettings(request);
     return true;

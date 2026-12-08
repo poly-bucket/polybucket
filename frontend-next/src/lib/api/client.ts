@@ -18166,6 +18166,7 @@ export class UpdateUserSettingsRequest implements IUpdateUserSettingsRequest {
     cardSize?: string | undefined;
     cardSpacing?: string | undefined;
     gridColumns?: number | undefined;
+    hideCollectionsSidebarOnMobile?: boolean | undefined;
     customSettings?: { [key: string]: string; } | undefined;
 
     constructor(data?: IUpdateUserSettingsRequest) {
@@ -18194,6 +18195,7 @@ export class UpdateUserSettingsRequest implements IUpdateUserSettingsRequest {
             this.cardSize = _data["cardSize"];
             this.cardSpacing = _data["cardSpacing"];
             this.gridColumns = _data["gridColumns"];
+            this.hideCollectionsSidebarOnMobile = _data["hideCollectionsSidebarOnMobile"];
             if (_data["customSettings"]) {
                 this.customSettings = {} as any;
                 for (let key in _data["customSettings"]) {
@@ -18228,6 +18230,7 @@ export class UpdateUserSettingsRequest implements IUpdateUserSettingsRequest {
         data["cardSize"] = this.cardSize;
         data["cardSpacing"] = this.cardSpacing;
         data["gridColumns"] = this.gridColumns;
+        data["hideCollectionsSidebarOnMobile"] = this.hideCollectionsSidebarOnMobile;
         if (this.customSettings) {
             data["customSettings"] = {};
             for (let key in this.customSettings) {
@@ -18255,6 +18258,7 @@ export interface IUpdateUserSettingsRequest {
     cardSize?: string | undefined;
     cardSpacing?: string | undefined;
     gridColumns?: number | undefined;
+    hideCollectionsSidebarOnMobile?: boolean | undefined;
     customSettings?: { [key: string]: string; } | undefined;
 }
 
@@ -18538,6 +18542,7 @@ export class UserSettings extends BaseEntity implements IUserSettings {
     notifyOnFollows?: boolean;
     notifyOnLikes?: boolean;
     notifyOnComments?: boolean;
+    hideCollectionsSidebarOnMobile?: boolean;
     customSettings?: { [key: string]: string; };
 
     constructor(data?: IUserSettings) {
@@ -18560,6 +18565,7 @@ export class UserSettings extends BaseEntity implements IUserSettings {
             this.cardSize = _data["cardSize"];
             this.cardSpacing = _data["cardSpacing"];
             this.gridColumns = _data["gridColumns"];
+            this.hideCollectionsSidebarOnMobile = _data["hideCollectionsSidebarOnMobile"];
             this.notifyOnMentions = _data["notifyOnMentions"];
             this.notifyOnFollows = _data["notifyOnFollows"];
             this.notifyOnLikes = _data["notifyOnLikes"];
@@ -18596,6 +18602,7 @@ export class UserSettings extends BaseEntity implements IUserSettings {
         data["cardSize"] = this.cardSize;
         data["cardSpacing"] = this.cardSpacing;
         data["gridColumns"] = this.gridColumns;
+        data["hideCollectionsSidebarOnMobile"] = this.hideCollectionsSidebarOnMobile;
         data["notifyOnMentions"] = this.notifyOnMentions;
         data["notifyOnFollows"] = this.notifyOnFollows;
         data["notifyOnLikes"] = this.notifyOnLikes;
@@ -18630,6 +18637,7 @@ export interface IUserSettings extends IBaseEntity {
     notifyOnFollows?: boolean;
     notifyOnLikes?: boolean;
     notifyOnComments?: boolean;
+    hideCollectionsSidebarOnMobile?: boolean;
     customSettings?: { [key: string]: string; };
 }
 

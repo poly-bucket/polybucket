@@ -48,6 +48,8 @@ public class UpdateUserSettingsRepository(PolyBucketDbContext context) : IUpdate
         if (request.CardSize != null) settings.CardSize = request.CardSize;
         if (request.CardSpacing != null) settings.CardSpacing = request.CardSpacing;
         if (request.GridColumns.HasValue) settings.GridColumns = request.GridColumns.Value;
+        if (request.HideCollectionsSidebarOnMobile.HasValue)
+            settings.HideCollectionsSidebarOnMobile = request.HideCollectionsSidebarOnMobile.Value;
         if (request.CustomSettings != null) settings.CustomSettings = request.CustomSettings;
 
         await context.SaveChangesAsync(cancellationToken);

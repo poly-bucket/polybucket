@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import PreferencesPage from "./page";
 
 const mockUpdateSettings = vi.fn().mockResolvedValue(true);
@@ -10,6 +11,11 @@ const mockSettings = {
   timeZone: "UTC",
   measurementSystem: "metric",
   autoRotateModels: true,
+  dashboardViewType: "grid",
+  cardSize: "medium",
+  cardSpacing: "normal",
+  gridColumns: 4,
+  hideCollectionsSidebarOnMobile: true,
 };
 
 vi.mock("@/contexts/UserSettingsContext", () => ({
@@ -32,5 +38,12 @@ describe("PreferencesPage", () => {
     render(<PreferencesPage />);
     expect(screen.getByText("Regional")).toBeInTheDocument();
     expect(screen.getByText("Auto-rotate models")).toBeInTheDocument();
+  });
+
+  it("renders hide favorites on mobile on the browse layout tab", async () => {
+    const user = userEvent.setup();
+    render(<PreferencesPage />);
+    await user.click(screen.getByRole("tab", { name: "Browse layout" }));
+    expect(screen.getByText("Hide favorites on mobile")).toBeInTheDocument();
   });
 });

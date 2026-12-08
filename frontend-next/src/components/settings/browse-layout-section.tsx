@@ -7,6 +7,7 @@ import {
   AdminField,
   AdminSection,
   AdminSectionFooter,
+  AdminToggle,
 } from "@/components/admin/kit";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,7 @@ export interface BrowseLayoutValues {
   cardSize: string;
   cardSpacing: string;
   gridColumns: number;
+  hideCollectionsSidebarOnMobile: boolean;
 }
 
 const VIEW_TYPE_OPTIONS: ChoiceCardOption<string>[] = [
@@ -208,6 +210,14 @@ export function BrowseLayoutSection({
               </ToggleGroup>
             </AdminField>
           )}
+          <AdminToggle
+            label="Hide favorites on mobile"
+            description="Hide the favorites bar on small screens. The dashboard and collection pages then use the full width."
+            checked={values.hideCollectionsSidebarOnMobile}
+            onCheckedChange={(hideCollectionsSidebarOnMobile) =>
+              onChange({ hideCollectionsSidebarOnMobile })
+            }
+          />
         </div>
         <div className="min-w-0 py-4 lg:sticky lg:top-6 lg:self-start">
           <LayoutPreview values={values} />
