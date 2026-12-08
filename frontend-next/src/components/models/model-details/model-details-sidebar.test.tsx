@@ -92,6 +92,69 @@ describe("ModelDetailsSidebar", () => {
     expect(screen.getByText(/Approved on .+ by ada\./)).toBeInTheDocument();
   });
 
+  it("shows each category as a badge in the admin color", () => {
+    // Arrange
+    const model = createModel({
+      categories: [
+        { id: "cat-art", name: "Art", color: "#E91E63" },
+        { id: "cat-empty", name: "" },
+        { id: "cat-toys", name: "Toys", color: "#FFC107" },
+        { id: "cat-plain", name: "Other", color: "red" },
+      ] as ModelWithReactions["categories"],
+    });
+
+    // Act
+    render(
+      <ModelDetailsSidebar
+        model={model}
+        isOwner={false}
+        isFederated={false}
+        isAuthenticated={true}
+        canDownload={true}
+        isDeleting={false}
+        onDownload={() => {}}
+        onDelete={() => {}}
+        onShare={() => {}}
+      />
+    );
+
+    // Assert
+    expect(screen.getByText("Categories")).toBeInTheDocument();
+    expect(screen.getByText("Art")).toHaveStyle({
+      backgroundColor: "#E91E63",
+      color: "#ffffff",
+    });
+    expect(screen.getByText("Toys")).toHaveStyle({
+      backgroundColor: "#FFC107",
+      color: "#1c1420",
+    });
+    expect(screen.getByText("Other").style.backgroundColor).toBe("");
+    expect(screen.queryByText("Art, Toys, Other")).not.toBeInTheDocument();
+  });
+
+  it("omits the category label when the model has none", () => {
+    // Arrange
+    const model = createModel({ categories: [] });
+
+    // Act
+    render(
+      <ModelDetailsSidebar
+        model={model}
+        isOwner={false}
+        isFederated={false}
+        isAuthenticated={true}
+        canDownload={true}
+        isDeleting={false}
+        onDownload={() => {}}
+        onDelete={() => {}}
+        onShare={() => {}}
+      />
+    );
+
+    // Assert
+    expect(screen.queryByText("Categories")).not.toBeInTheDocument();
+  });
+
   it("hides an approval that has no reviewer", () => {
     render(
       <ModelDetailsSidebar

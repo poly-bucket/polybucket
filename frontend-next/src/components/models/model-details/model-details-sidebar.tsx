@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { UserAvatar } from "@/components/layout/user-avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/primitives/card";
@@ -13,9 +14,56 @@ import {
 } from "@/lib/types/modelReactions";
 import { ModelReactions } from "./model-reactions";
 import { LicenseTypes } from "@/lib/api/client";
+import { Badge } from "@/components/ui/badge";
 import { Download, Pencil, Trash2, Share2, GitCommitHorizontal } from "lucide-react";
 import { AddToCollectionPopover } from "./add-to-collection-popover";
 import type { ModelModerationStatus } from "@/lib/services/modelModerationService";
+
+const CATEGORY_COLOR = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
+const CATEGORY_BADGE_DARK_TEXT = "#1c1420";
+
+function expandCategoryColor(color: string): string {
+  if (color.length === 4) {
+    return `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}`;
+  }
+  return color;
+}
+
+function relativeLuminance(hex: string): number {
+  const channels = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+  const linear = channels.map((channel) => {
+    const share = channel / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function contrastRatio(first: number, second: number): number {
+  const lighter = Math.max(first, second);
+  const darker = Math.min(first, second);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function categoryBadgeStyle(color?: string | null): CSSProperties | undefined {
+  const value = color?.trim() ?? "";
+  if (!CATEGORY_COLOR.test(value)) {
+    return undefined;
+  }
+
+  const hex = expandCategoryColor(value);
+  const background = relativeLuminance(hex);
+  const darkText = relativeLuminance(CATEGORY_BADGE_DARK_TEXT);
+  const text =
+    contrastRatio(1, background) >= contrastRatio(darkText, background)
+      ? "#ffffff"
+      : CATEGORY_BADGE_DARK_TEXT;
+
+  return {
+    backgroundColor: hex,
+    color: text,
+    boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.22)",
+  };
+}
 
 const LICENSE_LABELS: Record<string, string> = {
   [LicenseTypes.MIT]: "MIT License",
@@ -142,6 +190,35 @@ export function ModelDetailsSidebar({
               <p className="text-sm text-white/60">Creator</p>
             </div>
           </div>
+
+          {(model.categories ?? []).some((category) => category.name) && (
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-white/45">
+                Categories
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(model.categories ?? [])
+                  .filter((category) => category.name)
+                  .map((category) => {
+                    const badgeStyle = categoryBadgeStyle(category.color);
+                    return (
+                      <Badge
+                        key={category.id ?? category.name}
+                        variant="outline"
+                        className={
+                          badgeStyle
+                            ? "border-transparent"
+                            : "border-white/20 bg-white/10 text-white/80"
+                        }
+                        style={badgeStyle}
+                      >
+                        {category.name}
+                      </Badge>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
 
           {moderationStatus && <ModerationNotice status={moderationStatus} />}
 
