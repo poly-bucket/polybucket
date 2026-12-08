@@ -16,6 +16,11 @@ public class InitiateHandshakeRequest
         /// Version of PolyBucket the initiator is running
         /// </summary>
         public string? Version { get; set; }
+
+        /// <summary>
+        /// Invite code for this responder instance
+        /// </summary>
+        public string InviteCode { get; set; } = string.Empty;
     }
 
     public class InitiateHandshakeResponse

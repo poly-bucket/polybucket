@@ -46,7 +46,8 @@ public sealed class SiteFederationPolicy(
                     s.EnableFederation,
                     s.InstanceName,
                     s.InstanceDescription,
-                    s.AdminContact
+                    s.AdminContact,
+                    s.FederationInviteCode
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -60,7 +61,8 @@ public sealed class SiteFederationPolicy(
                 setup.EnableFederation,
                 setup.InstanceName ?? string.Empty,
                 setup.InstanceDescription ?? string.Empty,
-                setup.AdminContact ?? string.Empty);
+                setup.AdminContact ?? string.Empty,
+                setup.FederationInviteCode ?? string.Empty);
         }
         catch (Exception ex)
         {

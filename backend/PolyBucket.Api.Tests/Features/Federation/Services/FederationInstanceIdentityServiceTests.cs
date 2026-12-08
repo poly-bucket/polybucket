@@ -23,7 +23,8 @@ public class FederationInstanceIdentityServiceTests
                 true,
                 "Node A",
                 "Desc",
-                "admin@test.com"));
+                "admin@test.com",
+                "invite-code-a"));
 
         var email = new Mock<IEmailSettingsResolver>();
         email.Setup(e => e.GetEffectiveSettingsAsync(It.IsAny<CancellationToken>()))
@@ -70,6 +71,7 @@ public class FederationInstanceIdentityServiceTests
                 Guid.NewGuid(),
                 true,
                 "   ",
+                "",
                 "",
                 ""));
 

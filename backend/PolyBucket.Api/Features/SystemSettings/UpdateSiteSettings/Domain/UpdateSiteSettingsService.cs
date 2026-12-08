@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Features.SystemSettings.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
+using PolyBucket.Api.Features.Federation.Services;
 using PolyBucket.Email;
 using System.Security.Claims;
 
@@ -112,6 +113,10 @@ namespace PolyBucket.Api.Features.SystemSettings.UpdateSiteSettings.Domain
                 systemSetup.InstanceName = request.InstanceName;
                 systemSetup.InstanceDescription = request.InstanceDescription;
                 systemSetup.AdminContact = request.AdminContact ?? string.Empty;
+                if (request.EnableFederation && string.IsNullOrWhiteSpace(systemSetup.FederationInviteCode))
+                {
+                    systemSetup.FederationInviteCode = FederationInviteCodeUtility.Generate();
+                }
                 
                 // Mark site as configured
                 systemSetup.IsSiteConfigured = true;

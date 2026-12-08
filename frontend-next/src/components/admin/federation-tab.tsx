@@ -37,7 +37,7 @@ import {
   updateFederatedInstance,
   deleteFederatedInstance,
   getFederationHealth,
-  initiateHandshake,
+  startFederationHandshake,
 } from "@/lib/services/adminService";
 import { useAdminQuery } from "@/lib/hooks/use-admin-query";
 import { useAdminMutation } from "@/lib/hooks/use-admin-mutation";
@@ -45,7 +45,6 @@ import { formatDate } from "@/lib/utils/format";
 import {
   CreateFederatedInstanceRequest,
   UpdateFederatedInstanceRequest,
-  InitiateHandshakeRequest,
 } from "@/lib/api/client";
 import { toast } from "sonner";
 import type { FederatedInstanceDto } from "@/lib/api/client";
@@ -499,26 +498,28 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
   const [initiateOpen, setInitiateOpen] = useState(false);
   const [remoteUrl, setRemoteUrl] = useState("");
   const [remoteName, setRemoteName] = useState("");
+  const [remoteInviteCode, setRemoteInviteCode] = useState("");
   const [initiating, setInitiating] = useState(false);
 
   const initiateMutation = useAdminMutation(
-    (r: InitiateHandshakeRequest) => initiateHandshake(r),
+    (r: { remoteUrl: string; remoteName?: string; remoteInviteCode: string }) =>
+      startFederationHandshake(r),
     { successMessage: "Handshake initiated" }
   );
 
   const handleInitiate = async () => {
-    if (!remoteUrl.trim()) return;
+    if (!remoteUrl.trim() || !remoteInviteCode.trim()) return;
     setInitiating(true);
     try {
-      await initiateMutation.mutate(
-        new InitiateHandshakeRequest({
-          initiatorUrl: remoteUrl.trim(),
-          initiatorName: remoteName.trim() || undefined,
-        })
-      );
+      await initiateMutation.mutate({
+        remoteUrl: remoteUrl.trim(),
+        remoteName: remoteName.trim() || undefined,
+        remoteInviteCode: remoteInviteCode.trim(),
+      });
       setInitiateOpen(false);
       setRemoteUrl("");
       setRemoteName("");
+      setRemoteInviteCode("");
     } finally {
       setInitiating(false);
     }
@@ -584,6 +585,15 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
                 className="text-white"
               />
 </AdminFormField>
+            <AdminFormField label="Remote invite code">
+<Input
+                variant="glass"
+                value={remoteInviteCode}
+                onChange={(e) => setRemoteInviteCode(e.target.value)}
+                placeholder="Code from the remote admin panel"
+                className="text-white font-mono"
+              />
+</AdminFormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setInitiateOpen(false)}>
@@ -592,7 +602,7 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
             <Button
               variant="default"
               onClick={handleInitiate}
-              disabled={initiating || !remoteUrl.trim()}
+              disabled={initiating || !remoteUrl.trim() || !remoteInviteCode.trim()}
             >
               {initiating ? "Initiating..." : "Initiate"}
             </Button>

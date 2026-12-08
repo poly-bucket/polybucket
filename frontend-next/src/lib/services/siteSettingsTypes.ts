@@ -28,6 +28,7 @@ export interface SiteSettingsData {
   instanceName?: string;
   instanceDescription?: string;
   adminContact?: string | null;
+  federationInviteCode?: string;
 }
 
 export interface GetSiteSettingsResponse {

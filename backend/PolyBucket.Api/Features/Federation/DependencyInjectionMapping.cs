@@ -10,6 +10,7 @@ public static class FederationDependencyInjectionMapping
         services.AddTransient<Services.IFederationImportService, Services.FederationImportService>();
         services.AddSingleton<Services.IFederationTokenService, Services.FederationTokenService>();
         services.AddScoped<Services.IFederationInstanceIdentity, Services.FederationInstanceIdentityService>();
+        services.AddTransient<Services.IFederationWellKnownClient, Services.FederationWellKnownClient>();
 
         Register<CreateFederatedInstance.Domain.ICreateFederatedInstanceService, CreateFederatedInstance.Domain.CreateFederatedInstanceService,
             CreateFederatedInstance.Repository.ICreateFederatedInstanceRepository, CreateFederatedInstance.Repository.CreateFederatedInstanceRepository>(services);
@@ -35,6 +36,12 @@ public static class FederationDependencyInjectionMapping
             InitiateHandshake.Repository.IInitiateHandshakeRepository, InitiateHandshake.Repository.InitiateHandshakeRepository>(services);
         Register<ExchangeToken.Domain.IExchangeTokenService, ExchangeToken.Domain.ExchangeTokenService,
             ExchangeToken.Repository.IExchangeTokenRepository, ExchangeToken.Repository.ExchangeTokenRepository>(services);
+        Register<GetFederationIdentity.Domain.IGetFederationIdentityService, GetFederationIdentity.Domain.GetFederationIdentityService,
+            GetFederationIdentity.Repository.IGetFederationIdentityRepository, GetFederationIdentity.Repository.GetFederationIdentityRepository>(services);
+        Register<RegenerateFederationInviteCode.Domain.IRegenerateFederationInviteCodeService, RegenerateFederationInviteCode.Domain.RegenerateFederationInviteCodeService,
+            RegenerateFederationInviteCode.Repository.IRegenerateFederationInviteCodeRepository, RegenerateFederationInviteCode.Repository.RegenerateFederationInviteCodeRepository>(services);
+        Register<StartHandshake.Domain.IStartHandshakeService, StartHandshake.Domain.StartHandshakeService,
+            StartHandshake.Repository.IStartHandshakeRepository, StartHandshake.Repository.StartHandshakeRepository>(services);
 
         return services;
     }

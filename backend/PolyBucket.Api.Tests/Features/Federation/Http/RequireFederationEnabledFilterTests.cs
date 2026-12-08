@@ -76,7 +76,8 @@ public class RequireFederationEnabledFilterTests
                 true,
                 "Node",
                 "",
-                ""));
+                "",
+                "code"));
         var identity = new Mock<IFederationInstanceIdentity>();
         identity.Setup(i => i.GetSnapshotAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new FederationInstanceIdentitySnapshot(

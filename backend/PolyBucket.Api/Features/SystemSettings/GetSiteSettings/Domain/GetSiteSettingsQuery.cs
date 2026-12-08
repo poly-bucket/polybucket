@@ -45,4 +45,5 @@ public class SiteSettingsData
     public string InstanceName { get; set; } = string.Empty;
     public string InstanceDescription { get; set; } = string.Empty;
     public string? AdminContact { get; set; }
+    public string FederationInviteCode { get; set; } = string.Empty;
 }

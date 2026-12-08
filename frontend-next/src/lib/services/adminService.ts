@@ -454,6 +454,43 @@ export async function initiateHandshake(
   return client().initiateHandshake_InitiateHandshake(request);
 }
 
+export type StartFederationHandshakeRequest = {
+  remoteUrl: string;
+  remoteName?: string;
+  remoteInviteCode: string;
+};
+
+export type StartFederationHandshakeResponse = {
+  instanceId?: string;
+  remoteUrl?: string;
+  remoteName?: string;
+  status?: string;
+  message?: string;
+};
+
+export async function startFederationHandshake(
+  request: StartFederationHandshakeRequest
+): Promise<StartFederationHandshakeResponse> {
+  const axios = (await import("@/lib/api/axiosConfig")).default;
+  const { data } = await axios.post<StartFederationHandshakeResponse>(
+    "/api/polybucket/federation/handshake/start",
+    request
+  );
+  return data;
+}
+
+export type RegenerateFederationInviteCodeResponse = {
+  federationInviteCode: string;
+};
+
+export async function regenerateFederationInviteCode(): Promise<RegenerateFederationInviteCodeResponse> {
+  const axios = (await import("@/lib/api/axiosConfig")).default;
+  const { data } = await axios.post<RegenerateFederationInviteCodeResponse>(
+    "/api/polybucket/federation/invite-code/regenerate"
+  );
+  return data;
+}
+
 export async function getPresetThemes(): Promise<
   import("@/lib/api/client").ThemeListResponse
 > {

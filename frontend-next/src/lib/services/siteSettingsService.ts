@@ -39,6 +39,7 @@ function mapSettings(raw: Record<string, unknown> | undefined): SiteSettingsData
     instanceName: raw.instanceName as string | undefined,
     instanceDescription: raw.instanceDescription as string | undefined,
     adminContact: raw.adminContact as string | null | undefined,
+    federationInviteCode: raw.federationInviteCode as string | undefined,
   };
 }
 

@@ -73,6 +73,7 @@ public class GetSiteSettingsService(
         EnableFederation = entity.EnableFederation,
         InstanceName = entity.InstanceName,
         InstanceDescription = entity.InstanceDescription,
-        AdminContact = string.IsNullOrEmpty(entity.AdminContact) ? null : entity.AdminContact
+        AdminContact = string.IsNullOrEmpty(entity.AdminContact) ? null : entity.AdminContact,
+        FederationInviteCode = entity.FederationInviteCode ?? string.Empty
     };
 }

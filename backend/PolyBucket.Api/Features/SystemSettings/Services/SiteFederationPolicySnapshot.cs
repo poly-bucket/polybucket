@@ -5,11 +5,13 @@ public sealed record SiteFederationPolicySnapshot(
     bool EnableFederation,
     string InstanceName,
     string InstanceDescription,
-    string AdminContact)
+    string AdminContact,
+    string FederationInviteCode)
 {
     public static SiteFederationPolicySnapshot Disabled { get; } = new(
         Guid.Empty,
         false,
+        string.Empty,
         string.Empty,
         string.Empty,
         string.Empty);

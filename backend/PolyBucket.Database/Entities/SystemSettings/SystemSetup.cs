@@ -74,6 +74,7 @@ namespace PolyBucket.Database.Entities.SystemSettings
         public string InstanceName { get; set; } = string.Empty;
         public string InstanceDescription { get; set; } = string.Empty;
         public string AdminContact { get; set; } = string.Empty;
+        public string FederationInviteCode { get; set; } = string.Empty;
         
         // Setup Completion Tracking
         public DateTime? SetupCompletedAt { get; set; }

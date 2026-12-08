@@ -1,8 +1,9 @@
-using System.Net.Http;
 using Microsoft.AspNetCore.Mvc;
 using PolyBucket.Api.Features.Federation.InitiateHandshake.Http;
+using PolyBucket.Database.Entities.Federation;
 using PolyBucket.Api.Features.Federation.InitiateHandshake.Repository;
 using PolyBucket.Api.Features.Federation.Services;
+using PolyBucket.Api.Features.SystemSettings.Services;
 
 namespace PolyBucket.Api.Features.Federation.InitiateHandshake.Domain;
 
@@ -14,8 +15,11 @@ public interface IInitiateHandshakeService
 public class InitiateHandshakeService(
     IInitiateHandshakeRepository repository,
     IFederationInstanceIdentity instanceIdentity,
-    IHttpClientFactory httpClientFactory) : IInitiateHandshakeService
+    ISiteFederationPolicy federationPolicy,
+    IFederationWellKnownClient wellKnownClient) : IInitiateHandshakeService
 {
+    private const string VerificationFailedMessage = "Could not verify remote instance as a valid PolyBucket instance";
+
     public async Task<ActionResult<InitiateHandshakeResponse>> InitiateHandshakeAsync(
         InitiateHandshakeRequest request,
         CancellationToken cancellationToken = default)
@@ -30,15 +34,27 @@ public class InitiateHandshakeService(
             return new BadRequestObjectResult("Initiator name is required");
         }
 
+        if (string.IsNullOrWhiteSpace(request.InviteCode))
+        {
+            return new BadRequestObjectResult("Invite code is required");
+        }
+
         if (!Uri.TryCreate(request.InitiatorUrl, UriKind.Absolute, out var initiatorUri) ||
             initiatorUri.Scheme != Uri.UriSchemeHttps)
         {
             return new BadRequestObjectResult("Initiator URL must be a valid HTTPS URL");
         }
 
-        if (!await VerifyRemoteInstanceAsync(request.InitiatorUrl))
+        var policy = await federationPolicy.GetSnapshotAsync(cancellationToken);
+        if (!FederationInviteCodeUtility.EqualsConstantTime(policy.FederationInviteCode, request.InviteCode))
         {
-            return new UnprocessableEntityObjectResult("Could not verify remote instance as a valid PolyBucket instance");
+            return new UnprocessableEntityObjectResult(VerificationFailedMessage);
+        }
+
+        var wellKnown = await wellKnownClient.FetchAsync(request.InitiatorUrl, cancellationToken);
+        if (!wellKnown.IsValid)
+        {
+            return new UnprocessableEntityObjectResult(VerificationFailedMessage);
         }
 
         var identity = await instanceIdentity.GetSnapshotAsync(cancellationToken);
@@ -69,21 +85,4 @@ public class InitiateHandshakeService(
             Message = "Handshake accepted. Proceed to token exchange."
         });
     }
-
-    private async Task<bool> VerifyRemoteInstanceAsync(string url)
-    {
-        try
-        {
-            var httpClient = httpClientFactory.CreateClient();
-            httpClient.Timeout = TimeSpan.FromSeconds(10);
-            var healthUrl = $"{url.TrimEnd('/')}/api/health";
-            var response = await httpClient.GetAsync(healthUrl);
-            return response.IsSuccessStatusCode;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
 }

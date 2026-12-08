@@ -11,7 +11,7 @@ namespace PolyBucket.Api.Features.Federation.InitiateHandshake.Http;
 
 [ApiController]
     [Route("api/federation/handshake")]
-    [RequireFederationEnabled(FederationGateMode.Mutation)]
+    [RequireFederationEnabled(FederationGateMode.Peer)]
     [AllowAnonymous] // Allow anonymous since this is called by remote instances
     [ApiExplorerSettings(GroupName = "v1")]
     [Tags("Federation Handshake")]

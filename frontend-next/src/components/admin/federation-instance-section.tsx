@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { Network } from "lucide-react";
+import { Copy, Network, RefreshCw } from "lucide-react";
 import { AdminField, AdminNotice, AdminSection, AdminSectionFooter, AdminSectionSkeleton, AdminToggle } from "@/components/admin/kit";
 import { Input } from "@/components/primitives/input";
 import {
@@ -13,6 +13,9 @@ import type { SiteSettingsData } from "@/lib/services/siteSettingsTypes";
 import { toast } from "sonner";
 import { getEmailSettings } from "@/lib/services/emailService";
 import Link from "next/link";
+import { Button } from "@/components/primitives/button";
+import { maskInviteCode } from "@/lib/federation/maskInviteCode";
+import { regenerateFederationInviteCode } from "@/lib/services/adminService";
 
 type FederationInstanceSectionProps = {
   onFederationEnabledChange?: (enabled: boolean) => void;
@@ -26,6 +29,7 @@ export function FederationInstanceSection({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [missingPublicUrl, setMissingPublicUrl] = useState(false);
+  const [regeneratingCode, setRegeneratingCode] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -76,6 +80,33 @@ export function FederationInstanceSection({
 
   const isDirty =
     base && form ? JSON.stringify(base) !== JSON.stringify(form) : false;
+
+  const copyInviteCode = async () => {
+    const code = form?.federationInviteCode?.trim();
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      toast.success("Invite code copied");
+    } catch {
+      toast.error("Failed to copy invite code");
+    }
+  };
+
+  const regenerateInviteCode = async () => {
+    setRegeneratingCode(true);
+    try {
+      const result = await regenerateFederationInviteCode();
+      patch({ federationInviteCode: result.federationInviteCode });
+      setBase((prev) =>
+        prev ? { ...prev, federationInviteCode: result.federationInviteCode } : prev
+      );
+      toast.success("Invite code regenerated");
+    } catch {
+      toast.error("Failed to regenerate invite code");
+    } finally {
+      setRegeneratingCode(false);
+    }
+  };
 
   const save = async () => {
     if (!form) return;
@@ -154,6 +185,42 @@ export function FederationInstanceSection({
           className="text-white"
         />
       </AdminField>
+      {form.enableFederation && (
+        <AdminField
+          label="Federation invite code"
+          description="Share this code with admins of instances you want to connect. They enter it when starting a handshake toward this site."
+        >
+          <div className="flex items-center gap-2">
+            <Input
+              variant="glass"
+              readOnly
+              aria-label="Federation invite code"
+              value={maskInviteCode(form.federationInviteCode ?? "")}
+              className="font-mono text-white"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={copyInviteCode}
+              disabled={!form.federationInviteCode?.trim()}
+              aria-label="Copy invite code"
+            >
+              <Copy className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={regenerateInviteCode}
+              disabled={regeneratingCode}
+              aria-label="Regenerate invite code"
+            >
+              <RefreshCw className="size-4" />
+            </Button>
+          </div>
+        </AdminField>
+      )}
       <AdminSectionFooter onSave={save} isSaving={saving} isDirty={isDirty} />
     </AdminSection>
   );
