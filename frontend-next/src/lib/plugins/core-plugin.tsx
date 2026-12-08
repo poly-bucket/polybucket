@@ -27,7 +27,6 @@ import {
   Puzzle,
   Heart,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/primitives/card";
 import { useAuth } from "@/contexts/AuthContext";
 import { RecentModelsSection } from "@/components/dashboard/recent-models-section";
 import { ProfileModelsTab } from "@/components/profile/profile-models-tab";
@@ -41,28 +40,6 @@ import { AddToCollectionCard } from "@/components/collections/add-to-collection-
 import { CollectionModelsTab } from "@/components/collections/collection-models-tab";
 import type { UserProfileData } from "@/lib/services/userProfileService";
 import type { PluginDefinition } from "./types";
-
-function DashboardWelcomeSection(): React.ReactElement {
-  const { user, isAuthenticated } = useAuth();
-  return (
-    <Card variant="glass" className="border-white/20">
-      <CardHeader>
-        <CardTitle className="text-balance text-white">
-          {isAuthenticated
-            ? `Welcome back, ${user?.username ?? "User"}`
-            : "Welcome to Polybucket"}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-pretty text-white/80">
-          {isAuthenticated
-            ? "Your dashboard is ready. More features will be added here soon."
-            : "Sign in to access your models, collections, and more."}
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
 
 interface ProfileTabWrapperProps {
   userId: string;
@@ -303,7 +280,6 @@ export const corePlugin: PluginDefinition = {
       { id: "audit-logs", label: "Audit Logs", group: "Content", icon: Clock, path: "/moderation/audit-logs", requiredRoles: ["Admin", "Moderator"] },
     ],
     dashboardSections: [
-      { id: "welcome", order: 0, component: DashboardWelcomeSection },
       { id: "recent-models", order: 10, component: RecentModelsSection, requiresAuth: true },
     ],
     collectionDetailTabs: [

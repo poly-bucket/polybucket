@@ -113,6 +113,13 @@
     0 1px 4px rgba(0, 0, 0, 0.04),
     0 0 0 0.5px rgba(255, 255, 255, 0.08) inset,
     0 0 12px rgba(255, 255, 255, 0.1) inset;
+  --glass-shadow-open-bottom:
+    0 4px 16px rgba(0, 0, 0, 0.08),
+    0 1px 4px rgba(0, 0, 0, 0.04),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.08),
+    inset 0.5px 0 0 rgba(255, 255, 255, 0.08),
+    inset -0.5px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 12px rgba(255, 255, 255, 0.1);
   --glass-shadow-lg: 
     0 8px 32px rgba(0, 0, 0, 0.1),
     0 2px 8px rgba(0, 0, 0, 0.06),
@@ -199,6 +206,13 @@
     0 1px 4px rgba(0, 0, 0, 0.15),
     0 0 0 0.5px rgba(255, 255, 255, 0.12) inset,
     0 0 12px rgba(255, 255, 255, 0.15) inset;
+  --glass-shadow-open-bottom:
+    0 4px 16px rgba(0, 0, 0, 0.3),
+    0 1px 4px rgba(0, 0, 0, 0.15),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.12),
+    inset 0.5px 0 0 rgba(255, 255, 255, 0.12),
+    inset -0.5px 0 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 12px rgba(255, 255, 255, 0.15);
   --glass-shadow-lg: 
     0 8px 32px rgba(0, 0, 0, 0.4),
     0 2px 8px rgba(0, 0, 0, 0.2),
@@ -319,12 +333,48 @@
   );
 }
 
+@property --collections-sidebar-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 .app-header {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+.app-header.glass-bg {
+  border-bottom: 0;
+  box-shadow: var(--glass-shadow-open-bottom);
+}
+
+.app-header::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: var(--collections-sidebar-width, 0px);
+  height: 1px;
+  background-color: var(--glass-border);
+  pointer-events: none;
+}
+
 .app-header-offset {
   padding-top: calc(5rem + env(safe-area-inset-top, 0px));
+}
+
+.collections-sidebar {
+  position: sticky;
+  top: calc(5rem + env(safe-area-inset-top, 0px));
+  z-index: 30;
+  align-self: flex-start;
+  height: calc(100dvh - 5rem - env(safe-area-inset-top, 0px));
+  overflow: hidden;
+  border: 0;
+  border-right: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .app-auth-screen {

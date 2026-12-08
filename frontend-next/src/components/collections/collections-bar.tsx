@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, FolderPlus } from "lucide-react";
 import type { CollectionCardData } from "./collection-card";
@@ -25,16 +26,55 @@ export function CollectionsBar({
   loading = false,
   hideOnMobile = false,
 }: CollectionsBarProps) {
+  const sidebarWidthReady = useRef(false);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const query = window.matchMedia("(max-width: 767px)");
+    let frame = 0;
+    const write = () => {
+      const hidden = hideOnMobile && query.matches;
+      root.style.setProperty(
+        "--collections-sidebar-width",
+        hidden ? "0px" : isCollapsed ? "4rem" : "16rem"
+      );
+    };
+
+    if (!sidebarWidthReady.current) {
+      root.style.transition = "none";
+      write();
+      sidebarWidthReady.current = true;
+      frame = requestAnimationFrame(() => {
+        root.style.transition = "--collections-sidebar-width 300ms linear";
+      });
+    } else {
+      write();
+    }
+
+    query.addEventListener("change", write);
+    return () => {
+      cancelAnimationFrame(frame);
+      query.removeEventListener("change", write);
+    };
+  }, [hideOnMobile, isCollapsed]);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    return () => {
+      root.style.removeProperty("--collections-sidebar-width");
+      root.style.removeProperty("transition");
+    };
+  }, []);
+
   return (
     <aside
       className={cn(
-        "flex shrink-0 flex-col border-r border-white/10 transition-all duration-300",
-        "glass-bg",
+        "collections-sidebar flex shrink-0 flex-col glass-bg transition-[width] duration-300 ease-linear",
         isCollapsed ? "w-16" : "w-64",
         hideOnMobile && "max-md:hidden"
       )}
     >
-      <div className="flex h-14 items-center justify-between border-b border-white/10 px-2">
+      <div className="flex h-14 items-center justify-between border-b px-2">
         {!isCollapsed && (
           <span className="truncate text-sm font-medium text-white">
             Favorites
@@ -54,7 +94,7 @@ export function CollectionsBar({
         </Button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain p-2">
         <Link
           href="/collections/create"
           className={cn(

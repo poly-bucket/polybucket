@@ -42,7 +42,7 @@ export function NavigationBar() {
 
   return (
     <>
-      <header className="app-header fixed left-0 right-0 top-0 z-50 border-b border-white/15 glass-bg">
+      <header className="app-header fixed left-0 right-0 top-0 z-50 glass-bg">
         <div className="mx-auto flex h-20 max-w-screen-2xl items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
           <div className="flex min-w-32 flex-1 basis-0 items-center gap-2">
             <Button
