@@ -137,30 +137,36 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
       className="glass-bg border-white/20 text-white sm:max-w-xl"
     >
       <CommandInput
-        placeholder="Search models, users, collections..."
+        placeholder="Search models, users, collections"
         value={query}
         onValueChange={setQuery}
-        className="text-white placeholder:text-white/40"
+        className="text-white placeholder:text-white/65"
       />
       <CommandList className="max-h-[min(60vh,400px)]">
         {loading && <ListRowSkeleton count={5} />}
 
         {!loading && hasQuery && !hasResults && (
-          <CommandEmpty className="text-white/60">
-            No results found.
+          <CommandEmpty className="py-8 text-center text-sm">
+            <p className="font-medium text-white/90">No results found</p>
+            <p className="mt-1 text-xs text-pretty text-white/60">
+              Try a model, a user, or a collection name.
+            </p>
           </CommandEmpty>
         )}
 
         {!loading && !hasQuery && (
-          <CommandEmpty className="text-white/40">
-            Start typing to search...
+          <CommandEmpty className="py-8 text-center text-sm">
+            <p className="font-medium text-white/90">Start typing to search</p>
+            <p className="mt-1 text-xs text-pretty text-white/60">
+              Models, users, and collections
+            </p>
           </CommandEmpty>
         )}
 
         {models.length > 0 && (
           <CommandGroup
             heading="Models"
-            className="[&_[cmdk-group-heading]]:text-white/50"
+            className="[&_[cmdk-group-heading]]:text-white/60"
           >
             {models.map((result) => {
               const thumbnailUrl = resolveModelThumbnailSrc(result.thumbnailUrl);
@@ -169,13 +175,13 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
                 key={`model-${result.id}`}
                 value={`model-${result.id}-${result.title}`}
                 onSelect={() => handleSelect(result)}
-                className="gap-3 text-white/80 data-[selected=true]:bg-white/10 data-[selected=true]:text-white"
+                className="gap-3 text-white/80 data-[selected=true]:bg-white/14 data-[selected=true]:text-white"
               >
                 {thumbnailUrl ? (
                   <img
                     src={thumbnailUrl}
                     alt=""
-                    className="h-8 w-8 shrink-0 rounded object-cover"
+                    className="h-8 w-8 shrink-0 rounded object-cover outline outline-1 -outline-offset-1 outline-white/10"
                   />
                 ) : (
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-white/10">
@@ -219,7 +225,7 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
             )}
             <CommandGroup
               heading="Users"
-              className="[&_[cmdk-group-heading]]:text-white/50"
+              className="[&_[cmdk-group-heading]]:text-white/60"
             >
               {users.map((result) => {
                 const av = splitAvatarForDisplay(result.avatar);
@@ -228,7 +234,7 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
                   key={`user-${result.id}`}
                   value={`user-${result.id}-${result.title}`}
                   onSelect={() => handleSelect(result)}
-                  className="gap-3 text-white/80 data-[selected=true]:bg-white/10 data-[selected=true]:text-white"
+                  className="gap-3 text-white/80 data-[selected=true]:bg-white/14 data-[selected=true]:text-white"
                 >
                   <UserAvatar
                     userId={result.id}
@@ -258,14 +264,14 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
             )}
             <CommandGroup
               heading="Collections"
-              className="[&_[cmdk-group-heading]]:text-white/50"
+              className="[&_[cmdk-group-heading]]:text-white/60"
             >
               {collections.map((result) => (
                 <CommandItem
                   key={`collection-${result.id}`}
                   value={`collection-${result.id}-${result.title}`}
                   onSelect={() => handleSelect(result)}
-                  className="gap-3 text-white/80 data-[selected=true]:bg-white/10 data-[selected=true]:text-white"
+                  className="gap-3 text-white/80 data-[selected=true]:bg-white/14 data-[selected=true]:text-white"
                 >
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-white/10">
                     <FolderOpen className="h-4 w-4 text-white/40" />
@@ -298,7 +304,7 @@ export function SearchCommand({ open, onOpenChange }: SearchCommandProps) {
               <CommandItem
                 value={`view-all-${query}`}
                 onSelect={handleViewAll}
-                className="justify-center gap-2 text-white/60 data-[selected=true]:bg-white/10 data-[selected=true]:text-white"
+                className="justify-center gap-2 text-white/60 data-[selected=true]:bg-white/14 data-[selected=true]:text-white"
               >
                 <Search className="h-3.5 w-3.5" />
                 <span>View all results for &ldquo;{query.trim()}&rdquo;</span>

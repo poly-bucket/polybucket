@@ -85,13 +85,13 @@ export function NavigationBar() {
             onClick={() => search.setOpen(true)}
             aria-haspopup="dialog"
             aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
-            className="header-search hidden h-11 min-w-0 max-w-2xl flex-[2] basis-0 justify-start gap-3 rounded-xl px-4 text-sm font-normal text-white/55 hover:text-white/85 focus-visible:text-white/85 sm:flex"
+            className="header-search hidden h-11 min-w-0 max-w-2xl flex-[2] basis-0 justify-start gap-2.5 rounded-xl px-3.5 text-sm font-normal text-white/85 hover:text-white focus-visible:text-white sm:flex"
           >
-            <Search className="text-white/60" />
+            <Search className="text-white/90" strokeWidth={2.25} />
             <span className="truncate">Search models, users, collections</span>
             <kbd
               aria-hidden
-              className="ml-auto hidden items-center rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] tracking-wide text-white/45 md:inline-flex"
+              className="ml-auto hidden h-6 items-center rounded-md border border-white/25 bg-black/45 px-1.5 font-mono text-[11px] font-medium tracking-wide text-white/80 shadow-[inset_0_1px_0_rgb(255_255_255/0.14)] md:inline-flex"
             >
               {isMac ? "⌘K" : "Ctrl K"}
             </kbd>
@@ -105,7 +105,7 @@ export function NavigationBar() {
               onClick={() => search.setOpen(true)}
               aria-label="Search"
               aria-haspopup="dialog"
-              className="text-white/70 hover:bg-white/10 hover:text-white sm:hidden dark:hover:bg-white/10"
+              className="border border-white/30 bg-[rgb(8_6_16/0.9)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] hover:border-white/50 hover:bg-[rgb(16_12_28/0.94)] hover:text-white sm:hidden dark:hover:bg-[rgb(16_12_28/0.94)]"
             >
               <Search />
             </Button>
