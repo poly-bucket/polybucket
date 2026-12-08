@@ -158,7 +158,9 @@ public class StartHandshakeService(
         return peer;
     }
 
+// this absolutely sucks lmao
     private static async Task<T?> ReadPeerJsonAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+        where T : class
     {
         try
         {
