@@ -74,7 +74,7 @@ export function CollectionsBar({
         hideOnMobile && "max-md:hidden"
       )}
     >
-      <div className="flex h-14 items-center justify-between border-b px-2">
+      <div className="flex h-14 items-center justify-center border-b px-2">
         {!isCollapsed && (
           <span className="truncate text-sm font-medium text-white">
             Favorites
