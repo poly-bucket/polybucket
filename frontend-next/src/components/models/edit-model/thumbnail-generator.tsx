@@ -25,6 +25,10 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/primitives/switch";
 import { ImageIcon } from "lucide-react";
+import {
+  Thumbnail3mfModel,
+  type ThumbnailLoadStatus,
+} from "../thumbnail-3mf";
 
 interface RenderSettings {
   backgroundColor: string;
@@ -45,13 +49,43 @@ interface ThumbnailGeneratorProps {
   onThumbnailGenerated: (thumbnailBlob: Blob, fileName: string) => void;
 }
 
+function fileExtension(name: string) {
+  return name.toLowerCase().substring(name.lastIndexOf("."));
+}
+
 function ThumbnailModel({
   file,
   settings,
+  onStatus,
   onGeometryLoaded,
 }: {
   file: File;
   settings: RenderSettings;
+  onStatus?: (status: ThumbnailLoadStatus, message?: string) => void;
+  onGeometryLoaded?: (geometry: THREE.BufferGeometry | null) => void;
+}) {
+  if (fileExtension(file.name) === ".3mf") {
+    return <Thumbnail3mfModel file={file} settings={settings} onStatus={onStatus} />;
+  }
+  return (
+    <ThumbnailGeometryModel
+      file={file}
+      settings={settings}
+      onStatus={onStatus}
+      onGeometryLoaded={onGeometryLoaded}
+    />
+  );
+}
+
+function ThumbnailGeometryModel({
+  file,
+  settings,
+  onStatus,
+  onGeometryLoaded,
+}: {
+  file: File;
+  settings: RenderSettings;
+  onStatus?: (status: ThumbnailLoadStatus, message?: string) => void;
   onGeometryLoaded?: (geometry: THREE.BufferGeometry | null) => void;
 }) {
   const [centeredGeometry, setCenteredGeometry] =
@@ -70,8 +104,9 @@ function ThumbnailModel({
     const loadModel = async () => {
       setIsLoading(true);
       setCenteredGeometry(null);
+      onStatus?.("loading");
       try {
-        const ext = file.name.toLowerCase().substring(file.name.lastIndexOf("."));
+        const ext = fileExtension(file.name);
         let loadedGeometry: THREE.BufferGeometry | null = null;
 
         if (ext === ".stl") {
@@ -117,9 +152,13 @@ function ThumbnailModel({
           centered.scale(scale, scale, scale);
           setCenteredGeometry(centered);
           onGeometryLoaded?.(centered);
+          onStatus?.("ready");
+        } else if (!cancelled) {
+          onGeometryLoaded?.(null);
+          onStatus?.("error", "Preview is not available for this file.");
         }
-      } catch (err) {
-        console.error("Error loading model:", err);
+      } catch {
+        if (!cancelled) onStatus?.("error", "Unable to preview this model.");
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -128,7 +167,7 @@ function ThumbnailModel({
     return () => {
       cancelled = true;
     };
-  }, [file, onGeometryLoaded]);
+  }, [file, onGeometryLoaded, onStatus]);
 
   if (isLoading) return null;
   if (!centeredGeometry) return null;
@@ -261,6 +300,7 @@ export function ThumbnailGenerator({
   const [webglError, setWebglError] = useState<string | null>(null);
   const takeScreenshotRef = useRef<(() => Promise<Blob>) | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
+  const [modelStatus, setModelStatus] = useState<ThumbnailLoadStatus>("loading");
 
   useEffect(() => {
     if (!open) return;
@@ -272,6 +312,17 @@ export function ThumbnailGenerator({
       setWebglError(null);
     }
   }, [open]);
+
+  const handleModelStatus = useCallback((status: ThumbnailLoadStatus, message?: string) => {
+    setModelStatus(status);
+    if (status === "error") {
+      setWebglError(message ?? "Unable to preview this model.");
+      return;
+    }
+    if (status === "ready") {
+      setWebglError((current) => (current === "WebGL is not supported" || current === "WebGL context was lost" ? current : null));
+    }
+  }, []);
 
   const handleSettingChange = (key: keyof RenderSettings, value: unknown) => {
     setRenderSettings((prev) => ({ ...prev, [key]: value }));
@@ -307,10 +358,8 @@ export function ThumbnailGenerator({
         className="max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
       >
         <DialogHeader>
-          <DialogTitle id="thumbnail-dialog-title">
-            Generate Custom Thumbnail
-          </DialogTitle>
-          <DialogDescription id="thumbnail-dialog-description">
+          <DialogTitle>Generate Custom Thumbnail</DialogTitle>
+          <DialogDescription>
             Preview and capture an image from your 3D model
           </DialogDescription>
         </DialogHeader>
@@ -319,7 +368,7 @@ export function ThumbnailGenerator({
           <div className="lg:col-span-2">
             <Card
               variant="glass"
-              className="border-white/20 overflow-hidden h-64 lg:h-96"
+              className="relative border-white/20 overflow-hidden h-64 lg:h-96"
             >
               <Canvas
                 camera={{
@@ -357,7 +406,11 @@ export function ThumbnailGenerator({
                 />
                 <Suspense fallback={null}>
                   <Stage environment={null} intensity={0.6} shadows={false}>
-                    <ThumbnailModel file={modelFile} settings={renderSettings} />
+                    <ThumbnailModel
+                      file={modelFile}
+                      settings={renderSettings}
+                      onStatus={handleModelStatus}
+                    />
                   </Stage>
                 </Suspense>
                 <OrbitControls
@@ -371,6 +424,11 @@ export function ThumbnailGenerator({
                   target={[0, 0, 0]}
                 />
               </Canvas>
+              {modelStatus === "loading" && (
+                <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-sm text-white/75">
+                  Loading model…
+                </div>
+              )}
             </Card>
           </div>
 

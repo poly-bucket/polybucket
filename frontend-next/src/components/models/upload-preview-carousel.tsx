@@ -9,7 +9,6 @@ import MarkdownViewer from "@/components/viewers/markdown-viewer";
 import { cn } from "@/lib/utils";
 import type { UploadedFile } from "./file-queue";
 import type { UploadFileType } from "./upload-shared";
-import { useUserSettings } from "@/contexts/UserSettingsContext";
 import { useFileDataUrl } from "@/hooks/use-file-data-url";
 
 interface UploadPreviewCarouselProps {
@@ -39,7 +38,6 @@ export default function UploadPreviewCarousel({
   onOpenThumbnailGenerator,
   suspendBackground3d = false,
 }: UploadPreviewCarouselProps) {
-  const { settings } = useUserSettings();
   const activeFile = files.find((file) => file.id === activeFileId) ?? null;
   const activeFileType = activeFile ? getFileType(activeFile.name) : "unknown";
 
@@ -67,11 +65,7 @@ export default function UploadPreviewCarousel({
                 </div>
               )}
               {activeFileType === "3d" && !suspendBackground3d && (
-                <ModelViewer
-                  file={activeFile.file}
-                  fileName={activeFile.name}
-                  autoRotate={settings?.autoRotateModels ?? false}
-                />
+                <ModelViewer file={activeFile.file} fileName={activeFile.name} />
               )}
               {activeFileType === "image" && <ImagePreview file={activeFile.file} />}
               {activeFileType === "pdf" && (

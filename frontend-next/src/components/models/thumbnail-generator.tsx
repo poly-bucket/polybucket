@@ -13,6 +13,10 @@ import { Card, CardContent } from "@/components/primitives/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/primitives/switch";
 import { ImageIcon } from "lucide-react";
+import {
+  Thumbnail3mfModel,
+  type ThumbnailLoadStatus,
+} from "./thumbnail-3mf";
 
 interface ThumbnailGeneratorProps {
   modelFile: File;
@@ -33,12 +37,33 @@ interface RenderSettings {
   viewMode: "solid" | "wireframe" | "points";
 }
 
+function fileExtension(name: string) {
+  return name.toLowerCase().substring(name.lastIndexOf("."));
+}
+
 function ThumbnailModel({
   file,
   settings,
+  onStatus,
 }: {
   file: File;
   settings: RenderSettings;
+  onStatus?: (status: ThumbnailLoadStatus, message?: string) => void;
+}) {
+  if (fileExtension(file.name) === ".3mf") {
+    return <Thumbnail3mfModel file={file} settings={settings} onStatus={onStatus} />;
+  }
+  return <ThumbnailGeometryModel file={file} settings={settings} onStatus={onStatus} />;
+}
+
+function ThumbnailGeometryModel({
+  file,
+  settings,
+  onStatus,
+}: {
+  file: File;
+  settings: RenderSettings;
+  onStatus?: (status: ThumbnailLoadStatus, message?: string) => void;
 }) {
   const [centeredGeometry, setCenteredGeometry] = useState<THREE.BufferGeometry | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -49,8 +74,9 @@ function ThumbnailModel({
     const loadModel = async () => {
       setIsLoading(true);
       setCenteredGeometry(null);
+      onStatus?.("loading");
       try {
-        const ext = file.name.toLowerCase().substring(file.name.lastIndexOf("."));
+        const ext = fileExtension(file.name);
         let loadedGeometry: THREE.BufferGeometry | null = null;
         if (ext === ".stl") {
           const loader = new STLLoader();
@@ -75,6 +101,7 @@ function ThumbnailModel({
         }
 
         if (!loadedGeometry || cancelled) {
+          if (!cancelled) onStatus?.("error", "Preview is not available for this file.");
           return;
         }
 
@@ -88,6 +115,9 @@ function ThumbnailModel({
         const scale = maxDim > 0 ? 1 / maxDim : 1;
         centered.scale(scale, scale, scale);
         setCenteredGeometry(centered);
+        if (!cancelled) onStatus?.("ready");
+      } catch {
+        if (!cancelled) onStatus?.("error", "Unable to preview this model.");
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -99,7 +129,7 @@ function ThumbnailModel({
     return () => {
       cancelled = true;
     };
-  }, [file]);
+  }, [file, onStatus]);
 
   if (isLoading || !centeredGeometry) return null;
   if (settings.viewMode === "points") {
@@ -265,6 +295,7 @@ export default function ThumbnailGenerator({
   const [webglError, setWebglError] = useState<string | null>(null);
   const [sceneResetKey, setSceneResetKey] = useState(0);
   const [webglSupportError, setWebglSupportError] = useState<string | null>(null);
+  const [modelStatus, setModelStatus] = useState<ThumbnailLoadStatus>("loading");
   const takeScreenshotRef = useRef<(() => Promise<Blob>) | null>(null);
   const screenshotReadyRef = useRef<((fn: () => Promise<Blob>) => void) | null>((fn) => {
     takeScreenshotRef.current = fn;
@@ -275,6 +306,18 @@ export default function ThumbnailGenerator({
     screenshotReadyRef.current = (fn) => {
       takeScreenshotRef.current = fn;
     };
+  }, []);
+
+  const handleModelStatus = useCallback((status: ThumbnailLoadStatus, message?: string) => {
+    setModelStatus(status);
+    if (status === "error") {
+      setWebglError(message ?? "Unable to preview this model.");
+      return;
+    }
+    if (status === "loading") return;
+    setWebglError((current) =>
+      current === "WebGL is not supported" || current === "WebGL context was lost" ? current : null
+    );
   }, []);
 
   const handleRendererReady = useCallback(() => {
@@ -338,15 +381,15 @@ export default function ThumbnailGenerator({
         className="w-[98vw] sm:w-[96vw] !max-w-[96vw] sm:!max-w-[96vw] h-[94vh] max-h-[94vh] flex flex-col overflow-hidden"
       >
         <DialogHeader>
-          <DialogTitle id="thumbnail-dialog-title">Generate Custom Thumbnail</DialogTitle>
-          <DialogDescription id="thumbnail-dialog-description">
+          <DialogTitle>Generate Custom Thumbnail</DialogTitle>
+          <DialogDescription>
             Preview and capture an image from your 3D model
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 flex-1 min-h-0 overflow-hidden">
           <div className="lg:col-span-3 min-h-0">
-            <Card variant="glass" className="border-white/20 overflow-hidden h-full min-h-[28rem]">
+            <Card variant="glass" className="relative border-white/20 overflow-hidden h-full min-h-[28rem]">
               <Canvas
                 camera={{ position: [0, 0, renderSettings.cameraDistance], fov: 45 }}
                 gl={{ preserveDrawingBuffer: true, alpha: false, antialias: true }}
@@ -371,7 +414,11 @@ export default function ThumbnailGenerator({
                 >
                   <Suspense fallback={null}>
                     <Stage environment={null} intensity={0.6} shadows={false}>
-                      <ThumbnailModel file={modelFile} settings={renderSettings} />
+                      <ThumbnailModel
+                        file={modelFile}
+                        settings={renderSettings}
+                        onStatus={handleModelStatus}
+                      />
                     </Stage>
                   </Suspense>
                 </ThumbnailSceneErrorBoundary>
@@ -386,6 +433,11 @@ export default function ThumbnailGenerator({
                   target={[0, 0, 0]}
                 />
               </Canvas>
+              {modelStatus === "loading" && (
+                <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-sm text-white/75">
+                  Loading model…
+                </div>
+              )}
             </Card>
           </div>
           <Card variant="glass" className="border-white/20 h-full min-h-0">

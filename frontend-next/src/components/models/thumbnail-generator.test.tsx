@@ -65,5 +65,34 @@ describe("ThumbnailGenerator", () => {
       screen.getByRole("heading", { name: /generate custom thumbnail/i })
     ).toBeInTheDocument();
     expect(stageProps.some((props) => props.environment === null)).toBe(true);
+
+    const dialog = screen.getByRole("dialog");
+    const titleId = dialog.getAttribute("aria-labelledby");
+    expect(titleId).toBeTruthy();
+    expect(document.getElementById(titleId!)).toHaveTextContent(/generate custom thumbnail/i);
+  });
+
+  it("loads a 3mf file in the thumbnail dialog without a missing title error", async () => {
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+    });
+    const file = new File(["not-a-3mf"], "tray.3mf", { type: "model/3mf" });
+
+    render(
+      <ThumbnailGenerator
+        modelFile={file}
+        open
+        onOpenChange={vi.fn()}
+        onThumbnailGenerated={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText(/unable to read this 3mf file/i)).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    const titleId = dialog.getAttribute("aria-labelledby");
+    expect(document.getElementById(titleId!)).toHaveTextContent(/generate custom thumbnail/i);
+    expect(errors.some((message) => message.includes("DialogTitle"))).toBe(false);
+    spy.mockRestore();
   });
 });

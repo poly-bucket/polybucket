@@ -6,7 +6,6 @@ import ModelViewer from "@/components/model-viewer/model-viewer";
 import PDFViewer from "@/components/viewers/pdf-viewer";
 import MarkdownViewer from "@/components/viewers/markdown-viewer";
 import { Button } from "@/components/primitives/button";
-import { useUserSettings } from "@/contexts/UserSettingsContext";
 import { useFileDataUrl } from "@/hooks/use-file-data-url";
 import { cn } from "@/lib/utils";
 import type { UploadedFile } from "../file-queue";
@@ -72,7 +71,6 @@ export function UploadStage({
   onOpenThumbnailGenerator,
   suspendBackground3d = false,
 }: UploadStageProps) {
-  const { settings } = useUserSettings();
   const activeIndex = files.findIndex((file) => file.id === activeFileId);
   const activeFile = activeIndex >= 0 ? files[activeIndex] : null;
   const activeType = activeFile ? getFileType(activeFile.name) : "unknown";
@@ -161,11 +159,7 @@ export function UploadStage({
                 </div>
               )}
               {activeType === "3d" && !suspendBackground3d && (
-                <ModelViewer
-                  file={activeFile.file}
-                  fileName={activeFile.name}
-                  autoRotate={settings?.autoRotateModels ?? false}
-                />
+                <ModelViewer file={activeFile.file} fileName={activeFile.name} />
               )}
               {activeType === "image" && <ImagePreview file={activeFile.file} />}
               {activeType === "pdf" && (

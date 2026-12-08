@@ -7,14 +7,6 @@ vi.mock("@/components/model-viewer/model-viewer", () => ({
   default: () => <div data-testid="model-viewer">3d</div>,
 }));
 
-vi.mock("@/contexts/UserSettingsContext", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/contexts/UserSettingsContext")>();
-  return {
-    ...actual,
-    useUserSettings: () => ({ settings: { autoRotateModels: false } }),
-  };
-});
-
 function makeStlFile(): UploadedFile {
   const file = new File(["solid test\nendsolid test\n"], "part.stl", { type: "model/stl" });
   return {
