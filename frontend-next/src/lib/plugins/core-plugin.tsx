@@ -36,7 +36,6 @@ import { ProfileFollowListTab } from "@/components/profile/profile-follow-list-t
 import { FollowerHistoryChart } from "@/components/profile/follower-history-chart";
 import { FollowingHistoryChart } from "@/components/profile/following-history-chart";
 import { LikeHistoryChart } from "@/components/profile/like-history-chart";
-import { AddToCollectionCard } from "@/components/collections/add-to-collection-card";
 import { CollectionModelsTab } from "@/components/collections/collection-models-tab";
 import type { UserProfileData } from "@/lib/services/userProfileService";
 import type { PluginDefinition } from "./types";
@@ -289,14 +288,6 @@ export const corePlugin: PluginDefinition = {
         icon: LayoutGrid,
         order: 0,
         component: CollectionModelsTab,
-      },
-    ],
-    modelSidebarCards: [
-      {
-        id: "add-to-collection",
-        order: 10,
-        component: AddToCollectionCard,
-        requiresAuth: true,
       },
     ],
     profileTabs: [
