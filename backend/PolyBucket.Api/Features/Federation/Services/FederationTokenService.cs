@@ -22,7 +22,7 @@ namespace PolyBucket.Api.Features.Federation.Services
         public FederationTokenService(IConfiguration configuration)
         {
             _configuration = configuration;
-            _secretKey = _configuration["Jwt:SecretKey"] ?? throw new InvalidOperationException("JWT SecretKey not configured");
+            _secretKey = JwtSecretResolver.Resolve(configuration);
             // For encryption, we'll use a derived key from the JWT secret
             _encryptionKey = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(_secretKey)));
         }
