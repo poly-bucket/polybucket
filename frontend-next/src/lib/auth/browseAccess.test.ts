@@ -47,6 +47,16 @@ describe("resolvePrivateBrowseRedirect", () => {
     // Assert
     expect(result).toBeNull();
   });
+
+  it("does not redirect federation discovery on a private site", () => {
+    // Act
+    const wellKnown = resolvePrivateBrowseRedirect("/.well-known/polybucket", ORIGIN, false, false);
+    const initiate = resolvePrivateBrowseRedirect("/federation/handshake/initiate", ORIGIN, false, false);
+
+    // Assert
+    expect(wellKnown).toBeNull();
+    expect(initiate).toBeNull();
+  });
 });
 
 describe("resolveRoleProtectedRedirect", () => {

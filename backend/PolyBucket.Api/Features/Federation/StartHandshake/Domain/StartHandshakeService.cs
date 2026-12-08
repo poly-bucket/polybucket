@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PolyBucket.Api.Features.Federation.ExchangeToken.Http;
@@ -55,10 +56,13 @@ public class StartHandshakeService(
         var remoteDocument = await wellKnownClient.FetchAsync(remoteBase, cancellationToken);
         if (!remoteDocument.IsValid)
         {
-            return new UnprocessableEntityObjectResult("Could not verify remote instance as a valid PolyBucket instance");
+            var detail = string.IsNullOrWhiteSpace(remoteDocument.ErrorMessage)
+                ? "Could not verify remote instance as a valid PolyBucket instance"
+                : $"Could not verify remote instance as a valid PolyBucket instance ({remoteDocument.ErrorMessage})";
+            return new UnprocessableEntityObjectResult(detail);
         }
 
-        var httpClient = httpClientFactory.CreateClient();
+        var httpClient = httpClientFactory.CreateClient(FederationWellKnownClient.HttpClientName);
         httpClient.Timeout = TimeSpan.FromSeconds(30);
 
         var initiateBody = new InitiateHandshakeRequest
@@ -68,7 +72,7 @@ public class StartHandshakeService(
             InviteCode = request.RemoteInviteCode.Trim()
         };
 
-        var initiateResponse = await httpClient.PostAsJsonAsync(
+        using var initiateResponse = await httpClient.PostAsJsonAsync(
             $"{remoteBase}/federation/handshake/initiate",
             initiateBody,
             cancellationToken);
@@ -78,7 +82,7 @@ public class StartHandshakeService(
             return new UnprocessableEntityObjectResult("Remote instance rejected the handshake");
         }
 
-        var initiate = await initiateResponse.Content.ReadFromJsonAsync<InitiateHandshakeResponse>(cancellationToken);
+        var initiate = await ReadPeerJsonAsync<InitiateHandshakeResponse>(initiateResponse, cancellationToken);
         if (initiate == null || initiate.HandshakeId == Guid.Empty || string.IsNullOrWhiteSpace(initiate.HandshakeToken))
         {
             return new UnprocessableEntityObjectResult("Invalid handshake response from remote instance");
@@ -93,7 +97,7 @@ public class StartHandshakeService(
             InstanceName = identity.InstanceName
         };
 
-        var exchangeResponse = await httpClient.PostAsJsonAsync(
+        using var exchangeResponse = await httpClient.PostAsJsonAsync(
             $"{remoteBase}/federation/handshake/exchange-token",
             exchangeBody,
             cancellationToken);
@@ -103,7 +107,7 @@ public class StartHandshakeService(
             return new UnprocessableEntityObjectResult("Remote instance failed token exchange");
         }
 
-        var exchange = await exchangeResponse.Content.ReadFromJsonAsync<ExchangeTokenResponse>(cancellationToken);
+        var exchange = await ReadPeerJsonAsync<ExchangeTokenResponse>(exchangeResponse, cancellationToken);
         if (exchange == null || string.IsNullOrWhiteSpace(exchange.OurToken))
         {
             return new UnprocessableEntityObjectResult("Invalid token exchange response from remote instance");
@@ -152,5 +156,17 @@ public class StartHandshakeService(
         repository.Context.FederatedInstances.Add(peer);
         await repository.Context.SaveChangesAsync(cancellationToken);
         return peer;
+    }
+
+    private static async Task<T?> ReadPeerJsonAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            return null;
+        }
     }
 }

@@ -367,3 +367,6 @@ package-lock.json
 /frontend-next/test-results
 frontend-next/playwright-report/index.html
 frontend-next/test-results/.last-run.json
+/frontend-next/playwright-report
+/frontend-next/test-results
+/test-results

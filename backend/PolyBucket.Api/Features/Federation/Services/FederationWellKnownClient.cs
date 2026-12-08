@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace PolyBucket.Api.Features.Federation.Services;
@@ -12,19 +13,26 @@ public sealed record WellKnownFetchResult(bool IsValid, string? ErrorMessage);
 
 public sealed class FederationWellKnownClient(IHttpClientFactory httpClientFactory) : IFederationWellKnownClient
 {
+    public const string HttpClientName = "federation-outbound";
+
     private const string SoftwareName = "PolyBucket";
 
     public async Task<WellKnownFetchResult> FetchAsync(string publicSiteBaseUrl, CancellationToken cancellationToken = default)
     {
         try
         {
-            var httpClient = httpClientFactory.CreateClient();
+            var httpClient = httpClientFactory.CreateClient(HttpClientName);
             httpClient.Timeout = TimeSpan.FromSeconds(10);
             var documentUrl = $"{publicSiteBaseUrl.TrimEnd('/')}/.well-known/polybucket";
-            var response = await httpClient.GetAsync(documentUrl, cancellationToken);
+            using var response = await httpClient.GetAsync(documentUrl, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return new WellKnownFetchResult(false, $"Document HTTP {(int)response.StatusCode}");
+            }
+
+            if (!IsJsonMediaType(response.Content.Headers.ContentType?.MediaType))
+            {
+                return new WellKnownFetchResult(false, "Document was not JSON");
             }
 
             var document = await response.Content.ReadFromJsonAsync<WellKnownDocument>(cancellationToken);
@@ -45,10 +53,22 @@ public sealed class FederationWellKnownClient(IHttpClientFactory httpClientFacto
 
             return new WellKnownFetchResult(true, null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            return new WellKnownFetchResult(false, ex.Message);
+            var message = ex is JsonException ? "Document was not JSON" : ex.Message;
+            return new WellKnownFetchResult(false, message);
         }
+    }
+
+    private static bool IsJsonMediaType(string? mediaType)
+    {
+        if (string.IsNullOrWhiteSpace(mediaType))
+        {
+            return true;
+        }
+
+        return mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)
+            || mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class WellKnownDocument

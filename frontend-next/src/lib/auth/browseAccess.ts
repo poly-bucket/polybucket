@@ -12,8 +12,16 @@ export const ROLE_PROTECTED_PATHS = [
   "/moderation",
 ];
 
+const FEDERATION_PEER_PATHS = ["/.well-known/polybucket", "/federation"];
+
 export function isRoleProtectedPath(pathname: string): boolean {
   return ROLE_PROTECTED_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`)
+  );
+}
+
+export function isFederationPeerPath(pathname: string): boolean {
+  return FEDERATION_PEER_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
 }
@@ -32,7 +40,7 @@ export function resolvePrivateBrowseRedirect(
   allowPublicBrowsing: boolean,
   hasValidSession: boolean
 ): string | null {
-  if (isAuthPath(pathname)) {
+  if (isAuthPath(pathname) || isFederationPeerPath(pathname)) {
     return null;
   }
   if (allowPublicBrowsing || hasValidSession) {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import {
+  isFederationPeerPath,
   resolvePrivateBrowseRedirect,
 } from "@/lib/auth/browseAccess";
 import {
@@ -19,7 +20,7 @@ import { resolveModerationEntry } from "@/lib/auth/modelQueueAccess";
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  if (pathname.startsWith("/api/")) {
+  if (pathname.startsWith("/api/") || isFederationPeerPath(pathname)) {
     return NextResponse.next();
   }
 

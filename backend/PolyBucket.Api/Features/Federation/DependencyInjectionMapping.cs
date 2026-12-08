@@ -11,6 +11,12 @@ public static class FederationDependencyInjectionMapping
         services.AddSingleton<Services.IFederationTokenService, Services.FederationTokenService>();
         services.AddScoped<Services.IFederationInstanceIdentity, Services.FederationInstanceIdentityService>();
         services.AddTransient<Services.IFederationWellKnownClient, Services.FederationWellKnownClient>();
+        services.AddHttpClient(Services.FederationWellKnownClient.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false
+            });
 
         Register<CreateFederatedInstance.Domain.ICreateFederatedInstanceService, CreateFederatedInstance.Domain.CreateFederatedInstanceService,
             CreateFederatedInstance.Repository.ICreateFederatedInstanceRepository, CreateFederatedInstance.Repository.CreateFederatedInstanceRepository>(services);

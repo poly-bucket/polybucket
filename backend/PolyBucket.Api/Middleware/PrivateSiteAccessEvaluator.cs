@@ -8,6 +8,9 @@ public static class PrivateSiteAccessEvaluator
         "/api/systemsetup",
         "/api/system-settings/theme",
         "/api/system-settings/extensible-theme",
+        "/api/federation/identity",
+        "/api/federation/handshake/initiate",
+        "/api/federation/handshake/exchange-token",
         "/health",
         "/swagger",
         "/openapi"
