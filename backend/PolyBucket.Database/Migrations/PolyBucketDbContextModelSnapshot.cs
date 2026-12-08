@@ -2897,6 +2897,10 @@ namespace PolyBucket.Database.Migrations
                     b.Property<bool>("EnableFileCompression")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("FederationInviteCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("InstanceDescription")
                         .IsRequired()
                         .HasColumnType("text");
