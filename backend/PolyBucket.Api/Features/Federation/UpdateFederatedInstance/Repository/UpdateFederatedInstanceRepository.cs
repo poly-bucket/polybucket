@@ -12,4 +12,10 @@ public class UpdateFederatedInstanceRepository(IFederationRepository federationR
 
     public Task DeleteFederatedInstanceAsync(Guid id, CancellationToken cancellationToken = default) =>
         federationRepository.DeleteFederatedInstanceAsync(id);
+
+    public async Task<int> GetDefaultSyncIntervalMinutesAsync(CancellationToken cancellationToken = default)
+    {
+        var settings = await federationRepository.GetFederationSettingsAsync();
+        return settings?.DefaultSyncIntervalMinutes ?? Services.FederationSyncScheduleCalculator.FallbackIntervalMinutes;
+    }
 }

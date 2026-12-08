@@ -13,12 +13,14 @@ public interface IGetCatalogService
 
 public class GetCatalogService(
     IGetCatalogRepository repository,
-    IFederationInstanceIdentity instanceIdentity) : IGetCatalogService
+    IFederationInstanceIdentity instanceIdentity,
+    IFederationPeerTokenValidator peerTokenValidator) : IGetCatalogService
 {
     public async Task<ActionResult<CatalogResponse>> GetCatalogAsync(int page, int pageSize, DateTime? since, string? authorizationHeader, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))
-            return new UnauthorizedObjectResult("Federation token required");
+        var peer = await peerTokenValidator.ValidateAuthorizationHeaderAsync(authorizationHeader, cancellationToken);
+        if (peer == null)
+            return new UnauthorizedObjectResult("Valid federation token required");
 
         if (page < 1) page = 1;
         if (pageSize < 1 || pageSize > 100) pageSize = 50;

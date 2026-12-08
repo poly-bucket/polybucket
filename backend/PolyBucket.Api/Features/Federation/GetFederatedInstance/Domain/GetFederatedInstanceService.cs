@@ -21,7 +21,11 @@ public class GetFederatedInstanceService(IGetFederatedInstanceRepository reposit
             Status = instance.Status.ToString(),
             Description = instance.Description,
             IsEnabled = instance.IsEnabled,
+            SyncMode = instance.SyncMode.ToString(),
+            SyncInterval = instance.SyncInterval?.ToString(),
+            AutoImportNewModels = instance.AutoImportNewModels,
             LastSyncAt = instance.LastSyncAt,
+            NextSyncAt = instance.NextSyncAt,
             CreatedAt = instance.CreatedAt,
             UpdatedAt = instance.UpdatedAt
         };

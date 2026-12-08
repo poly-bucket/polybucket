@@ -8,7 +8,7 @@ public class GetCatalogRepository(PolyBucketDbContext context) : IGetCatalogRepo
     public async Task<(int TotalCount, List<CatalogModelDto> Models)> GetCatalogPageAsync(int page, int pageSize, DateTime? since, CancellationToken cancellationToken = default)
     {
         var query = context.Models
-            .Where(m => !m.IsFederated)
+            .Where(m => !m.IsFederated && m.IsPublic)
             .Include(m => m.Author)
             .AsQueryable();
 
@@ -36,8 +36,18 @@ public class GetCatalogRepository(PolyBucketDbContext context) : IGetCatalogRepo
                 License = m.License == null ? string.Empty : m.License.ToString()!,
                 Categories = m.Categories.Select(c => c.Name).ToList(),
                 Tags = m.Tags.Select(t => t.Name).ToList(),
-                FilesSize = 0,
-                FileCount = 0,
+                FilesSize = m.Files.Sum(f => f.Size),
+                FileCount = m.Files.Count,
+                IsNSFW = m.NSFW,
+                IsAIGenerated = m.AIGenerated,
+                Files = m.Files.Select(f => new CatalogModelFileDto
+                {
+                    Id = f.Id.ToString(),
+                    Name = f.Name,
+                    Size = f.Size,
+                    MimeType = f.MimeType,
+                    IsThumbnail = m.ThumbnailUrl != null && f.Path == m.ThumbnailUrl
+                }).ToList(),
                 Downloads = m.Downloads,
                 Likes = m.Likes,
                 Dislikes = m.Dislikes,

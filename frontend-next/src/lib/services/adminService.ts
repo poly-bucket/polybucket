@@ -413,10 +413,86 @@ export async function getOAuthProviders(): Promise<
   return client().getOAuthProviders_GetOAuthProviders();
 }
 
-export async function getFederatedInstances(): Promise<
-  import("@/lib/api/client").FederatedInstanceDto[]
-> {
-  return client().getFederatedInstances_GetFederatedInstances();
+export type FederatedInstanceItem = {
+  id?: string;
+  name?: string;
+  baseUrl?: string;
+  status?: string;
+  description?: string;
+  isEnabled?: boolean;
+  syncMode?: string;
+  syncInterval?: string | null;
+  autoImportNewModels?: boolean;
+  lastSyncAt?: string | null;
+  nextSyncAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string | null;
+};
+
+export type UpdateFederatedInstancePayload = {
+  name?: string;
+  baseUrl?: string;
+  description?: string;
+  publicKey?: string;
+  sharedSecret?: string;
+  isEnabled?: boolean;
+  status?: string;
+  syncMode?: string;
+  syncInterval?: string;
+  autoImportNewModels?: boolean;
+};
+
+export type SyncFederatedInstanceResponse = {
+  instanceId: string;
+  discoveredCount: number;
+  importedCount: number;
+  updatedCount: number;
+  deletedCount: number;
+  failedCount: number;
+  lastSyncAt: string;
+  nextSyncAt?: string | null;
+};
+
+export type StagedFederatedModelItem = {
+  id: string;
+  federatedInstanceId: string;
+  remoteModelId?: string | null;
+  localModelId?: string | null;
+  remoteModelName: string;
+  remoteModelDescription: string;
+  remoteAuthorName?: string | null;
+  remoteLicense?: string | null;
+  remoteFileSize: number;
+  syncStatus: string;
+  syncError?: string | null;
+  isVisible: boolean;
+  hasLocalCache: boolean;
+  lastSyncAt?: string | null;
+  remoteUpdatedAt: string;
+};
+
+export type ImportFederatedModelPayload = {
+  instanceId: string;
+  remoteModelId: string;
+};
+
+export type ImportFederatedModelResult = {
+  id: string;
+  name: string;
+  description: string;
+  remoteInstanceId?: string | null;
+  remoteModelId?: string | null;
+  isFederated: boolean;
+  lastFederationSync?: string | null;
+  createdAt: string;
+};
+
+export async function getFederatedInstances(): Promise<FederatedInstanceItem[]> {
+  const axios = (await import("@/lib/api/axiosConfig")).default;
+  const { data } = await axios.get<FederatedInstanceItem[]>(
+    "/api/federation/instances"
+  );
+  return data;
 }
 
 export async function getFederatedInstance(
@@ -433,9 +509,45 @@ export async function createFederatedInstance(
 
 export async function updateFederatedInstance(
   id: string,
-  request: import("@/lib/api/client").UpdateFederatedInstanceRequest
-): Promise<import("@/lib/api/client").UpdateFederatedInstanceResponse> {
-  return client().updateFederatedInstance_UpdateFederatedInstance(id, request);
+  request: UpdateFederatedInstancePayload
+): Promise<FederatedInstanceItem> {
+  const axios = (await import("@/lib/api/axiosConfig")).default;
+  const { data } = await axios.put<FederatedInstanceItem>(
+    `/api/federation/instances/${id}`,
+    request
+  );
+  return data;
+}
+
+export async function syncFederatedInstance(
+  instanceId: string
+): Promise<SyncFederatedInstanceResponse> {
+  const axios = (await import("@/lib/api/axiosConfig")).default;
+  const { data } = await axios.post<SyncFederatedInstanceResponse>(
+    `/api/federation/instances/${instanceId}/sync`
+  );
+  return data;
+}
+
+export async function getStagedFederatedModels(
+  instanceId: string
+): Promise<StagedFederatedModelItem[]> {
+  const axios = (await import("@/lib/api/axiosConfig")).default;
+  const { data } = await axios.get<StagedFederatedModelItem[]>(
+    `/api/federation/instances/${instanceId}/catalog`
+  );
+  return data;
+}
+
+export async function importFederatedModel(
+  request: ImportFederatedModelPayload
+): Promise<ImportFederatedModelResult> {
+  const axios = (await import("@/lib/api/axiosConfig")).default;
+  const { data } = await axios.post<ImportFederatedModelResult>(
+    "/api/federation/models/import",
+    request
+  );
+  return data;
 }
 
 export async function deleteFederatedInstance(id: string): Promise<void> {

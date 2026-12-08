@@ -1,7 +1,18 @@
 "use client";
 
-import { useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Activity, Handshake, Link2, Network } from "lucide-react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Activity,
+  Handshake,
+  Link2,
+  Network,
+  RefreshCw,
+  Download,
+  Package,
+} from "lucide-react";
 import {
   AdminEmptyState,
   AdminErrorState,
@@ -32,22 +43,31 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   getFederatedInstances,
   createFederatedInstance,
   updateFederatedInstance,
   deleteFederatedInstance,
   getFederationHealth,
   startFederationHandshake,
+  syncFederatedInstance,
+  getStagedFederatedModels,
+  importFederatedModel,
+  type FederatedInstanceItem,
+  type UpdateFederatedInstancePayload,
+  type StagedFederatedModelItem,
 } from "@/lib/services/adminService";
 import { useAdminQuery } from "@/lib/hooks/use-admin-query";
 import { useAdminMutation } from "@/lib/hooks/use-admin-mutation";
 import { formatDate } from "@/lib/utils/format";
-import {
-  CreateFederatedInstanceRequest,
-  UpdateFederatedInstanceRequest,
-} from "@/lib/api/client";
+import { CreateFederatedInstanceRequest } from "@/lib/api/client";
 import { toast } from "sonner";
-import type { FederatedInstanceDto } from "@/lib/api/client";
 import { TableRowsSkeleton } from "@/components/ui/skeletons";
 import { FederationInstanceSection } from "./federation-instance-section";
 
@@ -56,17 +76,39 @@ const HEALTH_COOLDOWN_MS = 10000;
 function statusTone(status?: string): AdminTone {
   switch (status?.toLowerCase()) {
     case "active":
+    case "synced":
       return "success";
     case "pending":
+    case "syncing":
       return "warning";
     case "error":
+    case "failed":
+    case "deleted":
       return "danger";
     default:
       return "neutral";
   }
 }
 
-function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
+function formatFileSize(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let idx = 0;
+  while (value >= 1024 && idx < units.length - 1) {
+    value /= 1024;
+    idx++;
+  }
+  return `${value.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+}
+
+function InstancesTab({
+  federationEnabled,
+  onOpenCatalog,
+}: {
+  federationEnabled: boolean;
+  onOpenCatalog: (instanceId: string) => void;
+}) {
   const {
     data: instances,
     isLoading,
@@ -79,7 +121,7 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
     { onSuccess: refetch, successMessage: "Instance added" }
   );
   const updateMutation = useAdminMutation(
-    ([id, r]: [string, UpdateFederatedInstanceRequest]) =>
+    ([id, r]: [string, UpdateFederatedInstancePayload]) =>
       updateFederatedInstance(id, r),
     { onSuccess: refetch, successMessage: "Instance updated" }
   );
@@ -89,9 +131,10 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
   );
 
   const [addOpen, setAddOpen] = useState(false);
-  const [editTarget, setEditTarget] = useState<FederatedInstanceDto | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<FederatedInstanceDto | null>(null);
+  const [editTarget, setEditTarget] = useState<FederatedInstanceItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<FederatedInstanceItem | null>(null);
   const [healthInstanceId, setHealthInstanceId] = useState<string | null>(null);
+  const [syncingInstanceId, setSyncingInstanceId] = useState<string | null>(null);
   const healthCooldownRef = useRef<Record<string, number>>({});
 
   const [addForm, setAddForm] = useState({
@@ -107,6 +150,9 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
     baseUrl: "",
     description: "",
     isEnabled: true,
+    syncMode: "Manual",
+    syncInterval: "Default",
+    autoImportNewModels: false,
   });
 
   const canRunHealthCheck = (id: string) => {
@@ -114,7 +160,7 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
     return !last || Date.now() - last > HEALTH_COOLDOWN_MS;
   };
 
-  const runHealthCheck = async (instance: FederatedInstanceDto) => {
+  const runHealthCheck = async (instance: FederatedInstanceItem) => {
     if (!instance.id) return;
     if (!canRunHealthCheck(instance.id)) {
       toast.error("Please wait 10 seconds between health checks");
@@ -133,6 +179,22 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
       toast.error("Health check failed");
     } finally {
       setHealthInstanceId(null);
+    }
+  };
+
+  const runSync = async (instance: FederatedInstanceItem) => {
+    if (!instance.id) return;
+    setSyncingInstanceId(instance.id);
+    try {
+      const res = await syncFederatedInstance(instance.id);
+      toast.success(
+        `Synced ${res.discoveredCount} models (${res.importedCount} imported, ${res.updatedCount} updated, ${res.deletedCount} deleted${res.failedCount > 0 ? `, ${res.failedCount} failed` : ""})`
+      );
+      await refetch();
+    } catch {
+      toast.error("Catalog sync failed");
+    } finally {
+      setSyncingInstanceId(null);
     }
   };
 
@@ -163,12 +225,15 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
     if (!editTarget?.id) return;
     await updateMutation.mutate([
       editTarget.id,
-      new UpdateFederatedInstanceRequest({
+      {
         name: editForm.name.trim(),
         baseUrl: editForm.baseUrl.trim(),
         description: editForm.description.trim() || undefined,
         isEnabled: editForm.isEnabled,
-      }),
+        syncMode: editForm.syncMode,
+        syncInterval: editForm.syncInterval === "Default" ? "" : editForm.syncInterval,
+        autoImportNewModels: editForm.autoImportNewModels,
+      },
     ]);
     setEditTarget(null);
   };
@@ -179,13 +244,16 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
     setDeleteTarget(null);
   };
 
-  const openEdit = (inst: FederatedInstanceDto) => {
+  const openEdit = (inst: FederatedInstanceItem) => {
     setEditTarget(inst);
     setEditForm({
       name: inst.name ?? "",
       baseUrl: inst.baseUrl ?? "",
       description: inst.description ?? "",
       isEnabled: inst.isEnabled ?? true,
+      syncMode: inst.syncMode || "Manual",
+      syncInterval: inst.syncInterval || "Default",
+      autoImportNewModels: inst.autoImportNewModels ?? false,
     });
   };
 
@@ -234,77 +302,118 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                 <th className={adminTableHeadClass}>Name</th>
                 <th className={adminTableHeadClass}>Base URL</th>
                 <th className={adminTableHeadClass}>Status</th>
+                <th className={adminTableHeadClass}>Sync Mode</th>
                 <th className={adminTableHeadClass}>Last Sync</th>
+                <th className={adminTableHeadClass}>Next Sync</th>
                 <th className={`${adminTableHeadClass} text-right`}>
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {list.map((inst) => (
-                <tr key={inst.id} className={adminTableRowClass}>
-                  <td className={`${adminTableCellClass} font-medium text-white`}>
-                    {inst.name}
-                  </td>
-                  <td className={`${adminTableCellClass} font-mono text-sm text-white/75`}>
-                    {inst.baseUrl}
-                  </td>
-                  <td className={adminTableCellClass}>
-                    <StatusPill
-                      tone={
-                        inst.isEnabled === false
-                          ? "neutral"
-                          : statusTone(inst.status)
-                      }
-                    >
-                      {inst.isEnabled === false
-                        ? "Disabled"
-                        : inst.status ?? "Unknown"}
-                    </StatusPill>
-                  </td>
-                  <td className={`${adminTableCellClass} text-sm text-white/55`}>
-                    {formatDate(inst.lastSyncAt)}
-                  </td>
-                  <td className={`${adminTableCellClass} text-right`}>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Health check"
-                        aria-label={`Check health of ${inst.name}`}
-                        onClick={() => runHealthCheck(inst)}
-                        disabled={
-                          healthInstanceId === inst.id ||
-                          !canRunHealthCheck(inst.id ?? "")
+              {list.map((inst) => {
+                const isActive =
+                  inst.isEnabled !== false &&
+                  inst.status?.toLowerCase() === "active";
+                const isSyncing = syncingInstanceId === inst.id;
+                return (
+                  <tr key={inst.id} className={adminTableRowClass}>
+                    <td className={`${adminTableCellClass} font-medium text-white`}>
+                      {inst.name}
+                    </td>
+                    <td className={`${adminTableCellClass} font-mono text-sm text-white/75`}>
+                      {inst.baseUrl}
+                    </td>
+                    <td className={adminTableCellClass}>
+                      <StatusPill
+                        tone={
+                          inst.isEnabled === false
+                            ? "neutral"
+                            : statusTone(inst.status)
                         }
-                        className="text-white/80 hover:text-white"
                       >
-                        <Activity className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Edit ${inst.name}`}
-                        onClick={() => openEdit(inst)}
-                        disabled={!federationEnabled}
-                        className="text-white/80 hover:text-white"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete ${inst.name}`}
-                        onClick={() => setDeleteTarget(inst)}
-                        disabled={!federationEnabled}
-                        className="text-red-400 hover:text-red-300"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        {inst.isEnabled === false
+                          ? "Disabled"
+                          : inst.status ?? "Unknown"}
+                      </StatusPill>
+                    </td>
+                    <td className={`${adminTableCellClass} text-sm text-white/75`}>
+                      {inst.syncMode ?? "Manual"}
+                      {inst.syncMode === "Automatic" && inst.syncInterval
+                        ? ` (${inst.syncInterval})`
+                        : ""}
+                    </td>
+                    <td className={`${adminTableCellClass} text-sm text-white/55`}>
+                      {inst.lastSyncAt ? formatDate(inst.lastSyncAt) : "Never"}
+                    </td>
+                    <td className={`${adminTableCellClass} text-sm text-white/55`}>
+                      {inst.nextSyncAt ? formatDate(inst.nextSyncAt) : "—"}
+                    </td>
+                    <td className={`${adminTableCellClass} text-right`}>
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Sync catalog now"
+                          aria-label={`Sync ${inst.name}`}
+                          onClick={() => runSync(inst)}
+                          disabled={!federationEnabled || !isActive || isSyncing}
+                          className="text-white/80 hover:text-white"
+                        >
+                          <RefreshCw
+                            className={`h-4 w-4 ${isSyncing ? "animate-spin" : ""}`}
+                          />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="View staged catalog"
+                          aria-label={`View catalog for ${inst.name}`}
+                          onClick={() => inst.id && onOpenCatalog(inst.id)}
+                          disabled={!federationEnabled || !inst.id}
+                          className="text-white/80 hover:text-white"
+                        >
+                          <Package className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Health check"
+                          aria-label={`Check health of ${inst.name}`}
+                          onClick={() => runHealthCheck(inst)}
+                          disabled={
+                            healthInstanceId === inst.id ||
+                            !canRunHealthCheck(inst.id ?? "")
+                          }
+                          className="text-white/80 hover:text-white"
+                        >
+                          <Activity className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Edit ${inst.name}`}
+                          onClick={() => openEdit(inst)}
+                          disabled={!federationEnabled}
+                          className="text-white/80 hover:text-white"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete ${inst.name}`}
+                          onClick={() => setDeleteTarget(inst)}
+                          disabled={!federationEnabled}
+                          className="text-red-400 hover:text-red-300"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -320,16 +429,16 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
           </DialogHeader>
           <div className="space-y-4">
             <AdminFormField label="Name">
-<Input
+              <Input
                 variant="glass"
                 value={addForm.name}
                 onChange={(e) => setAddForm((p) => ({ ...p, name: e.target.value }))}
                 placeholder="Instance name"
                 className="text-white"
               />
-</AdminFormField>
+            </AdminFormField>
             <AdminFormField label="Base URL">
-<Input
+              <Input
                 variant="glass"
                 value={addForm.baseUrl}
                 onChange={(e) =>
@@ -338,9 +447,9 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                 placeholder="https://example.com"
                 className="text-white"
               />
-</AdminFormField>
+            </AdminFormField>
             <AdminFormField label="Description">
-<Input
+              <Input
                 variant="glass"
                 value={addForm.description}
                 onChange={(e) =>
@@ -349,9 +458,9 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                 placeholder="Optional"
                 className="text-white"
               />
-</AdminFormField>
+            </AdminFormField>
             <AdminFormField label="Public Key">
-<Input
+              <Input
                 variant="glass"
                 value={addForm.publicKey}
                 onChange={(e) =>
@@ -360,9 +469,9 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                 placeholder="Optional"
                 className="text-white"
               />
-</AdminFormField>
+            </AdminFormField>
             <AdminFormField label="Shared Secret">
-<Input
+              <Input
                 variant="glass"
                 type="password"
                 value={addForm.sharedSecret}
@@ -372,7 +481,7 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                 placeholder="Write-only, never displayed"
                 className="text-white"
               />
-</AdminFormField>
+            </AdminFormField>
             <AdminToggle
               label="Enabled"
               checked={addForm.isEnabled}
@@ -408,12 +517,12 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
           <DialogHeader>
             <DialogTitle>Edit Instance</DialogTitle>
             <DialogDescription>
-              Update instance configuration.
+              Update instance configuration and sync schedule.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <AdminFormField label="Name">
-<Input
+              <Input
                 variant="glass"
                 value={editForm.name}
                 onChange={(e) =>
@@ -421,9 +530,9 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                 }
                 className="text-white"
               />
-</AdminFormField>
+            </AdminFormField>
             <AdminFormField label="Base URL">
-<Input
+              <Input
                 variant="glass"
                 value={editForm.baseUrl}
                 onChange={(e) =>
@@ -431,9 +540,9 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                 }
                 className="text-white"
               />
-</AdminFormField>
+            </AdminFormField>
             <AdminFormField label="Description">
-<Input
+              <Input
                 variant="glass"
                 value={editForm.description}
                 onChange={(e) =>
@@ -441,7 +550,50 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
                 }
                 className="text-white"
               />
-</AdminFormField>
+            </AdminFormField>
+            <AdminFormField label="Sync Mode">
+              <Select
+                value={editForm.syncMode}
+                onValueChange={(v) =>
+                  setEditForm((p) => ({ ...p, syncMode: v }))
+                }
+              >
+                <SelectTrigger className="text-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent variant="glass">
+                  <SelectItem value="Manual">Manual</SelectItem>
+                  <SelectItem value="Automatic">Automatic</SelectItem>
+                </SelectContent>
+              </Select>
+            </AdminFormField>
+            {editForm.syncMode === "Automatic" && (
+              <AdminFormField label="Sync Interval">
+                <Select
+                  value={editForm.syncInterval}
+                  onValueChange={(v) =>
+                    setEditForm((p) => ({ ...p, syncInterval: v }))
+                  }
+                >
+                  <SelectTrigger className="text-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent variant="glass">
+                    <SelectItem value="Default">Default interval</SelectItem>
+                    <SelectItem value="Daily">Daily</SelectItem>
+                    <SelectItem value="Weekly">Weekly</SelectItem>
+                    <SelectItem value="Monthly">Monthly</SelectItem>
+                  </SelectContent>
+                </Select>
+              </AdminFormField>
+            )}
+            <AdminToggle
+              label="Auto-import new models"
+              checked={editForm.autoImportNewModels}
+              onCheckedChange={(v: boolean) =>
+                setEditForm((p) => ({ ...p, autoImportNewModels: v }))
+              }
+            />
             <AdminToggle
               label="Enabled"
               checked={editForm.isEnabled}
@@ -490,6 +642,196 @@ function InstancesTab({ federationEnabled }: { federationEnabled: boolean }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </AdminSection>
+  );
+}
+
+function StagedCatalogTab({
+  federationEnabled,
+  selectedInstanceId,
+  onSelectInstance,
+}: {
+  federationEnabled: boolean;
+  selectedInstanceId: string;
+  onSelectInstance: (id: string) => void;
+}) {
+  const { data: instances } = useAdminQuery(getFederatedInstances);
+  const [models, setModels] = useState<StagedFederatedModelItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [importingId, setImportingId] = useState<string | null>(null);
+
+  const list = instances ?? [];
+  const activeInstanceId = selectedInstanceId || list[0]?.id || "";
+
+  const loadCatalog = useCallback(async (instanceId: string) => {
+    if (!instanceId) {
+      setModels([]);
+      return;
+    }
+    setLoading(true);
+    try {
+      const items = await getStagedFederatedModels(instanceId);
+      setModels(items);
+    } catch {
+      toast.error("Failed to load staged catalog");
+      setModels([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCatalog(activeInstanceId);
+  }, [activeInstanceId, loadCatalog]);
+
+  const handleImport = async (item: StagedFederatedModelItem) => {
+    if (!activeInstanceId || !item.remoteModelId) return;
+    setImportingId(item.id);
+    try {
+      await importFederatedModel({
+        instanceId: activeInstanceId,
+        remoteModelId: item.remoteModelId,
+      });
+      toast.success(`Imported "${item.remoteModelName}"`);
+      await loadCatalog(activeInstanceId);
+    } catch {
+      toast.error(`Failed to import "${item.remoteModelName}"`);
+    } finally {
+      setImportingId(null);
+    }
+  };
+
+  return (
+    <AdminSection
+      icon={Package}
+      title="Staged Remote Catalog"
+      description="Inspect remote models discovered during sync and import them locally"
+      actions={
+        <div className="flex items-center gap-2">
+          {list.length > 0 && (
+            <Select
+              value={activeInstanceId}
+              onValueChange={onSelectInstance}
+            >
+              <SelectTrigger className="w-56 text-white">
+                <SelectValue placeholder="Select peer instance" />
+              </SelectTrigger>
+              <SelectContent variant="glass">
+                {list.map((inst) =>
+                  inst.id ? (
+                    <SelectItem key={inst.id} value={inst.id}>
+                      {inst.name ?? inst.baseUrl}
+                    </SelectItem>
+                  ) : null
+                )}
+              </SelectContent>
+            </Select>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void loadCatalog(activeInstanceId)}
+            disabled={!activeInstanceId || loading}
+          >
+            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        </div>
+      }
+      bodyClassName="space-y-4 pt-4"
+    >
+      {loading ? (
+        <TableRowsSkeleton variant="default" rows={5} />
+      ) : !activeInstanceId ? (
+        <div className="rounded-xl border border-dashed border-white/15">
+          <AdminEmptyState
+            icon={Package}
+            title="No peer instance selected"
+            description="Connect an active instance and run a sync to stage remote models."
+          />
+        </div>
+      ) : models.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-white/15">
+          <AdminEmptyState
+            icon={Package}
+            title="No staged models yet"
+            description="Run Sync on the peer instance to populate its catalog."
+          />
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-white/10 bg-black/10">
+          <table className="w-full text-sm">
+            <thead className="bg-black/15">
+              <tr className="border-b border-white/[0.08]">
+                <th className={adminTableHeadClass}>Model</th>
+                <th className={adminTableHeadClass}>Author</th>
+                <th className={adminTableHeadClass}>Size</th>
+                <th className={adminTableHeadClass}>Status</th>
+                <th className={adminTableHeadClass}>Last Sync</th>
+                <th className={`${adminTableHeadClass} text-right`}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {models.map((item) => {
+                const isImported = Boolean(item.localModelId);
+                const isDeleted = item.syncStatus.toLowerCase() === "deleted";
+                const isImporting = importingId === item.id;
+                return (
+                  <tr key={item.id} className={adminTableRowClass}>
+                    <td className={`${adminTableCellClass} font-medium text-white`}>
+                      <div>{item.remoteModelName}</div>
+                      {item.syncError && (
+                        <div className="text-xs text-red-400">
+                          {item.syncError}
+                        </div>
+                      )}
+                    </td>
+                    <td className={`${adminTableCellClass} text-sm text-white/75`}>
+                      {item.remoteAuthorName ?? "—"}
+                    </td>
+                    <td className={`${adminTableCellClass} text-sm text-white/75`}>
+                      {formatFileSize(item.remoteFileSize)}
+                    </td>
+                    <td className={adminTableCellClass}>
+                      <StatusPill
+                        tone={
+                          isImported && !isDeleted
+                            ? "success"
+                            : statusTone(item.syncStatus)
+                        }
+                      >
+                        {isDeleted
+                          ? "Deleted"
+                          : isImported
+                            ? "Imported"
+                            : item.syncStatus}
+                      </StatusPill>
+                    </td>
+                    <td className={`${adminTableCellClass} text-sm text-white/55`}>
+                      {item.lastSyncAt ? formatDate(item.lastSyncAt) : "—"}
+                    </td>
+                    <td className={`${adminTableCellClass} text-right`}>
+                      {!isImported && !isDeleted && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleImport(item)}
+                          disabled={!federationEnabled || isImporting}
+                        >
+                          <Download className="size-4" />
+                          {isImporting ? "Importing..." : "Import"}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </AdminSection>
   );
 }
@@ -568,32 +910,32 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
           </DialogHeader>
           <div className="space-y-4">
             <AdminFormField label="Remote instance URL">
-<Input
+              <Input
                 variant="glass"
                 value={remoteUrl}
                 onChange={(e) => setRemoteUrl(e.target.value)}
                 placeholder="https://remote.example.com"
                 className="text-white"
               />
-</AdminFormField>
+            </AdminFormField>
             <AdminFormField label="Remote instance name">
-<Input
+              <Input
                 variant="glass"
                 value={remoteName}
                 onChange={(e) => setRemoteName(e.target.value)}
                 placeholder="Optional"
                 className="text-white"
               />
-</AdminFormField>
+            </AdminFormField>
             <AdminFormField label="Remote invite code">
-<Input
+              <Input
                 variant="glass"
                 value={remoteInviteCode}
                 onChange={(e) => setRemoteInviteCode(e.target.value)}
                 placeholder="Code from the remote admin panel"
                 className="text-white font-mono"
               />
-</AdminFormField>
+            </AdminFormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setInitiateOpen(false)}>
@@ -613,11 +955,17 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
   );
 }
 
-const FEDERATION_TABS = ["instances", "handshakes"] as const;
+const FEDERATION_TABS = ["instances", "catalog", "handshakes"] as const;
 
 export function FederationTab() {
   const [federationEnabled, setFederationEnabled] = useState(false);
   const [activeTab, setActiveTab] = useTabParam("instances", FEDERATION_TABS);
+  const [selectedCatalogInstanceId, setSelectedCatalogInstanceId] = useState("");
+
+  const handleOpenCatalog = (instanceId: string) => {
+    setSelectedCatalogInstanceId(instanceId);
+    setActiveTab("catalog");
+  };
 
   return (
     <div className="min-w-0">
@@ -636,10 +984,21 @@ export function FederationTab() {
       <AdminTabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <AdminTabsList aria-label="Federation sections">
           <AdminTabsTrigger value="instances">Instances</AdminTabsTrigger>
+          <AdminTabsTrigger value="catalog">Catalog</AdminTabsTrigger>
           <AdminTabsTrigger value="handshakes">Handshakes</AdminTabsTrigger>
         </AdminTabsList>
         <AdminTabsContent value="instances">
-          <InstancesTab federationEnabled={federationEnabled} />
+          <InstancesTab
+            federationEnabled={federationEnabled}
+            onOpenCatalog={handleOpenCatalog}
+          />
+        </AdminTabsContent>
+        <AdminTabsContent value="catalog">
+          <StagedCatalogTab
+            federationEnabled={federationEnabled}
+            selectedInstanceId={selectedCatalogInstanceId}
+            onSelectInstance={setSelectedCatalogInstanceId}
+          />
         </AdminTabsContent>
         <AdminTabsContent value="handshakes">
           <HandshakesTab federationEnabled={federationEnabled} />

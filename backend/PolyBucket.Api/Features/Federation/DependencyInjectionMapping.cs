@@ -9,8 +9,10 @@ public static class FederationDependencyInjectionMapping
         services.AddTransient<Repository.IFederationRepository, Repository.FederationRepository>();
         services.AddTransient<Services.IFederationImportService, Services.FederationImportService>();
         services.AddSingleton<Services.IFederationTokenService, Services.FederationTokenService>();
+        services.AddScoped<Services.IFederationPeerTokenValidator, Services.FederationPeerTokenValidator>();
         services.AddScoped<Services.IFederationInstanceIdentity, Services.FederationInstanceIdentityService>();
         services.AddTransient<Services.IFederationWellKnownClient, Services.FederationWellKnownClient>();
+        services.AddHostedService<Services.FederationSyncWorker>();
         services.AddHttpClient(Services.FederationWellKnownClient.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
             {
@@ -48,6 +50,12 @@ public static class FederationDependencyInjectionMapping
             RegenerateFederationInviteCode.Repository.IRegenerateFederationInviteCodeRepository, RegenerateFederationInviteCode.Repository.RegenerateFederationInviteCodeRepository>(services);
         Register<StartHandshake.Domain.IStartHandshakeService, StartHandshake.Domain.StartHandshakeService,
             StartHandshake.Repository.IStartHandshakeRepository, StartHandshake.Repository.StartHandshakeRepository>(services);
+        Register<GetCatalogModelFile.Domain.IGetCatalogModelFileService, GetCatalogModelFile.Domain.GetCatalogModelFileService,
+            GetCatalogModelFile.Repository.IGetCatalogModelFileRepository, GetCatalogModelFile.Repository.GetCatalogModelFileRepository>(services);
+        Register<SyncFederatedInstance.Domain.IFederationCatalogSyncService, SyncFederatedInstance.Domain.FederationCatalogSyncService,
+            SyncFederatedInstance.Repository.ISyncFederatedInstanceRepository, SyncFederatedInstance.Repository.SyncFederatedInstanceRepository>(services);
+        Register<GetStagedFederatedModels.Domain.IGetStagedFederatedModelsService, GetStagedFederatedModels.Domain.GetStagedFederatedModelsService,
+            GetStagedFederatedModels.Repository.IGetStagedFederatedModelsRepository, GetStagedFederatedModels.Repository.GetStagedFederatedModelsRepository>(services);
 
         return services;
     }

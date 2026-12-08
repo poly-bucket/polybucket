@@ -8,7 +8,7 @@ public class GetCatalogChangesRepository(PolyBucketDbContext context) : IGetCata
     public async Task<CatalogChangesResponse> GetChangesAsync(DateTime since, CancellationToken cancellationToken = default)
     {
         var newModels = await context.Models
-            .Where(m => !m.IsFederated && m.CreatedAt > since)
+            .Where(m => !m.IsFederated && m.IsPublic && m.CreatedAt > since)
             .Select(m => new CatalogChangeDto
             {
                 Id = m.Id.ToString(),
@@ -18,7 +18,7 @@ public class GetCatalogChangesRepository(PolyBucketDbContext context) : IGetCata
             .ToListAsync(cancellationToken);
 
         var updatedModels = await context.Models
-            .Where(m => !m.IsFederated && m.UpdatedAt.HasValue && m.UpdatedAt > since)
+            .Where(m => !m.IsFederated && m.IsPublic && m.UpdatedAt.HasValue && m.UpdatedAt > since)
             .Select(m => new CatalogChangeDto
             {
                 Id = m.Id.ToString(),

@@ -11,6 +11,7 @@ public static class PrivateSiteAccessEvaluator
         "/api/federation/identity",
         "/api/federation/handshake/initiate",
         "/api/federation/handshake/exchange-token",
+        "/api/federation/catalog",
         "/health",
         "/swagger",
         "/openapi"

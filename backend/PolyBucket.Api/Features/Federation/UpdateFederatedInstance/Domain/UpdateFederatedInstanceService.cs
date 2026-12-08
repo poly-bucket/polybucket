@@ -64,9 +64,61 @@ public class UpdateFederatedInstanceService(
             existing.IsEnabled = request.IsEnabled.Value;
         }
 
-        if (request.Status != null && Enum.TryParse<FederationStatus>(request.Status, out var status))
+        if (request.Status != null && Enum.TryParse<FederationStatus>(request.Status, true, out var status))
         {
             existing.Status = status;
+        }
+
+        var syncScheduleChanged = false;
+        if (request.SyncMode != null)
+        {
+            if (!Enum.TryParse<SyncMode>(request.SyncMode, true, out var parsedSyncMode))
+            {
+                return new BadRequestObjectResult("Invalid sync mode");
+            }
+
+            existing.SyncMode = parsedSyncMode;
+            syncScheduleChanged = true;
+        }
+
+        if (request.SyncInterval != null)
+        {
+            if (string.IsNullOrWhiteSpace(request.SyncInterval))
+            {
+                existing.SyncInterval = null;
+                syncScheduleChanged = true;
+            }
+            else if (Enum.TryParse<SyncInterval>(request.SyncInterval, true, out var parsedInterval))
+            {
+                existing.SyncInterval = parsedInterval;
+                syncScheduleChanged = true;
+            }
+            else
+            {
+                return new BadRequestObjectResult("Invalid sync interval");
+            }
+        }
+
+        if (request.AutoImportNewModels.HasValue)
+        {
+            existing.AutoImportNewModels = request.AutoImportNewModels.Value;
+        }
+
+        if (syncScheduleChanged)
+        {
+            if (existing.SyncMode == SyncMode.Automatic)
+            {
+                var defaultIntervalMinutes = await repository.GetDefaultSyncIntervalMinutesAsync(cancellationToken);
+                var referenceUtc = existing.LastSyncAt ?? DateTime.UtcNow;
+                existing.NextSyncAt = Services.FederationSyncScheduleCalculator.CalculateNextSyncAt(
+                    referenceUtc,
+                    existing.SyncInterval,
+                    defaultIntervalMinutes);
+            }
+            else
+            {
+                existing.NextSyncAt = null;
+            }
         }
 
         var userIdClaim = httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -87,7 +139,11 @@ public class UpdateFederatedInstanceService(
             Status = updated.Status.ToString(),
             Description = updated.Description,
             IsEnabled = updated.IsEnabled,
+            SyncMode = updated.SyncMode.ToString(),
+            SyncInterval = updated.SyncInterval?.ToString(),
+            AutoImportNewModels = updated.AutoImportNewModels,
             LastSyncAt = updated.LastSyncAt,
+            NextSyncAt = updated.NextSyncAt,
             UpdatedAt = updated.UpdatedAt
         });
     }

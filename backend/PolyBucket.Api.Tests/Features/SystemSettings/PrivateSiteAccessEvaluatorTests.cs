@@ -43,6 +43,8 @@ public class PrivateSiteAccessEvaluatorTests
     [InlineData("/api/federation/identity")]
     [InlineData("/api/federation/handshake/initiate")]
     [InlineData("/api/federation/handshake/exchange-token")]
+    [InlineData("/api/federation/catalog")]
+    [InlineData("/api/federation/catalog/changes")]
     public void ShouldAllowRequest_AnonymousAllowlisted_ReturnsTrue(string path)
     {
         // Act
@@ -55,6 +57,7 @@ public class PrivateSiteAccessEvaluatorTests
     [Theory(DisplayName = "When the site is private and anonymous, federation admin paths stay blocked.")]
     [InlineData("/api/federation/handshake/start")]
     [InlineData("/api/federation/instances")]
+    [InlineData("/api/federation/instances/00000000-0000-0000-0000-000000000001/sync")]
     public void ShouldAllowRequest_AnonymousFederationAdmin_ReturnsFalse(string path)
     {
         // Act

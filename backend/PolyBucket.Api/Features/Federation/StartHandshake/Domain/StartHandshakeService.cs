@@ -90,11 +90,14 @@ public class StartHandshakeService(
 
         var localPeer = await GetOrCreateLocalPeerAsync(remoteBase, request.RemoteName ?? initiate.ResponderName, cancellationToken);
 
+        var ourToken = await tokenService.GenerateTokenAsync(localPeer.Id, localPeer.Id, identity.BaseUrl, 90);
+
         var exchangeBody = new ExchangeTokenRequest
         {
             HandshakeId = initiate.HandshakeId,
             HandshakeToken = initiate.HandshakeToken,
-            InstanceName = identity.InstanceName
+            InstanceName = identity.InstanceName,
+            TheirToken = ourToken
         };
 
         using var exchangeResponse = await httpClient.PostAsJsonAsync(
@@ -113,6 +116,13 @@ public class StartHandshakeService(
             return new UnprocessableEntityObjectResult("Invalid token exchange response from remote instance");
         }
 
+        if (!string.Equals(exchange.Status, HandshakeStatus.TokenExchanged.ToString(), StringComparison.OrdinalIgnoreCase))
+        {
+            return new UnprocessableEntityObjectResult("Remote instance did not complete token exchange");
+        }
+
+        localPeer.OurToken = await tokenService.EncryptTokenAsync(ourToken);
+        localPeer.OurTokenExpiry = DateTime.UtcNow.AddDays(90);
         localPeer.TheirToken = await tokenService.EncryptTokenAsync(exchange.OurToken);
         localPeer.TheirTokenExpiry = exchange.TokenExpiry;
         localPeer.Status = FederationStatus.Active;

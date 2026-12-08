@@ -67,14 +67,14 @@ public class ExchangeTokenService(
 
         if (!string.IsNullOrWhiteSpace(request.TheirToken))
         {
-            var isValid = await tokenService.ValidateTokenAsync(request.TheirToken, thisInstanceId);
-            if (!isValid)
+            var theirTokenExpiry = await tokenService.GetTokenExpirationAsync(request.TheirToken);
+            if (theirTokenExpiry == null)
             {
                 return new BadRequestObjectResult("Provided token is invalid");
             }
 
             instance.TheirToken = await tokenService.EncryptTokenAsync(request.TheirToken);
-            instance.TheirTokenExpiry = await tokenService.GetTokenExpirationAsync(request.TheirToken);
+            instance.TheirTokenExpiry = theirTokenExpiry;
             handshake.Status = HandshakeStatus.TokenExchanged;
             instance.Status = FederationStatus.Active;
         }
