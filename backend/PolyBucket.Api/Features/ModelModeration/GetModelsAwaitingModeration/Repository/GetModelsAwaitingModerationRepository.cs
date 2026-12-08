@@ -51,6 +51,7 @@ public class GetModelsAwaitingModerationRepository(PolyBucketDbContext context) 
                 Name = model.Name,
                 Description = model.Description,
                 ThumbnailUrl = model.ThumbnailUrl,
+                Privacy = model.Privacy,
                 UserName = model.Author?.Username ?? string.Empty,
                 FileFormat = fileFormat,
                 CreatedAt = model.CreatedAt,

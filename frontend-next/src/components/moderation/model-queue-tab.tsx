@@ -54,6 +54,42 @@ export function ModelQueueTab({
       setError(null);
       const response = await getModelsAwaitingModeration(page, pageSize);
       const count = response.totalCount ?? 0;
+      // #region agent log
+      {
+        const classify = (url?: string) => {
+          if (!url?.trim()) return "empty";
+          const trimmed = url.trim();
+          if (/^https?:\/\//i.test(trimmed)) return "absolute";
+          if (trimmed.startsWith("/api/")) return "stable";
+          if (trimmed.startsWith("models/") || trimmed.startsWith("previews/")) return "object-key";
+          return "other";
+        };
+        const rows = (response.items ?? []).map((model) => {
+          const raw = model.thumbnailUrl;
+          const path = (raw ?? "").split("?")[0];
+          return {
+            id: model.id,
+            kind: classify(raw),
+            len: raw?.length ?? 0,
+            tail: path.slice(-24),
+            resolved: Boolean(resolveModelThumbnailSrc(raw)),
+          };
+        });
+        fetch("http://127.0.0.1:7728/ingest/25c60c36-b7e0-43a7-b1c5-207208679ddd", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "431a5d" },
+          body: JSON.stringify({
+            sessionId: "431a5d",
+            runId: "pre-fix",
+            hypothesisId: "A,B,C,E",
+            location: "model-queue-tab.tsx:loadQueue",
+            message: "queue thumbnail resolution",
+            data: { count: rows.length, rows },
+            timestamp: Date.now(),
+          }),
+        }).catch(() => {});
+      }
+      // #endregion
       setItems(response.items ?? []);
       setTotalCount(count);
       onTotalCountChange?.(count);
@@ -194,7 +230,45 @@ function QueueModelCard({
           className="relative size-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-white/[0.04] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
         >
           {thumbnail ? (
-            <img src={thumbnail} alt="" className="size-full object-cover" />
+            <img
+              src={thumbnail}
+              alt=""
+              className="size-full object-cover"
+              onLoad={() => {
+                // #region agent log
+                fetch("http://127.0.0.1:7728/ingest/25c60c36-b7e0-43a7-b1c5-207208679ddd", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "431a5d" },
+                  body: JSON.stringify({
+                    sessionId: "431a5d",
+                    runId: "post-fix",
+                    hypothesisId: "A",
+                    location: "model-queue-tab.tsx:QueueModelCard",
+                    message: "thumbnail image loaded",
+                    data: { id: model.id },
+                    timestamp: Date.now(),
+                  }),
+                }).catch(() => {});
+                // #endregion
+              }}
+              onError={() => {
+                // #region agent log
+                fetch("http://127.0.0.1:7728/ingest/25c60c36-b7e0-43a7-b1c5-207208679ddd", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "431a5d" },
+                  body: JSON.stringify({
+                    sessionId: "431a5d",
+                    runId: "pre-fix",
+                    hypothesisId: "D",
+                    location: "model-queue-tab.tsx:QueueModelCard",
+                    message: "thumbnail image failed to load",
+                    data: { id: model.id },
+                    timestamp: Date.now(),
+                  }),
+                }).catch(() => {});
+                // #endregion
+              }}
+            />
           ) : (
             <span className="flex size-full items-center justify-center text-white/35">
               <Box className="size-6" aria-hidden />
