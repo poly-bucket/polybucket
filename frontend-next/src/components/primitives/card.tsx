@@ -7,6 +7,7 @@ import { hoverEffects, type HoverEffect } from "@/lib/hover-effects"
 
 const cardVariants = {
   default: "bg-card border",
+  surface: "border border-white/10 bg-white/[0.06] shadow-[var(--glass-shadow)]",
   glass: "glass-bg border border-white/10",
   frosted: "glass-frosted border border-white/20",
   fluted: "glass-fluted border border-white/10",

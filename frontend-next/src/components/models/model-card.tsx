@@ -61,7 +61,7 @@ export function ModelCard({ model, onClick, className, size = "medium" }: ModelC
           <img
             src={thumbnailUrl}
             alt={model.name ?? "Model thumbnail"}
-            className="h-full w-full object-cover outline outline-1 -outline-offset-1 outline-white/10 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="h-full w-full object-cover outline outline-1 -outline-offset-1 outline-white/10"
             onError={handleImageError}
           />
         ) : (
@@ -83,7 +83,7 @@ export function ModelCard({ model, onClick, className, size = "medium" }: ModelC
         )}
         <ModelStamps model={model} className="absolute left-2 top-2 max-w-[calc(100%-1rem)]" />
         {fileMark ? (
-          <span className="absolute bottom-2 left-2 rounded-[3px] bg-black/65 px-1.5 py-1 font-mono text-[10px] font-medium uppercase leading-none tracking-[0.18em] text-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] ring-1 ring-inset ring-white/20 backdrop-blur-md">
+          <span className="absolute bottom-2 left-2 rounded-[3px] bg-black/65 px-1.5 py-1 font-mono text-[10px] font-medium uppercase leading-none tracking-[0.18em] text-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] ring-1 ring-inset ring-white/20">
             {fileMark}
           </span>
         ) : null}
@@ -138,7 +138,7 @@ export function ModelCard({ model, onClick, className, size = "medium" }: ModelC
     return (
       <Link href={`/models/${model.id}`} className={cardClasses}>
         <Card
-          variant="glass"
+          variant="surface"
           className="flex h-full flex-col gap-0 overflow-hidden border-white/15 py-0 transition-[border-color] duration-200 group-hover:border-white/30"
         >
           {content}
@@ -156,7 +156,7 @@ export function ModelCard({ model, onClick, className, size = "medium" }: ModelC
       tabIndex={0}
     >
       <Card
-        variant="glass"
+        variant="surface"
         className="flex h-full flex-col gap-0 overflow-hidden border-white/15 py-0 transition-[border-color] duration-200 group-hover:border-white/30"
       >
         {content}
@@ -168,7 +168,7 @@ export function ModelCard({ model, onClick, className, size = "medium" }: ModelC
 export function ModelCardSkeleton({ size = "medium" }: { size?: ModelCardSize }) {
   const sizeStyles = modelCardSizeClasses(size);
   return (
-    <Card variant="glass" className={cn(modelCardSkeletonShellClass(size), "gap-0")}>
+    <Card variant="surface" className={cn(modelCardSkeletonShellClass(size), "gap-0")}>
       <Skeleton className={cn("flex-shrink-0", sizeStyles.thumb)} />
       <div className={cn("flex min-h-0 flex-1 flex-col", sizeStyles.bodyPad)}>
         <Skeleton className="h-4 w-3/4" />

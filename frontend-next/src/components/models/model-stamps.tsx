@@ -21,7 +21,7 @@ export function ModelStamps({
           aria-label={stamp.title}
           className={cn(
             "rounded-[3px] px-1.5 py-[3px] text-[10px] font-semibold uppercase leading-none tracking-[0.16em]",
-            "shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] ring-1 ring-inset backdrop-blur-md",
+            "shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] ring-1 ring-inset",
             stamp.tone
           )}
         >

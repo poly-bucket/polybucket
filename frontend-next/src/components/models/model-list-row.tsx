@@ -55,7 +55,7 @@ export function ModelListRow({ model, onClick, className, size = "medium" }: Mod
 
   const content = (
     <Card
-      variant="glass"
+      variant="surface"
       className={cn(
         "group flex w-full flex-row items-center border-white/20 py-0 transition-[border-color] duration-200 hover:border-white/30",
         styles.row,
@@ -142,7 +142,7 @@ export function ModelListRow({ model, onClick, className, size = "medium" }: Mod
 export function ModelListRowSkeleton({ size = "medium" }: { size?: ModelCardSize }) {
   const styles = ROW_SIZE[size] ?? ROW_SIZE.medium;
   return (
-    <Card variant="glass" className={cn("flex flex-row items-center border-white/20 py-0", styles.row)}>
+    <Card variant="surface" className={cn("flex flex-row items-center border-white/20 py-0", styles.row)}>
       <Skeleton className={cn("shrink-0 rounded-md", styles.thumb)} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <Skeleton className="h-4 w-2/3" />

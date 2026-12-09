@@ -48,11 +48,6 @@ services:
       target: development
     ports:
       - "12001:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:11666
-      - POLYBUCKET_API_URL=http://api:11666
-      - SESSION_SECRET=development-session-secret-min-32-chars!!
-      - IMPERSONATION_ENABLED=true
     depends_on:
       api:
         condition: service_healthy
@@ -60,6 +55,11 @@ services:
       - ./frontend-next:/app
       - /app/node_modules
       - /app/.next
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:11666
+      - POLYBUCKET_API_URL=http://api:11666
+      - SESSION_SECRET=development-session-secret-min-32-chars!!
+      - IMPERSONATION_ENABLED=true
     networks:
       - polybucket-network
     healthcheck:

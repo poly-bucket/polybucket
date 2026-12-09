@@ -46,6 +46,11 @@ export function CollectionsBar({
       sidebarWidthReady.current = true;
       frame = requestAnimationFrame(() => {
         root.style.transition = "--collections-sidebar-width 300ms linear";
+        const clearTransition = () => {
+          root.style.transition = "";
+          root.removeEventListener("transitionend", clearTransition);
+        };
+        root.addEventListener("transitionend", clearTransition);
       });
     } else {
       write();
@@ -69,7 +74,7 @@ export function CollectionsBar({
   return (
     <aside
       className={cn(
-        "collections-sidebar flex shrink-0 flex-col glass-bg transition-[width] duration-300 ease-linear",
+        "collections-sidebar flex shrink-0 flex-col border-r border-white/15 bg-white/[0.04] shadow-[var(--glass-shadow)] transition-[width] duration-300 ease-linear",
         isCollapsed ? "w-16" : "w-64",
         hideOnMobile && "max-md:hidden"
       )}

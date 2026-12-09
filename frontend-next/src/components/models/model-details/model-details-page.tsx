@@ -38,11 +38,10 @@ import {
 import type { ModelReactionResult } from "@/lib/services/modelReactionsService";
 import { ModelDetailsCarousel, type CarouselItem } from "./model-details-carousel";
 import { ModelDetailsSidebar } from "./model-details-sidebar";
-import { ModelDetailsFiles } from "./model-details-files";
+import { ModelDetailsDescriptionFilesTabs } from "./model-details-description-files-tabs";
 import { DeleteModelDialog } from "./delete-model-dialog";
 import { ModelComments } from "./model-comments";
 import { EditModelSheet } from "../edit-model/edit-model-sheet";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/primitives/card";
 import { Button } from "@/components/primitives/button";
 import { ModelDetailsPageSkeleton } from "@/components/ui/skeletons";
 import { getModelFileLeafName } from "@/lib/models/model-file-name";
@@ -568,18 +567,8 @@ export function ModelDetailsPage() {
             </>
           )}
 
-          <Card variant="glass" className="border-white/20">
-            <CardHeader>
-              <CardTitle className="text-white">Description</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-white/80 leading-relaxed">
-                {model.description || "No description provided."}
-              </p>
-            </CardContent>
-          </Card>
-
-          <ModelDetailsFiles
+          <ModelDetailsDescriptionFilesTabs
+            description={model.description}
             files={model.files ?? []}
             downloadingFileIds={downloadingFiles}
             canDownload={canDownload}
