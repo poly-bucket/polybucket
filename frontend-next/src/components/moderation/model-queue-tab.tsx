@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { Box } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/primitives/button";
@@ -20,13 +19,11 @@ import {
   rejectModel,
   type ModelModerationQueueItem,
 } from "@/lib/services/modelModerationService";
+import { ModelReviewLedger } from "@/components/moderation/model-review-ledger";
 import {
-  ModelNameLink,
-  ModelReviewLedger,
-  ReviewDate,
-  ReviewPerson,
-} from "@/components/moderation/model-review-ledger";
-import { resolveModelThumbnailSrc } from "@/lib/utils/modelUtils";
+  ModerationModelCard,
+  moderationModelActionClass,
+} from "@/components/moderation/moderation-model-card";
 import { cn } from "@/lib/utils";
 
 export function ModelQueueTab({
@@ -54,42 +51,6 @@ export function ModelQueueTab({
       setError(null);
       const response = await getModelsAwaitingModeration(page, pageSize);
       const count = response.totalCount ?? 0;
-      // #region agent log
-      {
-        const classify = (url?: string) => {
-          if (!url?.trim()) return "empty";
-          const trimmed = url.trim();
-          if (/^https?:\/\//i.test(trimmed)) return "absolute";
-          if (trimmed.startsWith("/api/")) return "stable";
-          if (trimmed.startsWith("models/") || trimmed.startsWith("previews/")) return "object-key";
-          return "other";
-        };
-        const rows = (response.items ?? []).map((model) => {
-          const raw = model.thumbnailUrl;
-          const path = (raw ?? "").split("?")[0];
-          return {
-            id: model.id,
-            kind: classify(raw),
-            len: raw?.length ?? 0,
-            tail: path.slice(-24),
-            resolved: Boolean(resolveModelThumbnailSrc(raw)),
-          };
-        });
-        fetch("http://127.0.0.1:7728/ingest/25c60c36-b7e0-43a7-b1c5-207208679ddd", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "431a5d" },
-          body: JSON.stringify({
-            sessionId: "431a5d",
-            runId: "pre-fix",
-            hypothesisId: "A,B,C,E",
-            location: "model-queue-tab.tsx:loadQueue",
-            message: "queue thumbnail resolution",
-            data: { count: rows.length, rows },
-            timestamp: Date.now(),
-          }),
-        }).catch(() => {});
-      }
-      // #endregion
       setItems(response.items ?? []);
       setTotalCount(count);
       onTotalCountChange?.(count);
@@ -141,9 +102,8 @@ export function ModelQueueTab({
   return (
     <>
       <ModelReviewLedger
-        tone="queue"
-        presentation="cards"
         summary="Open a model to inspect it. Approve it to publish, or reject it with a reason."
+        presentation="cards"
         loading={loading}
         error={error}
         onRetry={loadQueue}
@@ -156,16 +116,57 @@ export function ModelQueueTab({
         totalCount={totalCount}
         onPageChange={setPage}
       >
-        {items.map((model) => (
-          <QueueModelCard
-            key={model.id}
-            model={model}
-            pending={pendingId === model.id}
-            locked={pendingId != null && pendingId !== model.id}
-            onApprove={() => handleApprove(model)}
-            onReject={() => openReject(model)}
-          />
-        ))}
+        {items.map((model) => {
+          const pending = pendingId === model.id;
+          const locked = pendingId != null && pendingId !== model.id;
+          const disabled = pending || locked;
+          const description = model.description?.trim();
+
+          return (
+            <ModerationModelCard
+              key={model.id}
+              id={model.id}
+              name={model.name}
+              fileFormat={model.fileFormat}
+              thumbnailUrl={model.thumbnailUrl}
+              authorName={model.userName}
+              uploadedAt={model.createdAt}
+              busy={pending}
+              detail={
+                description ? (
+                  <p className="line-clamp-2 text-pretty">{description}</p>
+                ) : undefined
+              }
+              actions={
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={disabled}
+                    onClick={() => openReject(model)}
+                    className={moderationModelActionClass(
+                      "border-rose-300/30 bg-transparent text-rose-100 shadow-none hover:border-rose-300/55 hover:bg-rose-400/10 hover:text-rose-50"
+                    )}
+                  >
+                    Reject
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="default"
+                    disabled={disabled}
+                    onClick={() => handleApprove(model)}
+                    className={cn(
+                      moderationModelActionClass("sm:min-w-32"),
+                      pending && "tabular-nums"
+                    )}
+                  >
+                    {pending ? "Approving" : "Approve"}
+                  </Button>
+                </>
+              }
+            />
+          );
+        })}
       </ModelReviewLedger>
 
       <Dialog open={rejectTarget != null} onOpenChange={(open) => !open && setRejectTarget(null)}>
@@ -201,121 +202,5 @@ export function ModelQueueTab({
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-function QueueModelCard({
-  model,
-  pending,
-  locked,
-  onApprove,
-  onReject,
-}: {
-  model: ModelModerationQueueItem;
-  pending: boolean;
-  locked: boolean;
-  onApprove: () => void;
-  onReject: () => void;
-}) {
-  const thumbnail = resolveModelThumbnailSrc(model.thumbnailUrl);
-  const description = model.description?.trim();
-  const disabled = pending || locked;
-
-  return (
-    <article className="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:gap-5" aria-busy={pending}>
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        <Link
-          href={`/models/${model.id}`}
-          aria-label={`View ${model.name}`}
-          className="relative size-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-white/[0.04] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
-        >
-          {thumbnail ? (
-            <img
-              src={thumbnail}
-              alt=""
-              className="size-full object-cover"
-              onLoad={() => {
-                // #region agent log
-                fetch("http://127.0.0.1:7728/ingest/25c60c36-b7e0-43a7-b1c5-207208679ddd", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "431a5d" },
-                  body: JSON.stringify({
-                    sessionId: "431a5d",
-                    runId: "post-fix",
-                    hypothesisId: "A",
-                    location: "model-queue-tab.tsx:QueueModelCard",
-                    message: "thumbnail image loaded",
-                    data: { id: model.id },
-                    timestamp: Date.now(),
-                  }),
-                }).catch(() => {});
-                // #endregion
-              }}
-              onError={() => {
-                // #region agent log
-                fetch("http://127.0.0.1:7728/ingest/25c60c36-b7e0-43a7-b1c5-207208679ddd", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "431a5d" },
-                  body: JSON.stringify({
-                    sessionId: "431a5d",
-                    runId: "pre-fix",
-                    hypothesisId: "D",
-                    location: "model-queue-tab.tsx:QueueModelCard",
-                    message: "thumbnail image failed to load",
-                    data: { id: model.id },
-                    timestamp: Date.now(),
-                  }),
-                }).catch(() => {});
-                // #endregion
-              }}
-            />
-          ) : (
-            <span className="flex size-full items-center justify-center text-white/35">
-              <Box className="size-6" aria-hidden />
-            </span>
-          )}
-        </Link>
-
-        <div className="min-w-0 flex-1">
-          <ModelNameLink id={model.id} name={model.name} fileFormat={model.fileFormat} />
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/55">
-            <span>
-            by <ReviewPerson name={model.userName} />
-          </span>
-            <span aria-hidden className="text-white/25">
-              ·
-            </span>
-            <ReviewDate value={model.createdAt} />
-          </p>
-          {description ? (
-            <p className="mt-2 line-clamp-2 text-pretty text-sm text-white/70">{description}</p>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex w-full items-center gap-3 sm:w-auto sm:shrink-0">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={onReject}
-          className="h-10 flex-1 border-rose-300/30 bg-transparent text-rose-100 shadow-none motion-reduce:active:scale-100 hover:border-rose-300/55 hover:bg-rose-400/10 hover:text-rose-50 sm:min-w-28 sm:flex-none"
-        >
-          Reject
-        </Button>
-        <Button
-          type="button"
-          variant="default"
-          disabled={disabled}
-          onClick={onApprove}
-          className={cn(
-            "h-10 flex-1 motion-reduce:active:scale-100 sm:min-w-32 sm:flex-none",
-            pending && "tabular-nums"
-          )}
-        >
-          {pending ? "Approving" : "Approve"}
-        </Button>
-      </div>
-    </article>
   );
 }

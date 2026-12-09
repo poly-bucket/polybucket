@@ -2,22 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { XCircle } from "lucide-react";
-import { TableCell, TableRow } from "@/components/ui/table";
 import {
   getRejectedModels,
   type RejectedModelItem,
 } from "@/lib/services/modelModerationService";
 import {
-  ModelNameLink,
   ModelReviewLedger,
-  ReviewColumn,
   ReviewDate,
   ReviewPerson,
-  ReviewRecord,
-  reviewCellClass,
-  reviewRowClass,
 } from "@/components/moderation/model-review-ledger";
-import { cn } from "@/lib/utils";
+import { ModerationModelCard } from "@/components/moderation/moderation-model-card";
 
 export function RejectedModelsList() {
   const [items, setItems] = useState<RejectedModelItem[]>([]);
@@ -47,8 +41,8 @@ export function RejectedModelsList() {
 
   return (
     <ModelReviewLedger
-      tone="rejected"
       summary="Models a moderator rejected, with the date, the reviewer, and the reason."
+      presentation="cards"
       loading={loading}
       error={error}
       onRetry={loadRejected}
@@ -60,68 +54,41 @@ export function RejectedModelsList() {
       pageSize={pageSize}
       totalCount={totalCount}
       onPageChange={setPage}
-      head={
-        <>
-          <ReviewColumn>Model</ReviewColumn>
-          <ReviewColumn>Uploaded by</ReviewColumn>
-          <ReviewColumn>Uploaded</ReviewColumn>
-          <ReviewColumn>Rejected</ReviewColumn>
-          <ReviewColumn>Rejected by</ReviewColumn>
-          <ReviewColumn>Reason</ReviewColumn>
-        </>
-      }
-      mobile={items.map((model) => {
-        const reason = model.rejectionReason?.trim();
-        return (
-          <ReviewRecord
-            key={model.id}
-            title={<ModelNameLink id={model.id} name={model.name} />}
-            fields={[
-              { label: "Uploaded by", value: <ReviewPerson name={model.authorUsername} /> },
-              { label: "Uploaded", value: <ReviewDate value={model.createdAt} /> },
-              { label: "Rejected", value: <ReviewDate value={model.reviewedAt} /> },
-              { label: "Rejected by", value: <ReviewPerson name={model.reviewedByUsername} /> },
-              {
-                label: "Reason",
-                wide: true,
-                value: reason ? (
-                  <span className="text-pretty text-white/75">{reason}</span>
-                ) : (
-                  <span className="text-white/35">No reason given</span>
-                ),
-              },
-            ]}
-          />
-        );
-      })}
     >
       {items.map((model) => {
         const reason = model.rejectionReason?.trim();
         return (
-          <TableRow key={model.id} className={cn(reviewRowClass, "align-top")}>
-            <TableCell className={cn(reviewCellClass, "min-w-48 align-top")}>
-              <ModelNameLink id={model.id} name={model.name} />
-            </TableCell>
-            <TableCell className={cn(reviewCellClass, "whitespace-nowrap align-top")}>
-              <ReviewPerson name={model.authorUsername} />
-            </TableCell>
-            <TableCell className={cn(reviewCellClass, "whitespace-nowrap align-top")}>
-              <ReviewDate value={model.createdAt} />
-            </TableCell>
-            <TableCell className={cn(reviewCellClass, "whitespace-nowrap align-top")}>
-              <ReviewDate value={model.reviewedAt} />
-            </TableCell>
-            <TableCell className={cn(reviewCellClass, "whitespace-nowrap align-top")}>
-              <ReviewPerson name={model.reviewedByUsername} />
-            </TableCell>
-            <TableCell className={cn(reviewCellClass, "max-w-sm min-w-56 whitespace-normal align-top")}>
-              {reason ? (
-                <p className="text-pretty text-sm text-white/75">{reason}</p>
-              ) : (
-                <span className="text-sm text-white/35">No reason given</span>
-              )}
-            </TableCell>
-          </TableRow>
+          <ModerationModelCard
+            key={model.id}
+            id={model.id}
+            name={model.name}
+            fileFormat={model.fileFormat ?? undefined}
+            thumbnailUrl={model.thumbnailUrl}
+            authorName={model.authorUsername}
+            uploadedAt={model.createdAt}
+            detail={
+              <>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-white/55">
+                  <span className="text-white/70">Rejected</span>
+                  <span aria-hidden className="text-white/25">
+                    ·
+                  </span>
+                  <ReviewDate value={model.reviewedAt} />
+                  <span aria-hidden className="text-white/25">
+                    ·
+                  </span>
+                  <span>
+                    by <ReviewPerson name={model.reviewedByUsername} />
+                  </span>
+                </p>
+                {reason ? (
+                  <p className="mt-2 line-clamp-2 text-pretty text-white/75">{reason}</p>
+                ) : (
+                  <p className="mt-2 text-white/35">No reason given</p>
+                )}
+              </>
+            }
+          />
         );
       })}
     </ModelReviewLedger>

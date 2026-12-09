@@ -57,6 +57,8 @@ export async function getModelModerationStatus(
 export interface ApprovedModelItem {
   id: string;
   name: string;
+  thumbnailUrl?: string | null;
+  fileFormat?: string | null;
   authorUsername: string;
   createdAt?: string | null;
   reviewedAt?: string | null;
@@ -85,6 +87,8 @@ export async function getApprovedModels(
 export interface RejectedModelItem {
   id: string;
   name: string;
+  thumbnailUrl?: string | null;
+  fileFormat?: string | null;
   authorUsername: string;
   createdAt?: string | null;
   reviewedAt?: string | null;

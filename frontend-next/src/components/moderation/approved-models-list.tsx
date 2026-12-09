@@ -2,22 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle } from "lucide-react";
-import { TableCell, TableRow } from "@/components/ui/table";
 import {
   getApprovedModels,
   type ApprovedModelItem,
 } from "@/lib/services/modelModerationService";
 import {
-  ModelNameLink,
   ModelReviewLedger,
-  ReviewColumn,
   ReviewDate,
   ReviewPerson,
-  ReviewRecord,
-  reviewCellClass,
-  reviewRowClass,
 } from "@/components/moderation/model-review-ledger";
-import { cn } from "@/lib/utils";
+import { ModerationModelCard } from "@/components/moderation/moderation-model-card";
 
 export function ApprovedModelsList() {
   const [items, setItems] = useState<ApprovedModelItem[]>([]);
@@ -47,8 +41,8 @@ export function ApprovedModelsList() {
 
   return (
     <ModelReviewLedger
-      tone="approved"
       summary="Models a moderator approved, with the approval date and the reviewer."
+      presentation="cards"
       loading={loading}
       error={error}
       onRetry={loadApproved}
@@ -60,46 +54,32 @@ export function ApprovedModelsList() {
       pageSize={pageSize}
       totalCount={totalCount}
       onPageChange={setPage}
-      head={
-        <>
-          <ReviewColumn>Model</ReviewColumn>
-          <ReviewColumn>Uploaded by</ReviewColumn>
-          <ReviewColumn>Uploaded</ReviewColumn>
-          <ReviewColumn>Approved</ReviewColumn>
-          <ReviewColumn>Approved by</ReviewColumn>
-        </>
-      }
-      mobile={items.map((model) => (
-        <ReviewRecord
-          key={model.id}
-          title={<ModelNameLink id={model.id} name={model.name} />}
-          fields={[
-            { label: "Uploaded by", value: <ReviewPerson name={model.authorUsername} /> },
-            { label: "Uploaded", value: <ReviewDate value={model.createdAt} /> },
-            { label: "Approved", value: <ReviewDate value={model.reviewedAt} /> },
-            { label: "Approved by", value: <ReviewPerson name={model.reviewedByUsername} /> },
-          ]}
-        />
-      ))}
     >
       {items.map((model) => (
-        <TableRow key={model.id} className={reviewRowClass}>
-          <TableCell className={cn(reviewCellClass, "min-w-48")}>
-            <ModelNameLink id={model.id} name={model.name} />
-          </TableCell>
-          <TableCell className={cn(reviewCellClass, "whitespace-nowrap")}>
-            <ReviewPerson name={model.authorUsername} />
-          </TableCell>
-          <TableCell className={cn(reviewCellClass, "whitespace-nowrap")}>
-            <ReviewDate value={model.createdAt} />
-          </TableCell>
-          <TableCell className={cn(reviewCellClass, "whitespace-nowrap")}>
-            <ReviewDate value={model.reviewedAt} />
-          </TableCell>
-          <TableCell className={cn(reviewCellClass, "whitespace-nowrap")}>
-            <ReviewPerson name={model.reviewedByUsername} />
-          </TableCell>
-        </TableRow>
+        <ModerationModelCard
+          key={model.id}
+          id={model.id}
+          name={model.name}
+          fileFormat={model.fileFormat ?? undefined}
+          thumbnailUrl={model.thumbnailUrl}
+          authorName={model.authorUsername}
+          uploadedAt={model.createdAt}
+          detail={
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-white/55">
+              <span className="text-white/70">Approved</span>
+              <span aria-hidden className="text-white/25">
+                ·
+              </span>
+              <ReviewDate value={model.reviewedAt} />
+              <span aria-hidden className="text-white/25">
+                ·
+              </span>
+              <span>
+                by <ReviewPerson name={model.reviewedByUsername} />
+              </span>
+            </p>
+          }
+        />
       ))}
     </ModelReviewLedger>
   );

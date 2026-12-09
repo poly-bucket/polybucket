@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PolyBucket.Api.Features.ModelModeration.GetApprovedModels.Domain;
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,6 +27,8 @@ public class GetApprovedModelsRepository(PolyBucketDbContext context) : IGetAppr
             {
                 model.Id,
                 model.Name,
+                model.ThumbnailUrl,
+                model.Privacy,
                 model.AuthorId,
                 model.CreatedAt,
                 record.ReviewedAt,
@@ -50,10 +53,16 @@ public class GetApprovedModelsRepository(PolyBucketDbContext context) : IGetAppr
             .Where(u => userIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.Username, cancellationToken);
 
+        var modelIds = rows.Select(r => r.Id).ToList();
+        var fileFormats = await LoadFileFormatsAsync(modelIds, cancellationToken);
+
         var items = rows.Select(row => new ApprovedModelItem
         {
             Id = row.Id,
             Name = row.Name,
+            ThumbnailUrl = row.ThumbnailUrl,
+            Privacy = row.Privacy,
+            FileFormat = fileFormats.GetValueOrDefault(row.Id) ?? string.Empty,
             AuthorUsername = usernames.GetValueOrDefault(row.AuthorId) ?? string.Empty,
             CreatedAt = row.CreatedAt,
             ReviewedAt = row.ReviewedAt,
@@ -70,5 +79,28 @@ public class GetApprovedModelsRepository(PolyBucketDbContext context) : IGetAppr
             TotalCount = totalCount,
             TotalPages = totalPages
         };
+    }
+
+    private async Task<Dictionary<Guid, string>> LoadFileFormatsAsync(
+        List<Guid> modelIds,
+        CancellationToken cancellationToken)
+    {
+        if (modelIds.Count == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
+
+        var files = await _context.ModelFiles
+            .AsNoTracking()
+            .Where(file => modelIds.Contains(file.ModelId))
+            .OrderBy(file => file.CreatedAt)
+            .Select(file => new { file.ModelId, file.Name })
+            .ToListAsync(cancellationToken);
+
+        return files
+            .GroupBy(file => file.ModelId)
+            .ToDictionary(
+                group => group.Key,
+                group => Path.GetExtension(group.First().Name).TrimStart('.'));
     }
 }

@@ -22,13 +22,8 @@ import { Skeleton } from "@/components/ui/glass/skeleton";
 import { TableRowsSkeleton } from "@/components/ui/skeletons";
 import { cn } from "@/lib/utils";
 
-export type ReviewTone = "queue" | "approved" | "rejected";
-
-const TONE_RULE: Record<ReviewTone, string> = {
-  queue: "border-l-[#e4b15a]",
-  approved: "border-l-[#8fbfa8]",
-  rejected: "border-l-[#d4a0a6]",
-};
+const ledgerShellClass =
+  "overflow-hidden rounded-xl border border-white/10 glass-bg";
 
 export function formatReviewDate(value?: string | null): string {
   if (!value) return "";
@@ -98,7 +93,6 @@ export const reviewCellClass = adminTableCellClass;
 export const reviewRowClass = adminTableRowClass;
 
 interface ModelReviewLedgerProps {
-  tone: ReviewTone;
   summary: string;
   loading: boolean;
   error: string | null;
@@ -118,7 +112,6 @@ interface ModelReviewLedgerProps {
 }
 
 export function ModelReviewLedger({
-  tone,
   summary,
   loading,
   error,
@@ -143,24 +136,13 @@ export function ModelReviewLedger({
       <p className="max-w-2xl text-pretty text-sm text-white/55">{summary}</p>
 
       {loading && isEmpty ? (
-        <div
-          className={cn(
-            "overflow-hidden rounded-xl border border-white/10 border-l-2 glass-bg",
-            TONE_RULE[tone]
-          )}
-          aria-busy="true"
-        >
+        <div className={ledgerShellClass} aria-busy="true">
           {presentation === "cards" ? <ReviewCardSkeleton /> : <TableRowsSkeleton rows={6} />}
         </div>
       ) : error && isEmpty ? (
         <AdminErrorState message={error} onRetry={onRetry} />
       ) : (
-        <div
-          className={cn(
-            "overflow-hidden rounded-xl border border-white/10 border-l-2 glass-bg",
-            TONE_RULE[tone]
-          )}
-        >
+        <div className={ledgerShellClass}>
           {error ? (
             <div className="border-b border-white/10 p-3">
               <AdminNotice
