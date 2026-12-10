@@ -41,33 +41,35 @@ test.describe("Model upload thumbnail", () => {
     expect(results.blobResult).toBe("load");
   });
 
-  test("opens thumbnail generator and keeps upload route after STL upload", async ({
-    page,
-  }) => {
-    test.skip(!hasE2ECredentials(), "Set E2E_LOGIN_EMAIL and E2E_LOGIN_PASSWORD");
+  test(
+    "opens thumbnail generator and keeps upload route after STL upload",
+    { tag: "@integrated" },
+    async ({ page }) => {
+      test.skip(!hasE2ECredentials(), "Set E2E_LOGIN_EMAIL and E2E_LOGIN_PASSWORD");
 
-    const loggedIn = await loginAsTestUser(page);
-    expect(loggedIn).toBe(true);
+      const loggedIn = await loginAsTestUser(page);
+      expect(loggedIn).toBe(true);
 
-    await page.goto("/models/upload");
-    await expect(page).toHaveURL(/\/models\/upload/);
+      await page.goto("/models/upload");
+      await expect(page).toHaveURL(/\/models\/upload/);
 
-    const fileInput = page.locator('input[type="file"]').first();
-    await fileInput.setInputFiles(FIXTURE_STL);
+      const fileInput = page.locator('input[type="file"]').first();
+      await fileInput.setInputFiles(FIXTURE_STL);
 
-    await expect(page.getByText(/cube\.stl/i)).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText(/cube\.stl/i)).toBeVisible({ timeout: 30_000 });
 
-    await expect(
-      page.getByRole("button", { name: /generate thumbnail from 3d preview/i })
-    ).toBeVisible({ timeout: 30_000 });
+      await expect(
+        page.getByRole("button", { name: /generate thumbnail from 3d preview/i })
+      ).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: /generate thumbnail from 3d preview/i }).click();
+      await page.getByRole("button", { name: /generate thumbnail from 3d preview/i }).click();
 
-    await expect(
-      page.getByRole("heading", { name: /generate custom thumbnail/i })
-    ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: /generate custom thumbnail/i })
+      ).toBeVisible();
 
-    await expect(page).toHaveURL(/\/models\/upload/);
-    await expect(page.getByRole("dialog")).toBeVisible();
-  });
+      await expect(page).toHaveURL(/\/models\/upload/);
+      await expect(page.getByRole("dialog")).toBeVisible();
+    }
+  );
 });
