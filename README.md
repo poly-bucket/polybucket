@@ -5,155 +5,148 @@
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/EX94hH5RYt"><img src="https://img.shields.io/discord/785605975621107743" alt="Discord"></a>
-  <img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue" alt="PolyForm Noncommercial">
+  <strong>Your 3D Model Repository.</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/release-v1.0-22c55e?style=for-the-badge" alt="v1.0">
+  <a href="https://discord.gg/EX94hH5RYt"><img src="https://img.shields.io/discord/785605975621107743?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
+  <img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue?style=for-the-badge" alt="PolyForm Noncommercial">
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/.NET-9-purple" alt=".NET 9">
   <img src="https://img.shields.io/badge/Next.js-16-black" alt="Next.js 16">
   <img src="https://img.shields.io/badge/TypeScript-5-3178c6" alt="TypeScript 5">
 </p>
 
-Polybucket is a self-hosted library for 3D files. People upload models, find them, and download them. You run the site. You keep the database and the files.
+---
 
-The source is public under the [PolyForm Noncommercial License 1.0.0](LICENSE). That license permits noncommercial use.
+## V1 is here
 
-The vector mark is [`frontend-next/public/brand/logo-mark-full.svg`](frontend-next/public/brand/logo-mark-full.svg).
+**Polybucket 1.0** is the first stable release of a self-hosted platform for 3D files—upload, preview, search, and share models without handing your community to a walled garden.
+
+After years of solo development, this milestone means: Docker Compose install, setup wizard, browser previews (STL, 3MF, glTF/GLB), accounts and moderation, plugins, federation between instances, and a full HTTP API are all part of the supported baseline. V1 is the line where “try it on your own hardware” is the honest recommendation, not a gamble (We're looking for testers! Check the discord for more information.).
+
+Source is public under the [PolyForm Noncommercial License 1.0.0](LICENSE). You run the site. You own the database and the files.
+
+**[Get running in five minutes →](#quick-start)** · **[Join Discord](https://discord.gg/EX94hH5RYt)** · **[Report issues](https://github.com/poly-bucket/polybucket/issues)**
+
+The vector mark lives at [`frontend-next/public/brand/logo-mark-full.svg`](frontend-next/public/brand/logo-mark-full.svg).
+
+## Why Polybucket?
+
+| You get | Hosted marketplaces do not |
+| --- | --- |
+| Full source you can read and extend | Closed platforms |
+| Your branding, themes, and upload rules | Their product, their terms |
+| Moderation queue, reports, bans, audit log | Limited admin tooling |
+| **Plugins** and **federation** between instances | No escape hatch |
+| S3-backed storage you control | Files on someone else’s CDN |
+
+## Quick start
+
+Clone, compose, open the wizard.
+
+```bash
+git clone https://github.com/poly-bucket/polybucket.git
+cd polybucket
+docker compose up -d
+```
+
+Open **[http://localhost:12001](http://localhost:12001)**. Sign in and finish the setup wizard. The default admin password in `docker-compose.yml` is `Polybucket123`—change it in the wizard.
+
+That is the whole happy path for V1 on a laptop.
 
 ## Contents
 
-- [Status](#status)
 - [Screenshots](#screenshots)
 - [Features](#features)
 - [Compare](#compare)
-- [Quick start](#quick-start)
 - [Installation](#installation)
 - [Requirements](#requirements)
 - [Stack](#stack)
 - [Contributing](#contributing)
 - [FAQ](#faq)
+- [Support](#support)
 - [License](#license)
-
-## Status
-
-Polybucket has been in development for many years. I work on it alone. It is my largest personal project, and the scope keeps growing.
-
-I find many issues in the repository. A lot of work remains. [Join the Discord](https://discord.gg/EX94hH5RYt) if you have a suggestion or need help setting up the application.
 
 ## Screenshots
 
-WIP
+WIP — contributions welcome in [Contributing](#contributing).
 
 ## Features
 
 ### Models
 
-- Upload files in a wizard. The default types include STL, 3MF, OBJ, glTF, GLB, and other mesh files, plus images, PDF, Markdown, text, and ZIP. An admin can change the allowed types.
-- Preview STL, 3MF, and glTF/GLB in the browser. The model page also shows images, Markdown, and PDF.
-- Set a model to public, unlisted, or private.
-- Add a title, description, categories, tags, and a license.
-- Mark a model as a remix when the site allows remixes.
-- Generate a thumbnail during upload.
-- Download a model. The admin can require a sign-in.
-- Keep more than one version when the admin turns versioning on.
-- Comment on a model, like it, and add it to a collection.
-- Record a bill of materials on a model you can edit.
+- Upload through a wizard: STL, 3MF, OBJ, glTF, GLB, meshes, images, PDF, Markdown, text, ZIP—admins can extend allowed types.
+- Preview STL, 3MF, and glTF/GLB in the browser; model pages also surface images, Markdown, and PDF.
+- Visibility: public, unlisted, or private.
+- Metadata: title, description, categories, tags, license, remix links when enabled.
+- Thumbnails on upload; optional versioning; bill of materials on editable models.
+- Download controls (sign-in optional per admin policy).
+- Social layer: comments, likes, collections.
 
 ### Find and follow
 
-- Search models, people, and collections. Sort by relevance, date, downloads, or likes.
-- Open search from the header with Ctrl+K, or Command+K on macOS.
-- Open a profile to see models, collections, likes, followers, and following.
-- Follow a person. Your own profile shows history charts for likes, followers, and following.
-- Get a notification in the header. Choose which events also send email.
+- Search models, people, and collections; sort by relevance, date, downloads, or likes.
+- **Ctrl+K** / **⌘K** command palette from the header.
+- Profiles with models, collections, likes, followers, following—and history charts on your own profile.
+- In-app notifications with configurable email for events.
 
 ### Accounts
 
-- Sign in with a username or email and a password.
-- Turn registration on or off. When it is off, an admin creates accounts.
-- Verify email, and reset a forgotten password, when email is configured.
-- Protect an account with a time-based one-time password and backup codes.
-- Review active sessions, and sign out other sessions.
-- Add an outside sign-in provider only by installing an OAuth plugin.
+- Username or email + password; registration on/off (admins can provision users).
+- Email verify and password reset when SMTP is configured.
+- TOTP and backup codes; session review and remote sign-out.
+- OAuth via optional plugins only.
 
 ### Moderation
 
-Moderators and admins use the moderation panel.
-
-- Review the model queue.
-- Handle reports.
-- Ban a user.
-- Read the audit log.
-- Change moderation settings.
+Moderators and admins: model queue, reports, user bans, audit log, moderation settings.
 
 ### Administration
 
-Admins use the admin panel.
-
-- See a dashboard.
-- Manage users, roles, and permissions.
-- Set upload rules, file types, comments, and collections.
-- Set the site name, description, contact email, language, public browsing, and registration.
-- Set how long a sign-in session lasts.
-- Choose a theme preset, or edit colors.
-- See installed plugins, reload them, and open the marketplace tab. Sample plugins are in [`examples/plugins`](examples/plugins).
-- Turn federation on, add another Polybucket instance, check its health, and start a handshake.
+Admins: dashboard, users/roles/permissions, upload and site policy, session TTL, theme presets or custom colors, plugin reload and marketplace (see [`examples/plugins`](examples/plugins)), **federation**—connect peer instances, health checks, handshake.
 
 ## Compare
 
 | | Polybucket | Thingiverse | Printables | Cults3D |
 | --- | --- | --- | --- | --- |
-| You run the site | Yes | No | No | No |
-| You keep the database and the files | Yes | No | No | No |
-| Source you can read | Yes. Noncommercial license. | No | No | No |
-| Browser preview for STL, 3MF, and glTF | Yes | Yes | Yes | Yes |
+| You run the site | **Yes** | No | No | No |
+| You keep the database and files | **Yes** | No | No | No |
+| Readable source (noncommercial) | **Yes** | No | No | No |
+| STL / 3MF / glTF browser preview | Yes | Yes | Yes | Yes |
 | Model versions | Yes | Yes | Yes | Limited |
-| Comments, likes, follows, and collections | Yes | Yes | Yes | Yes |
-| Queue, reports, bans, and an audit log | Yes | Basic | Basic | Basic |
-| Plugins | Yes | No | No | No |
-| Connect two instances | Yes | No | No | No |
-| Your site name and theme | Yes | No | No | No |
-| HTTP API | Yes | Limited | Limited | Limited |
-
-## Quick start
-
-Clone the repository.
-
-```bash
-git clone https://github.com/poly-bucket/polybucket.git
-cd polybucket
-```
-
-Start the stack.
-
-```bash
-docker compose up -d
-```
-
-Open the site at [http://localhost:12001](http://localhost:12001).
-
-Sign in and complete the setup wizard. The local admin password in `docker-compose.yml` is `Polybucket123`. Change it during setup.
+| Comments, likes, follows, collections | Yes | Yes | Yes | Yes |
+| Queue, reports, bans, audit log | Yes | Basic | Basic | Basic |
+| Plugins | **Yes** | No | No | No |
+| Connect two instances | **Yes** | No | No | No |
+| Your site name and theme | **Yes** | No | No | No |
+| HTTP API | **Yes** | Limited | Limited | Limited |
 
 ## Installation
 
 ### What you need
 
-- Docker and Docker Compose v2, for the supported install
-- .NET 9 SDK, if you run the API on the host
-- Node.js 20 or newer, if you run the UI on the host
-- PostgreSQL 14 or newer, if you do not use the Compose database
-- S3-compatible object storage, if you do not use the Compose Silo service
+- **Docker** and **Docker Compose v2** — supported full-stack install
+- **.NET 9 SDK** — API on the host
+- **Node.js 20+** — UI on the host
+- **PostgreSQL 14+** — if not using Compose Postgres
+- **S3-compatible storage** — if not using Compose Silo
 
 ### Docker Compose
 
-Compose starts the UI, the API, PostgreSQL, Silo, and a local Grafana stack for logs, metrics, and traces.
+Compose runs the UI, API, PostgreSQL, Silo, and a local Grafana stack (logs, metrics, traces).
 
 | Service | Address | Notes |
 | --- | --- | --- |
 | Site | [http://localhost:12001](http://localhost:12001) | Next.js UI |
-| API | [http://localhost:11666](http://localhost:11666) | Health check at `/health` |
-| PostgreSQL | `localhost:5433` | User `postgres`, password `postgres`, database `polybucket` |
-| Silo API | [http://localhost:9000](http://localhost:9000) | S3-compatible storage |
-| Silo console | [http://localhost:9001](http://localhost:9001) | Access key `minioadmin`, secret `minioadmin` |
-| Grafana | [http://localhost:3100](http://localhost:3100) | Local observability stack |
+| API | [http://localhost:11666](http://localhost:11666) | Health at `/health` |
+| PostgreSQL | `localhost:5433` | `postgres` / `postgres`, DB `polybucket` |
+| Silo API | [http://localhost:9000](http://localhost:9000) | S3-compatible |
+| Silo console | [http://localhost:9001](http://localhost:9001) | `minioadmin` / `minioadmin` |
+| Grafana | [http://localhost:3100](http://localhost:3100) | Local observability |
 
 ```bash
 docker compose up -d
@@ -161,53 +154,45 @@ docker compose logs -f
 docker compose down
 ```
 
-The API container needs these settings. Compose already sets them for local use.
+API environment (Compose sets these locally):
 
 | Variable | Purpose |
 | --- | --- |
 | `Database__Host`, `Database__Name`, `Database__Username`, `Database__Password` | PostgreSQL |
-| `JWT_SECRET` | Signs tokens. Use at least 32 characters. |
-| `FRONTEND_URL` | Browser origin for CORS |
+| `JWT_SECRET` | Token signing (≥ 32 characters) |
+| `FRONTEND_URL` | CORS browser origin |
 | `Admin__Password` | First admin password |
-| `ASPNETCORE_URLS` | Listen address inside the container |
+| `ASPNETCORE_URLS` | Listen URL inside container |
 
-In Development, the API serves Swagger UI.
+Swagger UI is available in Development.
 
 ### Setup wizard
 
-The wizard has five steps.
+1. Admin account  
+2. Site security  
+3. Object storage  
+4. Email (optional)  
+5. Site name and essentials  
 
-1. Create the admin account.
-2. Set site security.
-3. Connect object storage.
-4. Configure email, or skip it.
-5. Set the site name and the other site essentials.
+Storage settings persist in PostgreSQL; after save, the API restarts once with the new config.
 
-The wizard stores object storage settings in PostgreSQL. After you save storage, the API restarts once and connects with those settings.
+For Compose **Silo**: endpoint `silo`, keys `minioadmin` / `minioadmin`, bucket e.g. `polybucket` (hostname `silo` from the API container). MinIO and SeaweedFS (often port **8333**) are supported; enable path-style URLs when the gateway requires them.
 
-For the Compose Silo service, choose **Silo** in the wizard. Set the endpoint to `silo`, the access key to `minioadmin`, the secret to `minioadmin`, and a bucket name such as `polybucket`. Use the hostname `silo`, because the API runs in another container.
-
-You can also choose MinIO or SeaweedFS. SeaweedFS often listens on port **8333**. Turn on path-style URLs in the wizard when the gateway requires them.
-
-Email is optional. To capture mail on your machine, start the Mailpit profile.
+Optional local mail capture:
 
 ```bash
 docker compose --profile mail up -d
 ```
 
-Mailpit accepts SMTP on port **1025**. The inbox is at [http://localhost:8025](http://localhost:8025).
+Mailpit SMTP **1025**, inbox [http://localhost:8025](http://localhost:8025).
 
-### Run the projects on the host
+### Run on the host
 
-Docker Compose is the supported way to run the full stack. Use the host projects when you change code.
-
-Start PostgreSQL and S3-compatible storage first. Then start the API.
+Use Compose for production-like runs; use host projects when hacking on code.
 
 ```bash
 dotnet run --project backend/Polybucket.Api
 ```
-
-Start the UI in another terminal.
 
 ```bash
 cd frontend-next
@@ -215,80 +200,56 @@ npm install
 npm run dev
 ```
 
-Point the UI at the API with `NEXT_PUBLIC_API_URL`. Finish storage and email in the setup wizard.
+Set `NEXT_PUBLIC_API_URL` to the API. Finish storage and email in the wizard.
 
 ## Requirements
 
-### Minimum
+**Minimum:** 2 CPU cores, 4 GB RAM, 20 GB disk (+ model storage), Linux / Windows / macOS.
 
-- 2 CPU cores
-- 4 GB RAM
-- 20 GB disk, plus space for the model files
-- Linux, Windows, or macOS
+**Larger libraries:** 4 cores, 8 GB RAM, 100 GB SSD, Linux with Docker.
 
-### For a larger library
-
-- 4 CPU cores
-- 8 GB RAM
-- 100 GB SSD
-- Linux with Docker
-
-### Software
-
-- Docker 20.10 or newer, and Docker Compose v2, for the container install
-- PostgreSQL 14 or newer
-- S3-compatible storage
-- A current Chrome, Firefox, Safari, or Edge browser
+**Software:** Docker 20.10+ and Compose v2, PostgreSQL 14+, S3-compatible storage, current Chrome / Firefox / Safari / Edge.
 
 ## Stack
 
-- API: C# and ASP.NET Core on .NET 9
-- UI: Next.js 16, React 19, and TypeScript
-- 3D preview: Three.js
-- Database: PostgreSQL
-- Files: S3-compatible storage. The local stack uses Silo.
-- Accounts: passwords, TOTP, and optional OAuth plugins
-- API description: OpenAPI, with Swagger UI in Development
+- **API:** C#, ASP.NET Core, .NET 9  
+- **UI:** Next.js 16, React 19, TypeScript  
+- **3D:** Three.js  
+- **Data:** PostgreSQL  
+- **Files:** S3-compatible (Silo in local Compose)  
+- **Auth:** Passwords, TOTP, optional OAuth plugins  
+- **API docs:** OpenAPI; Swagger UI in Development  
 
 ## Contributing
 
-Pull requests are welcome.
+Pull requests welcome.
 
-1. Fork the repository.
-2. Create a branch for your change.
-3. Follow the patterns already in that area of the code.
-4. Open a pull request. Describe the change and why you made it.
+1. Fork the repo.  
+2. Branch for your change.  
+3. Match existing patterns in that area.  
+4. Open a PR with what changed and why.
 
-Help is useful in these areas.
-
-- Bug fixes
-- Documentation, examples, and screenshots
-- UI and interaction work in `frontend-next`
-- Plugins. Start from [`examples/plugins`](examples/plugins).
-- Performance
-- Tests
+High-impact areas: bug fixes, docs and **screenshots**, UI in `frontend-next`, plugins ([`examples/plugins`](examples/plugins)), performance, tests.
 
 ## FAQ
 
-### Does it work?
+### Is V1 production-ready?
 
-Yes. Expect bugs.
+V1 is the supported self-host baseline: install, operate, and extend with plugins and federation. Real deployments will still surface edge cases—[Discord](https://discord.gg/EX94hH5RYt) and [issues](https://github.com/poly-bucket/polybucket/issues) are the fastest way to get unstuck.
 
 ### What is the roadmap?
 
-I am the roadmap.
+Community input plus maintenance on the V1 surface; larger features ship when they are ready, not on a corporate calendar.
 
 ### How can I help?
 
-Write on [Discord](https://discord.gg/EX94hH5RYt), or use [Contributing](#contributing).
+Discord, issues, PRs—see [Contributing](#contributing). Stars help others find the project.
 
 ## Support
 
 - [Discord](https://discord.gg/EX94hH5RYt)
 - [Issues](https://github.com/poly-bucket/polybucket/issues)
 - [Discussions](https://github.com/poly-bucket/polybucket/discussions)
-
-If the project is useful to you, star the repository.
 
 ## License
 
@@ -298,4 +259,4 @@ PolyForm Noncommercial License 1.0.0.
 
 **Original repository:** https://github.com/poly-bucket/polybucket
 
-This software is the original work of Cody Fraker. A distribution, fork, or derivative work must keep the attribution in the [LICENSE](LICENSE) file.
+Forks and derivatives must keep attribution per the [LICENSE](LICENSE) file.
