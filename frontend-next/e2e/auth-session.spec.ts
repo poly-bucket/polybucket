@@ -1,30 +1,16 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { AUTH_SESSION_COOKIE } from "../src/lib/auth/authConstants";
-import { loginViaUi } from "./helpers/loginViaUi";
-import { hasE2ECredentials } from "./loginTestUser";
-
-function readLoginCredentials(): { email: string; password: string } {
-  const email = process.env.E2E_LOGIN_EMAIL;
-  const password = process.env.E2E_LOGIN_PASSWORD;
-  if (!email || !password) {
-    throw new Error("Set E2E_LOGIN_EMAIL and E2E_LOGIN_PASSWORD");
-  }
-  return { email, password };
-}
-
-async function signInAsTestUser(page: Page): Promise<void> {
-  const { email, password } = readLoginCredentials();
-  await loginViaUi(page, email, password);
-}
+import { skipWithoutIntegratedCreds } from "./helpers/skipWithoutIntegratedCreds";
+import { loginAsTestUser } from "./loginTestUser";
 
 test.describe("Auth session", { tag: "@integrated" }, () => {
   test.beforeEach(() => {
-    test.skip(!hasE2ECredentials(), "Set E2E_LOGIN_EMAIL and E2E_LOGIN_PASSWORD");
+    skipWithoutIntegratedCreds();
   });
 
   test("signs in and shows an authenticated session", async ({ page }) => {
     // Arrange / Act
-    await signInAsTestUser(page);
+    await loginAsTestUser(page);
 
     // Assert
     await expect(page).not.toHaveURL(/\/login(?:\/|\?|$)/);
@@ -45,7 +31,8 @@ test.describe("Auth session", { tag: "@integrated" }, () => {
     expect(page.url()).toContain("redirect=");
 
     // Act
-    const { email, password } = readLoginCredentials();
+    const email = process.env.E2E_LOGIN_EMAIL ?? "";
+    const password = process.env.E2E_LOGIN_PASSWORD ?? "";
     await page.getByPlaceholder(/email or username/i).fill(email);
     await page.getByPlaceholder(/password/i).fill(password);
     await page.getByRole("button", { name: /sign in/i }).click();
@@ -57,7 +44,7 @@ test.describe("Auth session", { tag: "@integrated" }, () => {
 
   test("logs out and sends later visits to protected routes back to login", async ({ page }) => {
     // Arrange
-    await signInAsTestUser(page);
+    await loginAsTestUser(page);
     await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
 
     // Act
@@ -79,7 +66,7 @@ test.describe("Auth session", { tag: "@integrated" }, () => {
 
   test("keeps the session across dashboard and profile settings", async ({ page }) => {
     // Arrange
-    await signInAsTestUser(page);
+    await loginAsTestUser(page);
 
     // Act
     await page.goto("/dashboard");

@@ -1,8 +1,6 @@
 import { test, expect } from "@playwright/test";
-import path from "node:path";
+import { E2E_CUBE_STL } from "./fixtures/paths";
 import { hasE2ECredentials, loginAsTestUser } from "./loginTestUser";
-
-const FIXTURE_STL = path.join(__dirname, "fixtures", "cube.stl");
 
 test.describe("Model upload thumbnail", () => {
   test("sends CSP that allows blob and data image previews", async ({ page }) => {
@@ -54,7 +52,7 @@ test.describe("Model upload thumbnail", () => {
       await expect(page).toHaveURL(/\/models\/upload/);
 
       const fileInput = page.locator('input[type="file"]').first();
-      await fileInput.setInputFiles(FIXTURE_STL);
+      await fileInput.setInputFiles(E2E_CUBE_STL);
 
       await expect(page.getByText(/cube\.stl/i)).toBeVisible({ timeout: 30_000 });
 

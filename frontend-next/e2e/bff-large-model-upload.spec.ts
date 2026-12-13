@@ -1,10 +1,9 @@
 import { test, expect } from "@playwright/test";
-import path from "node:path";
+import { E2E_CUBE_STL } from "./fixtures/paths";
 import { e2eName } from "./helpers/uniqueName";
 import { hasE2ECredentials, loginAsTestUser } from "./loginTestUser";
 
 const DEFAULT_NEXT_PROXY_BODY_LIMIT_BYTES = 10 * 1024 * 1024;
-const FIXTURE_STL = path.join(__dirname, "fixtures", "cube.stl");
 
 const FORM_READ_FAILURE_PATTERNS = [
   /Failed to read the request form/i,
@@ -22,7 +21,7 @@ test.describe("BFF large model upload", { tag: "@integrated" }, () => {
 
     const paddingBytes = DEFAULT_NEXT_PROXY_BODY_LIMIT_BYTES + 256 * 1024;
     const padding = Buffer.alloc(paddingBytes, 0x61);
-    const stlBody = await import("node:fs/promises").then((fs) => fs.readFile(FIXTURE_STL));
+    const stlBody = await import("node:fs/promises").then((fs) => fs.readFile(E2E_CUBE_STL));
 
     const response = await page.request.post("/api/polybucket/api/models", {
       multipart: {
