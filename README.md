@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>Your 3D Model Repository.</strong>
+  <strong>Your 3D Model Repository</strong>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 ---
 
-## V1 is here
+## V1 is here (December 12th, 2026)
 
 **Polybucket 1.0** is the first stable release of a self-hosted platform for 3D files—upload, preview, search, and share models without handing your community to a walled garden.
 
@@ -32,7 +32,7 @@ Source is public under the [PolyForm Noncommercial License 1.0.0](LICENSE). You 
 
 **[Get running in five minutes →](#quick-start)** · **[Join Discord](https://discord.gg/EX94hH5RYt)** · **[Report issues](https://github.com/poly-bucket/polybucket/issues)**
 
-The vector mark lives at [`frontend-next/public/brand/logo-mark-full.svg`](frontend-next/public/brand/logo-mark-full.svg).
+<h6>I've spent the past 6 years creating this application after growing incredibly frustrated with Thingiverse. while building this, I started to understand how they have their problems at scale (which mostly seem to be solved now). It was and continues to be a learning experience. A special thanks to my friends who were there to be a rubber duck for me and help challenge my ways of thinking. I built this specifically for myself and a few friends but figured there wasn't anything like this in the self-hosted community.</h6>
 
 ## Why Polybucket?
 
