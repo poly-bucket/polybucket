@@ -75,6 +75,35 @@ describe("resolveRoleProtectedRedirect", () => {
     // Assert
     expect(result).toBe("/dashboard");
   });
+
+  it("redirects unauthenticated users from /collections/mine", () => {
+    // Act
+    const result = resolveRoleProtectedRedirect("/collections/mine", ORIGIN, false, undefined);
+
+    // Assert
+    expect(result).toBe("/login?redirect=%2Fcollections%2Fmine");
+  });
+
+  it("redirects unauthenticated users from /collections/create", () => {
+    // Act
+    const result = resolveRoleProtectedRedirect("/collections/create", ORIGIN, false, undefined);
+
+    // Assert
+    expect(result).toBe("/login?redirect=%2Fcollections%2Fcreate");
+  });
+
+  it("does not treat a public collection page as role protected", () => {
+    // Act
+    const result = resolveRoleProtectedRedirect(
+      "/collections/11111111-1111-1111-1111-111111111111",
+      ORIGIN,
+      false,
+      undefined
+    );
+
+    // Assert
+    expect(result).toBeNull();
+  });
 });
 
 describe("buildLoginRedirectUrl", () => {

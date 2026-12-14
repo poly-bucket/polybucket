@@ -33,8 +33,8 @@ test.describe("Auth session", { tag: "@integrated" }, () => {
     // Act
     const email = process.env.E2E_LOGIN_EMAIL ?? "";
     const password = process.env.E2E_LOGIN_PASSWORD ?? "";
-    await page.getByPlaceholder(/email or username/i).fill(email);
-    await page.getByPlaceholder(/password/i).fill(password);
+    await page.getByLabel(/email or username/i).fill(email);
+    await page.getByLabel(/^password$/i).fill(password);
     await page.getByRole("button", { name: /sign in/i }).click();
 
     // Assert

@@ -34,19 +34,21 @@ test.describe("Settings profile avatar", () => {
       });
     });
 
-    await page.goto("/settings/profile");
-    await expect(page.getByText("Final avatar preview")).toBeVisible();
+    await page.goto("/dashboard");
+    await expect(page.getByRole("link", { name: "Upload Model" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.goto("/settings/profile?tab=avatar");
+    await expect(page.locator("#avatar-pattern-salt")).toBeVisible({ timeout: 15_000 });
 
     const seed = "E2ESeed77";
-    await page.getByLabel(/tweak the pattern/i).fill(seed);
+    await page.locator("#avatar-pattern-salt").fill(seed);
 
     // Act
     await page.getByRole("button", { name: /save avatar/i }).click();
 
     // Assert
-    await expect(
-      page.getByText(/avatar updated/i)
-    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/avatar saved/i)).toBeVisible({ timeout: 15_000 });
 
     expect(regenerateBody).not.toBeNull();
     expect(regenerateBody!.salt).toBe(seed);

@@ -6,4 +6,13 @@ test.describe("Action token URL", () => {
     await expect(page).toHaveURL(/\/verify-email(\?|$)/);
     expect(page.url()).not.toContain("token=");
   });
+
+  test("removes token from reset-password URL after redirect", async ({ page }) => {
+    // Arrange / Act
+    await page.goto("/reset-password?token=not-a-real-token");
+
+    // Assert
+    await expect(page).toHaveURL(/\/reset-password(\?|$)/);
+    expect(page.url()).not.toContain("token=");
+  });
 });

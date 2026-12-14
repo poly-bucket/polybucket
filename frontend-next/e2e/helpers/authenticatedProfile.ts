@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Route } from "@playwright/test";
 import { AUTH_PROFILE_STORAGE_KEY, AUTH_SESSION_COOKIE } from "../../src/lib/auth/authConstants";
 import { sealSession } from "../../src/lib/bff/session";
 import { clearEncryptionKeyCacheForTests } from "../../src/lib/bff/sessionKey";
@@ -11,6 +11,55 @@ export const E2E_PROFILE_USER = {
   username: "e2eavatar",
   roles: ["User"],
 } as const;
+
+const USER_SETTINGS_ROUTE = "**/api/polybucket/api/users/settings**";
+
+export const E2E_DEFAULT_USER_SETTINGS = {
+  language: "en",
+  theme: "dark",
+  emailNotifications: true,
+  measurementSystem: "metric",
+  timeZone: "UTC",
+  autoRotateModels: false,
+  notifyOnMentions: true,
+  notifyOnFollows: true,
+  notifyOnLikes: true,
+  notifyOnComments: true,
+  dashboardViewType: "grid",
+  cardSize: "medium",
+  cardSpacing: "normal",
+  gridColumns: 4,
+  hideCollectionsSidebarOnMobile: true,
+} as const;
+
+async function fulfillUserSettings(
+  route: Route,
+  onPut?: (body: Record<string, unknown>) => void
+): Promise<void> {
+  if (route.request().method() === "PUT") {
+    const raw = route.request().postData();
+    const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    onPut?.(body);
+    await route.fulfill({ status: 204 });
+    return;
+  }
+
+  await route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ settings: E2E_DEFAULT_USER_SETTINGS }),
+  });
+}
+
+export async function installUserSettingsMutationCapture(
+  page: Page,
+  onPut: (body: Record<string, unknown>) => void
+): Promise<void> {
+  await page.unroute(USER_SETTINGS_ROUTE);
+  await page.route(USER_SETTINGS_ROUTE, async (route) => {
+    await fulfillUserSettings(route, onPut);
+  });
+}
 
 export async function applyAuthenticatedProfileSession(
   context: BrowserContext
@@ -97,11 +146,15 @@ export async function stubProfileSettingsApi(page: Page): Promise<void> {
     });
   });
 
-  await page.route("**/api/polybucket/api/users/settings**", async (route) => {
+  await page.route(USER_SETTINGS_ROUTE, async (route) => {
+    await fulfillUserSettings(route);
+  });
+
+  await page.route("**/api/polybucket/api/printers**", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({}),
+      body: JSON.stringify({ printers: [] }),
     });
   });
 

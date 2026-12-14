@@ -7,6 +7,8 @@ export const ROLE_PROTECTED_PATHS = [
   "/models/upload",
   "/settings",
   "/my-models",
+  "/collections/mine",
+  "/collections/create",
   "/ext",
   "/admin",
   "/moderation",

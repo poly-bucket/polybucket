@@ -47,4 +47,34 @@ test.describe("Navigation", () => {
     await expect(page).toHaveURL(/\/(login|auth)/);
     expect(page.url()).toContain("redirect=");
   });
+
+  test("unauthenticated access to collections create redirects to login", async ({
+    page,
+  }) => {
+    // Arrange
+    await setPublicBrowsingOverride(page, true);
+
+    // Act
+    await page.goto("/collections/create");
+
+    // Assert
+    await expect(page).toHaveURL(/\/(login|auth)/);
+    expect(page.url()).toContain("redirect=");
+    expect(page.url()).toContain("%2Fcollections%2Fcreate");
+  });
+
+  test("unauthenticated access to collections mine redirects to login", async ({
+    page,
+  }) => {
+    // Arrange
+    await setPublicBrowsingOverride(page, true);
+
+    // Act
+    await page.goto("/collections/mine");
+
+    // Assert
+    await expect(page).toHaveURL(/\/(login|auth)/);
+    expect(page.url()).toContain("redirect=");
+    expect(page.url()).toContain("%2Fcollections%2Fmine");
+  });
 });

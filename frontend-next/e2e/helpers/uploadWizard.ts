@@ -2,6 +2,7 @@ import { expect, type Page, type Response } from "@playwright/test";
 import path from "node:path";
 import { E2E_CUBE_STL } from "../fixtures/paths";
 import { loginAsTestUser } from "../loginTestUser";
+import { e2eName } from "./uniqueName";
 import { waitForPolybucketMutation } from "./polybucketResponse";
 
 const DEFAULT_DESCRIPTION = "A printed cube for end to end coverage.";
@@ -28,7 +29,9 @@ export async function attachStlFile(page: Page, filePath: string = E2E_CUBE_STL)
   const fileName = path.basename(filePath);
   const escaped = fileName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   await page.locator('input[type="file"]').first().setInputFiles(filePath);
-  await expect(page.getByText(new RegExp(escaped, "i"))).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(new RegExp(escaped, "i")).first()).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 export async function fillComposeMetadata(page: Page, options: ComposeMetadataInput = {}): Promise<void> {
@@ -77,7 +80,9 @@ export async function expectUploadSuccess(page: Page, modelName?: string): Promi
   await expect(page.getByText("Model uploaded successfully")).toBeVisible({ timeout: 60_000 });
   await expect(page).toHaveURL(/\/models\/[0-9a-f-]{36}/i, { timeout: 60_000 });
   if (modelName) {
-    await expect(page.getByText(modelName, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(modelName, { exact: true }).first()).toBeVisible({
+      timeout: 15_000,
+    });
   }
 }
 
@@ -87,4 +92,40 @@ export async function loginAndOpenUpload(page: Page): Promise<void> {
     throw new Error("Set E2E_LOGIN_EMAIL and E2E_LOGIN_PASSWORD");
   }
   await gotoUploadWizard(page);
+}
+
+export interface PublishedModel {
+  modelId: string;
+  title: string;
+  modelUrl: string;
+  authorUsername: string;
+}
+
+export async function publishDisposableModel(page: Page, title?: string): Promise<PublishedModel> {
+  const modelTitle = title ?? e2eName("e2e-model");
+  await loginAndOpenUpload(page);
+  await attachStlFile(page);
+  await fillComposeMetadata(page, {
+    title: modelTitle,
+    license: "MIT",
+    visibility: "Public",
+  });
+  await goToReviewStep(page);
+  await publishFromReview(page, { waitForCreate: true });
+  await expectUploadSuccess(page, modelTitle);
+
+  const modelUrl = page.url();
+  const modelId = modelUrl.match(/\/models\/([0-9a-f-]{36})/i)?.[1];
+  if (!modelId) {
+    throw new Error(`Published model URL did not include an id: ${modelUrl}`);
+  }
+
+  const authorLink = page.getByText("Creator", { exact: true }).locator("xpath=preceding-sibling::a");
+  await expect(authorLink).toBeVisible();
+  const authorUsername = (await authorLink.innerText()).trim();
+  if (!authorUsername) {
+    throw new Error("Published model page did not show an author name");
+  }
+
+  return { modelId, title: modelTitle, modelUrl, authorUsername };
 }
