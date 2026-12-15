@@ -40,7 +40,7 @@ jobs:
           CI: true
         run: >-
           npm run test:e2e --
-          --grep-invert "(integrated|minidenticon|display preference)"
+          --grep-invert "@integrated"
           --reporter=list
 
       - name: Upload Playwright report

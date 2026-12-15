@@ -88,6 +88,14 @@ export async function applyAuthenticatedProfileSession(
 }
 
 export async function stubProfileSettingsApi(page: Page): Promise<void> {
+  await page.route("**/api/polybucket/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({}),
+    });
+  });
+
   await page.addInitScript(
     ([key, user]) => {
       sessionStorage.setItem(key, JSON.stringify(user));

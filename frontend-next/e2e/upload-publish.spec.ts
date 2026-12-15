@@ -65,6 +65,11 @@ function modelRecord() {
     description: "A printed cube for end to end coverage.",
     privacy: "Public",
     license: "MIT",
+    aiGenerated: false,
+    wip: false,
+    nsfw: false,
+    isRemix: false,
+    remixUrl: "",
     authorId: E2E_PROFILE_USER.id,
     author: {
       id: E2E_PROFILE_USER.id,
@@ -73,6 +78,11 @@ function modelRecord() {
     files: [],
     categories: [],
     tags: [],
+    versions: [],
+    likes: 0,
+    dislikes: 0,
+    views: 0,
+    downloads: 0,
   };
 }
 
@@ -121,11 +131,42 @@ async function stubUploadApi(page: Page): Promise<void> {
       return;
     }
 
-    if (path.endsWith(`/api/models/${FAST_MODEL_ID}`) && method === "GET") {
+    if (
+      path.includes(`/api/models/${FAST_MODEL_ID}`) &&
+      method === "GET" &&
+      !path.includes("/moderation")
+    ) {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({ model: modelRecord() }),
+      });
+      return;
+    }
+
+    if (path.includes(`/api/models/${FAST_MODEL_ID}/moderation-status`)) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ status: "Approved" }),
+      });
+      return;
+    }
+
+    if (path.includes(`/api/models/${FAST_MODEL_ID}/view`) && method === "POST") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ views: 1, counted: true }),
+      });
+      return;
+    }
+
+    if (path.includes("/api/comments/target/model/")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ comments: [], totalCount: 0, totalPages: 0 }),
       });
       return;
     }
