@@ -109,4 +109,43 @@ public class RequestEmailChangeCommandHandlerTests
         var ex = await Should.ThrowAsync<InvalidOperationException>(act);
         ex.Message.ShouldBe(RequestEmailChangeCommandHandler.EmailUnavailableMessage);
     }
+
+    [Fact(DisplayName = "When the user does not exist, the email change throws Unauthorized.")]
+    public async Task Handle_UnknownUser_Throws()
+    {
+        // Arrange
+        _repository.Setup(item => item.GetUserForUpdateByIdAsync(_user.Id, It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
+
+        // Act
+        var act = () => CreateHandler().Handle(Command(), CancellationToken.None);
+
+        // Assert
+        var ex = await Should.ThrowAsync<UnauthorizedAccessException>(act);
+        ex.Message.ShouldBe("User not found");
+    }
+
+    [Fact(DisplayName = "When the new email matches the current email, the email change is refused.")]
+    public async Task Handle_SameEmail_Throws()
+    {
+        // Act
+        var act = () => CreateHandler().Handle(Command(newEmail: "OLD@example.com"), CancellationToken.None);
+
+        // Assert
+        var ex = await Should.ThrowAsync<InvalidOperationException>(act);
+        ex.Message.ShouldBe(RequestEmailChangeCommandHandler.SameEmailMessage);
+    }
+
+    [Fact(DisplayName = "When a second email change is requested, the previous change token is invalidated.")]
+    public async Task Handle_SecondRequest_InvalidatesPreviousToken()
+    {
+        // Act
+        await CreateHandler().Handle(Command(), CancellationToken.None);
+
+        // Assert
+        _repository.Verify(item => item.InvalidateOutstandingEmailVerificationTokensAsync(
+            "new@example.com",
+            EmailVerificationPurpose.ChangeAddress,
+            It.IsAny<DateTime>(),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

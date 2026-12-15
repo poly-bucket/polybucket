@@ -80,4 +80,20 @@ public class LogoutCommandControllerTests
         // Assert
         result.ShouldBeOfType<BadRequestObjectResult>();
     }
+
+    [Fact(DisplayName = "When logout is called with an unknown refresh token, NoContent is returned and no account is named.")]
+    public async Task Logout_UnknownToken_ReturnsNoContent()
+    {
+        // Arrange
+        _authRepositoryMock.Setup(item => item.GetRefreshTokenAsync("missing-token")).ReturnsAsync((RefreshToken?)null);
+
+        // Act
+        var result = await _controller.Logout(new LogoutCommand { RefreshToken = "missing-token" }, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<NoContentResult>();
+        _authRepositoryMock.Verify(
+            item => item.RevokeRefreshTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
+            Times.Never);
+    }
 }

@@ -52,4 +52,19 @@ public class GetAdminModelStatisticsControllerTests
         var error = result.Result.ShouldBeOfType<ObjectResult>();
         error.StatusCode.ShouldBe(500);
     }
+
+    [Fact(DisplayName = "When the service throws a cancellation, GetAdminModelStatistics returns 500.")]
+    public async Task GetAdminModelStatistics_Cancellation_Returns500()
+    {
+        // Arrange
+        _service.Setup(s => s.GetAdminModelStatisticsAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+
+        // Act
+        var result = await _controller.GetAdminModelStatistics(CancellationToken.None);
+
+        // Assert
+        var error = result.Result.ShouldBeOfType<ObjectResult>();
+        error.StatusCode.ShouldBe(500);
+    }
 }

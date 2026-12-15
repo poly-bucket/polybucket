@@ -351,6 +351,52 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             return (code % 1000000).ToString("D6");
         }
 
+        [Fact(DisplayName = "When the backup code differs only by letter case, validation succeeds and marks the code used.")]
+        public async Task ValidateBackupCodeAsync_DifferentCase_ReturnsTrue()
+        {
+            // Arrange
+            var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
+            {
+                UserId = Guid.NewGuid(),
+                IsEnabled = true,
+                SecretKey = "secret",
+                BackupCodes =
+                [
+                    new PolyBucket.Database.Entities.Authentication.BackupCode { Code = "AbCd-12", IsUsed = false }
+                ]
+            };
+
+            // Act
+            var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, "abcd-12");
+
+            // Assert
+            result.ShouldBeTrue();
+            twoFactorAuth.BackupCodes.Single().IsUsed.ShouldBeTrue();
+        }
+
+        [Fact(DisplayName = "When the backup code contains extra spaces, validation fails.")]
+        public async Task ValidateBackupCodeAsync_ExtraSpaces_ReturnsFalse()
+        {
+            // Arrange
+            var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
+            {
+                UserId = Guid.NewGuid(),
+                IsEnabled = true,
+                SecretKey = "secret",
+                BackupCodes =
+                [
+                    new PolyBucket.Database.Entities.Authentication.BackupCode { Code = "ABCD12", IsUsed = false }
+                ]
+            };
+
+            // Act
+            var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, " ABCD12 ");
+
+            // Assert
+            result.ShouldBeFalse();
+            twoFactorAuth.BackupCodes.Single().IsUsed.ShouldBeFalse();
+        }
+
         private byte[] ConvertFromBase32(string input)
         {
             const string base32Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

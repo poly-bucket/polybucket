@@ -87,4 +87,76 @@ public class GetModerationAuditLogsControllerTests
         var forbid = result.Result.ShouldBeOfType<ForbidResult>();
         forbid.AuthenticationSchemes.ShouldBeEmpty();
     }
+
+    [Fact(DisplayName = "When the caller user id is not a GUID, GetAuditLogs returns Unauthorized.")]
+    public async Task GetAuditLogs_InvalidUserId_ReturnsUnauthorized()
+    {
+        // Arrange
+        var controller = new GetModerationAuditLogsController(_service.Object);
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, "not-a-guid")],
+                    "Test"))
+            }
+        };
+
+        // Act
+        var result = await controller.GetAuditLogs();
+
+        // Assert
+        result.Result.ShouldBeOfType<UnauthorizedResult>();
+        _service.Verify(
+            s => s.GetAuditLogsAsync(It.IsAny<Guid>(), It.IsAny<GetModerationAuditLogsQuery>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact(DisplayName = "When query values are supplied, GetAuditLogs copies them to the service.")]
+    public async Task GetAuditLogs_QueryValues_AreCopied()
+    {
+        // Arrange
+        var userId = Guid.NewGuid().ToString();
+        var modelId = Guid.NewGuid().ToString();
+        _service.Setup(s => s.GetAuditLogsAsync(
+                _adminUserId,
+                It.Is<GetModerationAuditLogsQuery>(query =>
+                    query.Page == 3 &&
+                    query.PageSize == 5 &&
+                    query.Action == "Approve" &&
+                    query.UserId == userId &&
+                    query.ModelId == modelId),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ModerationAuditResponseDto { TotalCount = 7 });
+
+        // Act
+        var result = await CreateController(_adminUserId).GetAuditLogs(3, 5, "Approve", userId, modelId);
+
+        // Assert
+        var ok = result.Result.ShouldBeOfType<OkObjectResult>();
+        ok.Value.ShouldBeOfType<ModerationAuditResponseDto>().TotalCount.ShouldBe(7);
+    }
+
+    [Fact(DisplayName = "When query values are omitted, GetAuditLogs sends page 1, page size 20, and null filters.")]
+    public async Task GetAuditLogs_OmittedQuery_UsesDefaults()
+    {
+        // Arrange
+        _service.Setup(s => s.GetAuditLogsAsync(
+                _adminUserId,
+                It.Is<GetModerationAuditLogsQuery>(query =>
+                    query.Page == 1 &&
+                    query.PageSize == 20 &&
+                    query.Action == null &&
+                    query.UserId == null &&
+                    query.ModelId == null),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ModerationAuditResponseDto());
+
+        // Act
+        var result = await CreateController(_adminUserId).GetAuditLogs();
+
+        // Assert
+        result.Result.ShouldBeOfType<OkObjectResult>();
+    }
 }
