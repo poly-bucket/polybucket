@@ -52,4 +52,21 @@ public class GetCurrentUserPermissionsControllerTests
         result.Result.ShouldBeOfType<UnauthorizedResult>();
         service.VerifyNoOtherCalls();
     }
+
+    [Fact(DisplayName = "When the current user has no role, GetCurrentUserPermissions returns NotFound.")]
+    public async Task GetCurrentUserPermissions_NoRole_ReturnsNotFound()
+    {
+        // Arrange
+        var service = new Mock<IGetCurrentUserPermissionsService>();
+        service.Setup(s => s.GetCurrentUserPermissionsAsync(_userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((UserPermissionsResponseDto?)null);
+        var controller = new GetCurrentUserPermissionsController(service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.GetCurrentUserPermissions(CancellationToken.None);
+
+        // Assert
+        var notFound = result.Result.ShouldBeOfType<NotFoundObjectResult>();
+        notFound.Value.ShouldBe("User not found");
+    }
 }

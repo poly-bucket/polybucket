@@ -24,4 +24,21 @@ public class GetAllRolesControllerTests
         // Assert
         result.Result.ShouldBeOfType<OkObjectResult>();
     }
+
+    [Fact(DisplayName = "When query values are supplied, GetAllRoles forwards them to the service.")]
+    public async Task GetAllRoles_ForwardsQueryValues()
+    {
+        // Arrange
+        var service = new Mock<IGetAllRolesService>();
+        service.Setup(s => s.GetAllRolesAsync(2, 25, "mod", "name", false))
+            .ReturnsAsync(new PaginatedRolesResponse());
+        var controller = new GetAllRolesController(service.Object);
+
+        // Act
+        var result = await controller.GetAllRoles(2, 25, "mod", "name", false);
+
+        // Assert
+        result.Result.ShouldBeOfType<OkObjectResult>();
+        service.Verify(s => s.GetAllRolesAsync(2, 25, "mod", "name", false), Times.Once);
+    }
 }

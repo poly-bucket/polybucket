@@ -1,5 +1,7 @@
 # Endpoint test coverage
 
+> **Active coordination:** Use [`API_TEST_CHECKLIST.md`](API_TEST_CHECKLIST.md) and [`API_TEST_CHECKLIST_INVENTORY.md`](API_TEST_CHECKLIST_INVENTORY.md) for per-controller status, gotchas, and multi-agent claims. This file is a legacy feature rollup; the inventory is updated by agents and `docs/scripts/generate_api_test_inventory.py`.
+
 Legend: **Behavioral** = Moq/xUnit controller or service tests with AAA and meaningful assertions. **Smoke** = attribute/route/reflection-only checks. **Integration** = `BaseIntegrationTest` / HTTP against test host. **—** = no dedicated test class yet.
 
 | Feature slice | Controller / action | Behavioral | Smoke | Integration |
