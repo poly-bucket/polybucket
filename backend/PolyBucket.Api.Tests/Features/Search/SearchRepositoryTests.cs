@@ -12,6 +12,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Shouldly;
 using Xunit;
 
 namespace PolyBucket.Api.Tests.Features.Search
@@ -20,6 +21,7 @@ namespace PolyBucket.Api.Tests.Features.Search
     {
         private readonly PolyBucketDbContext _context;
         private readonly SearchRepository _searchRepository;
+        private readonly SearchModelsRepository _modelsRepository;
 
         public SearchRepositoryTests()
         {
@@ -31,7 +33,8 @@ namespace PolyBucket.Api.Tests.Features.Search
             var capabilities = new Mock<ISearchCapabilities>();
             capabilities.Setup(c => c.GetModeAsync(It.IsAny<PolyBucketDbContext>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(SearchTextMode.Basic);
-            _searchRepository = new SearchRepository(_context, capabilities.Object, new SearchModelsRepository(_context, capabilities.Object));
+            _modelsRepository = new SearchModelsRepository(_context, capabilities.Object);
+            _searchRepository = new SearchRepository(_context, capabilities.Object, _modelsRepository);
 
             SeedTestData();
         }
@@ -237,6 +240,368 @@ namespace PolyBucket.Api.Tests.Features.Search
             Assert.NotNull(result);
             Assert.Equal(0, result.TotalCount);
             Assert.Empty(result.Results);
+        }
+
+        [Fact(DisplayName = "When models are hidden by privacy, visibility, deletion, or moderation, search omits them.")]
+        public async Task SearchAsync_ModelVisibility_OmitsHiddenRows()
+        {
+            // Arrange
+            var author = AddUser("qxauthor");
+            AddModel(author, "Qxvis open");
+            var approved = AddModel(author, "Qxvis approved");
+            var pending = AddModel(author, "Qxvis pending");
+            var rejected = AddModel(author, "Qxvis rejected");
+            AddModel(author, "Qxvis private", PrivacySettings.Private, isPublic: false);
+            AddModel(author, "Qxvis unlisted", PrivacySettings.Unlisted, isPublic: true);
+            AddModel(author, "Qxvis flag", PrivacySettings.Public, isPublic: false);
+            var deleted = AddModel(author, "Qxvis deleted");
+            deleted.DeletedAt = DateTime.UtcNow;
+            _context.ModelModerationRecords.AddRange(
+                new ModelModerationRecord { Id = Guid.NewGuid(), ModelId = approved.Id, Status = ModelModerationStatus.Approved },
+                new ModelModerationRecord { Id = Guid.NewGuid(), ModelId = pending.Id, Status = ModelModerationStatus.Pending },
+                new ModelModerationRecord { Id = Guid.NewGuid(), ModelId = rejected.Id, Status = ModelModerationStatus.Rejected });
+            await _context.SaveChangesAsync();
+
+            // Act
+            var result = await _searchRepository.SearchAsync(new SearchQuery
+            {
+                Query = "qxvis",
+                Page = 1,
+                PageSize = 20,
+                Type = SearchType.Models
+            });
+
+            // Assert
+            result.Results.Select(r => r.Title).OrderBy(t => t).ShouldBe(new[] { "Qxvis approved", "Qxvis open" });
+        }
+
+        [Fact(DisplayName = "When a category is set, search keeps an exact trimmed match and a blank category does not filter.")]
+        public async Task SearchAsync_Category_IsExactAndBlankDoesNotFilter()
+        {
+            // Arrange
+            var author = AddUser("qxcatowner");
+            AddModel(author, "Qxcat brick", categoryName: "Toys");
+            AddModel(author, "Qxcat car", categoryName: "Toy");
+            AddModel(author, "Qxcat extra", categoryName: "Toys extra");
+            await _context.SaveChangesAsync();
+
+            // Act
+            var toys = await _searchRepository.SearchAsync(Query("qxcat", category: "  TOYS "));
+            var toy = await _searchRepository.SearchAsync(Query("qxcat", category: "toy"));
+            var blank = await _searchRepository.SearchAsync(Query("qxcat", category: "   "));
+
+            // Assert
+            toys.Results.Select(r => r.Title).ShouldBe(new[] { "Qxcat brick" });
+            toy.Results.Select(r => r.Title).ShouldBe(new[] { "Qxcat car" });
+            blank.Results.Select(r => r.Title).OrderBy(t => t).ShouldBe(new[] { "Qxcat brick", "Qxcat car", "Qxcat extra" });
+        }
+
+        [Fact(DisplayName = "When models are sorted, the requested key changes order and an unknown key uses relevance.")]
+        public async Task SearchAsync_ModelSort_UsesRequestedKey()
+        {
+            // Arrange
+            var author = AddUser("qxsortowner");
+            var now = DateTime.UtcNow;
+            AddModel(author, "Qxsort older", createdAt: now.AddDays(-2), downloads: 5, likes: 1, dislikes: 9);
+            AddModel(author, "Qxsort newer", createdAt: now, downloads: 1, likes: 4, dislikes: 0);
+            await _context.SaveChangesAsync();
+
+            // Act
+            var byCreated = await Titles("qxsort", "createdat", descending: false);
+            var byDownloads = await Titles("qxsort", "downloads", descending: true);
+            var byLikes = await Titles("qxsort", "likes", descending: true);
+            var byDislikes = await Titles("qxsort", "dislikes", descending: true);
+            var byScore = await Titles("qxsort", "score", descending: true);
+            var byUnknown = await Titles("qxsort", "nope", descending: true);
+
+            // Assert
+            byCreated.ShouldBe(new[] { "Qxsort older", "Qxsort newer" });
+            byDownloads.ShouldBe(new[] { "Qxsort older", "Qxsort newer" });
+            byLikes.ShouldBe(new[] { "Qxsort newer", "Qxsort older" });
+            byDislikes.ShouldBe(new[] { "Qxsort older", "Qxsort newer" });
+            byScore.ShouldBe(new[] { "Qxsort newer", "Qxsort older" });
+            byUnknown.ShouldBe(new[] { "Qxsort newer", "Qxsort older" });
+        }
+
+        [Fact(DisplayName = "When users are hidden, private, or deleted, search omits them. Email is not a match field.")]
+        public async Task SearchAsync_UserVisibility_OmitsHiddenRowsAndEmail()
+        {
+            // Arrange
+            AddUser("qxplain", email: "qxsecret-mail@example.com", showEmail: false);
+            AddUser("qxprivate", isProfilePublic: false);
+            var deleted = AddUser("qxdeleted");
+            deleted.DeletedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            // Act
+            var visible = await _searchRepository.SearchAsync(Query("qxplain", SearchType.Users));
+            var byEmail = await _searchRepository.SearchAsync(Query("qxsecret-mail", SearchType.Users));
+            var hidden = await _searchRepository.SearchAsync(Query("qxprivate", SearchType.Users));
+            var gone = await _searchRepository.SearchAsync(Query("qxdeleted", SearchType.Users));
+
+            // Assert
+            visible.Results.Single().Title.ShouldBe("qxplain");
+            visible.Results.Single().Email.ShouldBeNull();
+            byEmail.Results.ShouldBeEmpty();
+            hidden.Results.ShouldBeEmpty();
+            gone.Results.ShouldBeEmpty();
+        }
+
+        [Fact(DisplayName = "When a user shows an email, search returns that email.")]
+        public async Task SearchAsync_ShowEmail_ReturnsEmail()
+        {
+            // Arrange
+            AddUser("qxshown", email: "shown-qx@example.com", showEmail: true);
+            await _context.SaveChangesAsync();
+
+            // Act
+            var result = await _searchRepository.SearchAsync(Query("qxshown", SearchType.Users));
+
+            // Assert
+            result.Results.Single().Email.ShouldBe("shown-qx@example.com");
+        }
+
+        [Fact(DisplayName = "When users share a score, createdat changes order and downloads stays on relevance.")]
+        public async Task SearchAsync_UserSort_CreatedAtChangesOrder()
+        {
+            // Arrange
+            var now = DateTime.UtcNow;
+            AddUser("qxolderuser", bio: "qxusersort", createdAt: now.AddDays(-2));
+            AddUser("qxneweruser", bio: "qxusersort", createdAt: now);
+            await _context.SaveChangesAsync();
+
+            // Act
+            var byCreated = await _searchRepository.SearchAsync(Query("qxusersort", SearchType.Users, sortBy: "createdat", sortDescending: false));
+            var byDownloads = await _searchRepository.SearchAsync(Query("qxusersort", SearchType.Users, sortBy: "downloads", sortDescending: true));
+
+            // Assert
+            byCreated.Results.Select(r => r.Title).ShouldBe(new[] { "qxolderuser", "qxneweruser" });
+            byDownloads.Results.Select(r => r.Title).ShouldBe(new[] { "qxneweruser", "qxolderuser" });
+        }
+
+        [Fact(DisplayName = "When collections are private, unlisted, or deleted, search omits them and counts member models.")]
+        public async Task SearchAsync_CollectionVisibility_OmitsHiddenRowsAndCountsModels()
+        {
+            // Arrange
+            var owner = AddUser("qxcolowner");
+            var visible = AddCollection(owner, "Qxcol public");
+            AddCollection(owner, "Qxcol private", CollectionVisibility.Private);
+            AddCollection(owner, "Qxcol unlisted", CollectionVisibility.Unlisted);
+            var deleted = AddCollection(owner, "Qxcol deleted");
+            deleted.DeletedAt = DateTime.UtcNow;
+            var first = AddModel(owner, "Qxcol part a");
+            var second = AddModel(owner, "Qxcol part b");
+            _context.CollectionModels.AddRange(
+                new CollectionModel { CollectionId = visible.Id, Collection = visible, ModelId = first.Id, Model = first },
+                new CollectionModel { CollectionId = visible.Id, Collection = visible, ModelId = second.Id, Model = second });
+            await _context.SaveChangesAsync();
+
+            // Act
+            var result = await _searchRepository.SearchAsync(Query("qxcol", SearchType.Collections));
+
+            // Assert
+            var item = result.Results.Single();
+            item.Title.ShouldBe("Qxcol public");
+            item.ModelCount.ShouldBe(2);
+        }
+
+        [Fact(DisplayName = "When collections share a score, createdat changes order and downloads stays on relevance.")]
+        public async Task SearchAsync_CollectionSort_CreatedAtChangesOrder()
+        {
+            // Arrange
+            var owner = AddUser("qxbinsowner");
+            var now = DateTime.UtcNow;
+            AddCollection(owner, "Qxbin older", createdAt: now.AddDays(-2), description: "qxbinsort");
+            AddCollection(owner, "Qxbin newer", createdAt: now, description: "qxbinsort");
+            await _context.SaveChangesAsync();
+
+            // Act
+            var byCreated = await _searchRepository.SearchAsync(Query("qxbinsort", SearchType.Collections, sortBy: "createdat", sortDescending: false));
+            var byDownloads = await _searchRepository.SearchAsync(Query("qxbinsort", SearchType.Collections, sortBy: "downloads", sortDescending: true));
+
+            // Assert
+            byCreated.Results.Select(r => r.Title).ShouldBe(new[] { "Qxbin older", "Qxbin newer" });
+            byDownloads.Results.Select(r => r.Title).ShouldBe(new[] { "Qxbin newer", "Qxbin older" });
+        }
+
+        [Fact(DisplayName = "When the type is All, a category limits models only and paging uses the largest type count.")]
+        public async Task SearchAsync_AllType_CategoryLimitsModelsAndPagesIndependently()
+        {
+            // Arrange
+            var owner = AddUser("qxallperson");
+            var now = DateTime.UtcNow;
+            AddModel(owner, "Qxall holder", createdAt: now, categoryName: "Gadgets");
+            AddModel(owner, "Qxall clip", createdAt: now.AddDays(-1), categoryName: "Gadgets");
+            AddModel(owner, "Qxall spare", categoryName: "Tools");
+            AddCollection(owner, "Qxall box");
+            await _context.SaveChangesAsync();
+
+            // Act
+            var first = await _searchRepository.SearchAsync(Query("qxall", SearchType.All, pageSize: 1, category: "  gadgets "));
+            var second = await _searchRepository.SearchAsync(Query("qxall", SearchType.All, page: 2, pageSize: 1, category: "gadgets"));
+            var past = await _searchRepository.SearchAsync(Query("qxall", SearchType.All, page: 3, pageSize: 1, category: "gadgets"));
+
+            // Assert
+            first.Counts.Models.ShouldBe(2);
+            first.Counts.Users.ShouldBe(1);
+            first.Counts.Collections.ShouldBe(1);
+            first.TotalCount.ShouldBe(4);
+            first.TotalPages.ShouldBe(2);
+            first.Results.Count().ShouldBe(3);
+            first.Results.Select(r => r.Title).ShouldNotContain("Qxall spare");
+            second.Results.Select(r => r.Title).ShouldBe(new[] { "Qxall clip" });
+            second.Counts.Models.ShouldBe(2);
+            past.Results.ShouldBeEmpty();
+            past.Counts.Models.ShouldBe(2);
+            past.Counts.Users.ShouldBe(1);
+            past.Counts.Collections.ShouldBe(1);
+        }
+
+        [Fact(DisplayName = "When no model matches, the models repository returns an empty models response.")]
+        public async Task SearchModelsAsync_NoMatch_ReturnsEmptyModelsShape()
+        {
+            // Arrange
+            var query = new SearchQuery { Query = "zzzz-no-match", Page = 1, PageSize = 10, Type = SearchType.All };
+
+            // Act
+            var result = await _modelsRepository.SearchModelsAsync(query);
+
+            // Assert
+            result.Type.ShouldBe(SearchType.Models);
+            result.TotalCount.ShouldBe(0);
+            result.TotalPages.ShouldBe(0);
+            result.Counts.Models.ShouldBe(0);
+            result.Results.ShouldBeEmpty();
+        }
+
+        [Fact(DisplayName = "When a model matches, the models repository reports the model count.")]
+        public async Task SearchModelsAsync_Match_SetsModelsCount()
+        {
+            // Arrange
+            var author = AddUser("qxshapemaker");
+            AddModel(author, "Qxshape one");
+            AddModel(author, "Qxshape two");
+            await _context.SaveChangesAsync();
+
+            // Act
+            var result = await _modelsRepository.SearchModelsAsync(Query("qxshape", SearchType.All, pageSize: 1));
+
+            // Assert
+            result.Type.ShouldBe(SearchType.Models);
+            result.TotalCount.ShouldBe(2);
+            result.Counts.Models.ShouldBe(2);
+            result.TotalPages.ShouldBe(2);
+            result.Results.Count().ShouldBe(1);
+        }
+
+        private async Task<string[]> Titles(string term, string sortBy, bool descending)
+        {
+            var result = await _searchRepository.SearchAsync(Query(term, SearchType.Models, sortBy: sortBy, sortDescending: descending));
+            return result.Results.Select(r => r.Title).ToArray();
+        }
+
+        private static SearchQuery Query(
+            string term,
+            SearchType type = SearchType.Models,
+            int page = 1,
+            int pageSize = 20,
+            string? category = null,
+            string? sortBy = "relevance",
+            bool sortDescending = false) => new()
+        {
+            Query = term,
+            Page = page,
+            PageSize = pageSize,
+            Type = type,
+            Category = category,
+            SortBy = sortBy,
+            SortDescending = sortDescending
+        };
+
+        private User AddUser(
+            string username,
+            string? email = null,
+            string? bio = null,
+            bool isProfilePublic = true,
+            bool showEmail = false,
+            DateTime? createdAt = null)
+        {
+            var user = new User
+            {
+                Id = Guid.NewGuid(),
+                Username = username,
+                Email = email ?? $"{username}@example.com",
+                Bio = bio,
+                PasswordHash = "hash",
+                Salt = "salt",
+                CreatedAt = createdAt ?? DateTime.UtcNow,
+                IsProfilePublic = isProfilePublic,
+                ShowEmail = showEmail
+            };
+            _context.Users.Add(user);
+            return user;
+        }
+
+        private Model AddModel(
+            User author,
+            string name,
+            PrivacySettings privacy = PrivacySettings.Public,
+            bool isPublic = true,
+            DateTime? createdAt = null,
+            int downloads = 0,
+            int likes = 0,
+            int dislikes = 0,
+            string? categoryName = null)
+        {
+            var model = new Model
+            {
+                Id = Guid.NewGuid(),
+                Name = name,
+                Description = "Calibration print",
+                AuthorId = author.Id,
+                Author = author,
+                Privacy = privacy,
+                IsPublic = isPublic,
+                CreatedAt = createdAt ?? DateTime.UtcNow,
+                Downloads = downloads,
+                Likes = likes,
+                Dislikes = dislikes
+            };
+            if (categoryName != null)
+            {
+                model.Categories.Add(new Category
+                {
+                    Id = Guid.NewGuid(),
+                    Name = categoryName,
+                    Description = categoryName,
+                    Icon = "i",
+                    Color = "c"
+                });
+            }
+
+            _context.Models.Add(model);
+            return model;
+        }
+
+        private Collection AddCollection(
+            User owner,
+            string name,
+            CollectionVisibility visibility = CollectionVisibility.Public,
+            DateTime? createdAt = null,
+            string? description = null)
+        {
+            var collection = new Collection
+            {
+                Id = Guid.NewGuid(),
+                Name = name,
+                Description = description,
+                OwnerId = owner.Id,
+                Owner = owner,
+                Visibility = visibility,
+                CreatedAt = createdAt ?? DateTime.UtcNow
+            };
+            _context.Collections.Add(collection);
+            return collection;
         }
 
         private void SeedTestData()
