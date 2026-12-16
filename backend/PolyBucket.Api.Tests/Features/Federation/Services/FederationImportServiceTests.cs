@@ -202,6 +202,194 @@ public class FederationImportServiceTests
         (await context.Models.CountAsync()).ShouldBe(0);
     }
 
+    [Fact(DisplayName = "ImportModel throws when the federated instance does not exist.")]
+    public async Task ImportModel_MissingInstance_Throws()
+    {
+        // Arrange
+        var (service, _, repository) = CreateImportModelHarness(new NotFoundHandler(), importEnabled: true);
+        repository.Setup(r => r.GetFederatedInstanceAsync(It.IsAny<Guid>())).ReturnsAsync((FederatedInstance?)null);
+
+        // Act
+        var error = await Should.ThrowAsync<InvalidOperationException>(() =>
+            service.ImportModelAsync(Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid()));
+
+        // Assert
+        error.Message.ShouldContain("not found");
+    }
+
+    [Fact(DisplayName = "ImportModel throws when the instance is inactive or has no peer token.")]
+    public async Task ImportModel_InactiveOrMissingToken_Throws()
+    {
+        // Arrange
+        var pending = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer",
+            BaseUrl = "https://peer.example.com",
+            Status = FederationStatus.Pending,
+            IsEnabled = true,
+            TheirToken = "token"
+        };
+        var (pendingService, _, pendingRepo) = CreateImportModelHarness(new NotFoundHandler(), importEnabled: true);
+        pendingRepo.Setup(r => r.GetFederatedInstanceAsync(pending.Id)).ReturnsAsync(pending);
+
+        var active = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer",
+            BaseUrl = "https://peer.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = null
+        };
+        var (activeService, _, activeRepo) = CreateImportModelHarness(new NotFoundHandler(), importEnabled: true);
+        activeRepo.Setup(r => r.GetFederatedInstanceAsync(active.Id)).ReturnsAsync(active);
+
+        // Act
+        var pendingError = await Should.ThrowAsync<InvalidOperationException>(() =>
+            pendingService.ImportModelAsync(pending.Id.ToString(), Guid.NewGuid().ToString(), Guid.NewGuid()));
+        var tokenError = await Should.ThrowAsync<InvalidOperationException>(() =>
+            activeService.ImportModelAsync(active.Id.ToString(), Guid.NewGuid().ToString(), Guid.NewGuid()));
+
+        // Assert
+        pendingError.Message.ShouldContain("not active or missing a peer token");
+        tokenError.Message.ShouldContain("not active or missing a peer token");
+    }
+
+    [Fact(DisplayName = "ImportModel throws when the remote model was already imported.")]
+    public async Task ImportModel_AlreadyImported_Throws()
+    {
+        // Arrange
+        var tokenService = CreateTokenService(LocalSecret);
+        var instance = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer",
+            BaseUrl = "https://peer.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = await tokenService.EncryptTokenAsync("peer-jwt")
+        };
+        var remoteModelId = Guid.NewGuid().ToString();
+        var (service, context, repository) = CreateImportModelHarness(new NotFoundHandler(), importEnabled: true, tokenService);
+        repository.Setup(r => r.GetFederatedInstanceAsync(instance.Id)).ReturnsAsync(instance);
+        context.Models.Add(new Model
+        {
+            Id = Guid.NewGuid(),
+            Name = "Existing",
+            RemoteInstanceId = instance.Id.ToString(),
+            RemoteModelId = remoteModelId,
+            IsFederated = true,
+            CreatedAt = DateTime.UtcNow
+        });
+        await context.SaveChangesAsync();
+
+        // Act
+        var error = await Should.ThrowAsync<InvalidOperationException>(() =>
+            service.ImportModelAsync(instance.Id.ToString(), remoteModelId, Guid.NewGuid()));
+
+        // Assert
+        error.Message.ShouldContain("already been imported");
+    }
+
+    [Fact(DisplayName = "ImportModel throws when the remote catalog does not contain the model.")]
+    public async Task ImportModel_RemoteModelMissing_Throws()
+    {
+        // Arrange
+        var tokenService = CreateTokenService(LocalSecret);
+        var instance = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer",
+            BaseUrl = "https://peer.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = await tokenService.EncryptTokenAsync("peer-jwt")
+        };
+        var remoteModelId = Guid.NewGuid();
+        var handler = new StaticBodyHandler("{\"totalModels\":0,\"models\":[]}");
+        var (service, _, repository) = CreateImportModelHarness(handler, importEnabled: true, tokenService);
+        repository.Setup(r => r.GetFederatedInstanceAsync(instance.Id)).ReturnsAsync(instance);
+
+        // Act
+        var error = await Should.ThrowAsync<InvalidOperationException>(() =>
+            service.ImportModelAsync(instance.Id.ToString(), remoteModelId.ToString(), Guid.NewGuid()));
+
+        // Assert
+        error.Message.ShouldContain("was not found in peer catalog");
+    }
+
+    [Fact(DisplayName = "ImportModel throws when model import is disabled on the site.")]
+    public async Task ImportModel_ImportDisabled_Throws()
+    {
+        // Arrange
+        var (service, _, _) = CreateImportModelHarness(new NotFoundHandler(), importEnabled: false);
+
+        // Act
+        var error = await Should.ThrowAsync<UnauthorizedAccessException>(() =>
+            service.ImportModelAsync(Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid()));
+
+        // Assert
+        error.Message.ShouldContain("Model import is disabled");
+    }
+
+    private static (
+        FederationImportService Service,
+        PolyBucketDbContext Context,
+        Mock<IFederationRepository> Repository) CreateImportModelHarness(
+        HttpMessageHandler handler,
+        bool importEnabled,
+        IFederationTokenService? tokenService = null)
+    {
+        var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        var context = new PolyBucketDbContext(options);
+        var repository = new Mock<IFederationRepository>();
+        var httpContextAccessor = new Mock<IHttpContextAccessor>();
+        httpContextAccessor.Setup(a => a.HttpContext).Returns((HttpContext?)null);
+
+        var featurePolicy = new Mock<ISiteModelFeaturePolicy>();
+        featurePolicy.Setup(p => p.ValidateModelCreationQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ModelCreationQuotaOutcome.Allowed);
+
+        var advancedPolicy = new Mock<ISiteModelAdvancedPolicy>();
+        advancedPolicy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SiteModelAdvancedPolicySnapshot.FailClosed with { EnableModelImport = importEnabled });
+
+        var compressionPolicy = new Mock<ISiteUploadCompressionPolicy>();
+        compressionPolicy.Setup(p => p.ShouldCompressAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var service = new FederationImportService(
+            repository.Object,
+            context,
+            httpContextAccessor.Object,
+            new SingleClientFactory(new HttpClient(handler)),
+            tokenService ?? CreateTokenService(LocalSecret),
+            new Mock<IStorageService>().Object,
+            featurePolicy.Object,
+            advancedPolicy.Object,
+            compressionPolicy.Object);
+
+        return (service, context, repository);
+    }
+
+    private sealed class NotFoundHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+    }
+
+    private sealed class StaticBodyHandler(string json) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json")
+            });
+    }
+
     private static FederationImportService CreateImportService(
         PolyBucketDbContext context,
         IFederationTokenService tokenService,

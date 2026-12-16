@@ -13,7 +13,9 @@ using PolyBucket.Email;
 using PolyBucket.Api.Tests.Email;
 using PolyBucket.Api.Tests.Previews;
 using PolyBucket.Api.Features.Authentication.Services;
+using PolyBucket.Api.Features.Federation.Services;
 using PolyBucket.Api.Features.Models.GenerateModelPreview.Services;
+using PolyBucket.Api.Tests.Features.Federation;
 
 namespace PolyBucket.Api.Tests
 {
@@ -114,11 +116,16 @@ namespace PolyBucket.Api.Tests
                 services.AddSingleton<IEmailTransport>(EmailTransport);
                 services.AddSingleton(PreviewGenerator);
                 services.AddSingleton<IModelPreviewGenerationService>(PreviewGenerator);
+                services.AddSingleton(FederationOutbound);
+                services.AddHttpClient(FederationWellKnownClient.HttpClientName)
+                    .ConfigurePrimaryHttpMessageHandler(() => new FederationOutboundDispatchHandler(FederationOutbound));
             });
         }
 
         public CapturingEmailTransport EmailTransport { get; } = new();
 
         public FakeModelPreviewGenerator PreviewGenerator { get; } = new();
+
+        public FederationOutboundStub FederationOutbound { get; } = new();
     }
 }
