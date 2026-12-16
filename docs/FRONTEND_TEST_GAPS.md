@@ -503,7 +503,7 @@ These are administrator screens. The page tests that exist stop at the heading o
 
 ### ADM-01 Roles
 
-**Status:** open. **Layer:** component.
+**Status:** done. **Layer:** component. Tests: `does not create a role when the name is blank`, `assigns the selected permission names`, `duplicates a role with the copied permissions`, `deletes a role only after confirm`, `hides delete when the role cannot be deleted`, `keeps the edit sheet open when the update fails`.
 
 **Why:** `admin/roles/page.test.tsx` renders the heading and calls `getRoles`. `RolesTab` creates, updates, duplicates, and deletes roles and assigns permissions. Delete of a system role, or a save that drops permissions, changes who can moderate.
 
@@ -511,15 +511,15 @@ These are administrator screens. The page tests that exist stop at the heading o
 
 **Scenarios:**
 
-1. Arrange a blank name. Act: create. Assert: `createRole` is not called.
-2. Arrange a name and two permissions. Act: create. Assert: `createRole` receives the name and `assignPermissionsToRole` receives those permission ids.
-3. Arrange an existing role. Act: duplicate. Assert: the create form opens with the copied permissions and a new name, and delete is not called.
-4. Arrange delete confirm. Act: confirm. Assert: `deleteRole` is called once. Act: cancel. Assert: it is not called.
+1. Arrange a blank name. Act: create. Assert: the sheet **Create Role** button stays disabled and `createRole` is not called.
+2. Arrange an existing role and two permissions. Act: save permissions. Assert: `assignPermissionsToRole` receives the role id and those permission names. The create sheet has no permission picker. `createRole` sends copied permissions as `initialPermissions`.
+3. Arrange an existing role. Act: duplicate. Assert: the create form opens with the copied permissions and a new name, and delete is not called. Act: submit. Assert: `createRole` receives that name and the copied `initialPermissions`.
+4. Arrange delete confirm. Act: confirm. Assert: `deleteRole` is called once. Act: cancel. Assert: it is not called. A role with `canBeDeleted: false` has no **Delete** item.
 5. Arrange a failed update. Act: save. Assert: the sheet stays open.
 
 ### ADM-02 Users ban
 
-**Status:** open. **Layer:** component. Extend `users-tab.test.tsx`.
+**Status:** done. **Layer:** component. Tests: `bans a user with a reason`, `does not ban a user when the reason is empty`, `unbans a banned user`. Extend `users-tab.test.tsx`.
 
 **Why:** The users tab test covers last-login text. Ban and unban from the admin users table are untested. Moderation unban is MOD-03. This gap is the admin users action, which also collects a ban reason.
 
@@ -531,22 +531,22 @@ These are administrator screens. The page tests that exist stop at the heading o
 
 ### ADM-03 Authentication settings
 
-**Status:** open. **Layer:** component.
+**Status:** done. **Layer:** component. Tests: `saves a password policy change and keeps the other settings`, `shows the empty OAuth state when no providers are installed`, `shows an OAuth provider name when the plugin name is missing`, `keeps the password form dirty when the save fails`.
 
-**Why:** `AuthTab` saves registration, email verification, and password policy, and lists OAuth providers. Those switches decide whether `/register` is open. The register page tests the closed state. Nothing tests the admin save that closes it.
+**Why:** `AuthTab` saves login method, lockout, and password policy, and lists OAuth providers. **Allow user registration** is on Site Settings. ADM-11 owns that save. Email verification on this screen is a link to System, Email.
 
 **File:** `src/components/admin/auth-tab.test.tsx`. The route is `admin/auth/page.tsx` and has no page test. A page test that only renders `AuthTab` is optional if the tab test mounts the tab.
 
 **Scenarios:**
 
-1. Arrange loaded settings with registration open. Act: turn registration off and save. Assert: `updateAuthenticationSettings` receives `allowUserRegistration: false` and the other fields unchanged.
+1. Arrange loaded settings with strong passwords on. Act: turn **Require strong passwords** off and save the Password Policy section. Assert: `updateAuthenticationSettings` receives `requireStrongPasswords: false` and the other loaded fields unchanged.
 2. Arrange no OAuth providers. Act: render. Assert: the empty state names the need for an OAuth plugin.
 3. Arrange one provider. Act: render. Assert: its name is shown and a missing plugin does not throw.
 4. Arrange a failed save. Act: save. Assert: the error is shown and the form stays dirty.
 
 ### ADM-04 File types and upload limits
 
-**Status:** open. **Layer:** component.
+**Status:** done. **Layer:** component. Tests: `saves a max size in bytes for the edited extension`, `does not save a non-numeric max size`, `disables the last enabled type in its category`.
 
 **Why:** `FileTypesSection` and `AllowedFileTypesTable` change the limits that MDL-04 enforces. `admin/models/page.test.tsx` checks that settings load. It does not save a per-type size or a max-files value.
 
@@ -560,7 +560,7 @@ These are administrator screens. The page tests that exist stop at the heading o
 
 ### ADM-05 Model configuration save
 
-**Status:** open. **Layer:** component.
+**Status:** done. **Layer:** component. Tests: `saves hidden comments and keeps download access`, `shows an error and keeps model configuration dirty when the save fails`.
 
 **Why:** Comments, downloads, collections, and versioning flags on this screen are the policies the rest of the app reads. The models admin page test does not save them.
 
@@ -573,7 +573,7 @@ These are administrator screens. The page tests that exist stop at the heading o
 
 ### ADM-06 Federation catalog actions
 
-**Status:** open. **Layer:** component.
+**Status:** done. **Layer:** component. Tests: `shows an empty state when there are no instances`, `creates an instance from a remote URL and ignores a blank URL`, `deletes an instance after confirm`, `imports a staged model once while the request is in flight`, `runs a health check once during the cooldown`.
 
 **Why:** Handshake start and invite masking are tested. `FederationTab` also creates an instance, deletes it, syncs it, and imports a staged model. Import copies another instance's model into this site.
 

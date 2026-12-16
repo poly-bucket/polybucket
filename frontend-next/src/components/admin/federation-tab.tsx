@@ -659,6 +659,7 @@ function StagedCatalogTab({
   const [models, setModels] = useState<StagedFederatedModelItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [importingId, setImportingId] = useState<string | null>(null);
+  const importingIdRef = useRef<string | null>(null);
 
   const list = instances ?? [];
   const activeInstanceId = selectedInstanceId || list[0]?.id || "";
@@ -686,6 +687,8 @@ function StagedCatalogTab({
 
   const handleImport = async (item: StagedFederatedModelItem) => {
     if (!activeInstanceId || !item.remoteModelId) return;
+    if (importingIdRef.current === item.id) return;
+    importingIdRef.current = item.id;
     setImportingId(item.id);
     try {
       await importFederatedModel({
@@ -697,6 +700,7 @@ function StagedCatalogTab({
     } catch {
       toast.error(`Failed to import "${item.remoteModelName}"`);
     } finally {
+      importingIdRef.current = null;
       setImportingId(null);
     }
   };

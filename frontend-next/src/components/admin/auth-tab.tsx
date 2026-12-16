@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Github, KeyRound, LogIn, Lock, Mail, Plug, ShieldCheck } from "lucide-react";
 import {
   AdminEmptyState,
@@ -63,10 +63,18 @@ export function AuthTab() {
     error: oauthError,
   } = useAdminQuery(getOAuthProviders);
 
+  const saveFailedRef = useRef(false);
+
   const updateMutation = useAdminMutation(
     (s: AuthSettingsType) => updateAuthenticationSettings(s),
     {
-      onSuccess: refetchAuth,
+      onSuccess: () => {
+        saveFailedRef.current = false;
+        void refetchAuth();
+      },
+      onError: () => {
+        saveFailedRef.current = true;
+      },
       successMessage: "Authentication settings saved",
     }
   );
@@ -83,9 +91,11 @@ export function AuthTab() {
 
   const handleSave = async () => {
     if (!merged) return;
+    saveFailedRef.current = false;
     await updateMutation.mutate({
       ...merged,
     } as AuthSettingsType);
+    if (saveFailedRef.current) return;
     setDirty(false);
     setForm({});
   };
