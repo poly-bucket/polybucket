@@ -12,7 +12,20 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: /mobile-header\.spec\.ts/,
+    },
+    {
+      name: "mobile-header",
+      testMatch: /mobile-header\.spec\.ts/,
+      use: {
+        viewport: { width: 390, height: 844 },
+      },
+    },
+  ],
   webServer: {
     command: "npm run dev",
     url: `http://localhost:${PORT}`,

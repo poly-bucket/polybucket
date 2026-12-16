@@ -1,6 +1,13 @@
 import JSZip from "jszip";
 import { getModelFileLeafName } from "../models/model-file-name";
 
+function zipEntryEscapesArchive(fileName: string, originalName: string | undefined): boolean {
+  const names = originalName ? [fileName, originalName] : [fileName];
+  return names.some(
+    (name) => name.includes("..") || name.startsWith("/") || name.includes("\\")
+  );
+}
+
 function uniqueZipEntryName(fileName: string, takenNames: Set<string>): string {
   const leafName = getModelFileLeafName(fileName);
   if (!takenNames.has(leafName)) return leafName;
@@ -121,12 +128,8 @@ export async function extractZipFile(
 
     for (const [fileName, zipEntry] of Object.entries(zipContent.files)) {
       if (zipEntry.dir) continue;
-      if (
-        fileName.includes("..") ||
-        fileName.startsWith("/") ||
-        fileName.includes("\\")
-      )
-        continue;
+      const originalName = (zipEntry as { unsafeOriginalName?: string }).unsafeOriginalName;
+      if (zipEntryEscapesArchive(fileName, originalName)) continue;
 
       const uncompressedSize =
         (zipEntry as { _data?: { uncompressedSize?: number } })._data

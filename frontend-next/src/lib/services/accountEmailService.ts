@@ -70,8 +70,21 @@ export async function generatePasswordResetLink(userId: string): Promise<Passwor
   return data;
 }
 
+function isProtocolRelative(value: string): boolean {
+  return value.trimStart().startsWith("//");
+}
+
 export function resolvePasswordResetLinkUrl(link: PasswordResetLink, origin: string): string {
-  return link.url ?? `${origin.replace(/\/$/, "")}${link.path}`;
+  if (link.url != null) {
+    if (isProtocolRelative(link.url)) {
+      throw new Error("Invalid reset link");
+    }
+    return link.url;
+  }
+  if (isProtocolRelative(link.path)) {
+    throw new Error("Invalid reset link");
+  }
+  return `${origin.replace(/\/$/, "")}${link.path}`;
 }
 
 export function isEmailUnverifiedError(error: unknown): boolean {
