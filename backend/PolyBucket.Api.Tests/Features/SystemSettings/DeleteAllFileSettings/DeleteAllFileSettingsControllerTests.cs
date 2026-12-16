@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using PolyBucket.Api.Features.SystemSettings.DeleteAllFileSettings.Domain;
 using PolyBucket.Api.Features.SystemSettings.DeleteAllFileSettings.Http;
+using Shouldly;
 using Xunit;
 
 namespace PolyBucket.Api.Tests.Features.SystemSettings.DeleteAllFileSettings;
@@ -85,5 +86,52 @@ public class DeleteAllFileSettingsControllerTests
             CancellationToken.None);
 
         Assert.IsType<UnauthorizedObjectResult>(result.Result);
+    }
+
+    [Fact(DisplayName = "When the model state is invalid, delete all file settings returns BadRequest.")]
+    public async Task DeleteAllFileSettings_InvalidModelState_ReturnsBadRequest()
+    {
+        // Arrange
+        var service = new Mock<IDeleteAllFileSettingsService>();
+        var controller = new DeleteAllFileSettingsController(service.Object, new Mock<ILogger<DeleteAllFileSettingsController>>().Object);
+        controller.ModelState.AddModelError("AdminPassword", "required");
+
+        // Act
+        var result = await controller.DeleteAllFileSettings(
+            new DeleteAllFileSettingsRequest { AdminPassword = string.Empty },
+            CancellationToken.None);
+
+        // Assert
+        result.Result.ShouldBeOfType<BadRequestObjectResult>();
+        service.Verify(
+            s => s.DeleteAllFileSettingsAsync(
+                It.IsAny<DeleteAllFileSettingsRequest>(),
+                It.IsAny<ClaimsPrincipal>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact(DisplayName = "When the service throws an unexpected exception, delete all file settings returns 500.")]
+    public async Task DeleteAllFileSettings_UnexpectedException_Returns500()
+    {
+        // Arrange
+        var service = new Mock<IDeleteAllFileSettingsService>();
+        service
+            .Setup(s => s.DeleteAllFileSettingsAsync(
+                It.IsAny<DeleteAllFileSettingsRequest>(),
+                It.IsAny<ClaimsPrincipal>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("boom"));
+        var controller = new DeleteAllFileSettingsController(service.Object, new Mock<ILogger<DeleteAllFileSettingsController>>().Object);
+        controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
+
+        // Act
+        var result = await controller.DeleteAllFileSettings(
+            new DeleteAllFileSettingsRequest { AdminPassword = "secret" },
+            CancellationToken.None);
+
+        // Assert
+        var status = result.Result.ShouldBeOfType<ObjectResult>();
+        status.StatusCode.ShouldBe(500);
     }
 }

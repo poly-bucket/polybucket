@@ -5,7 +5,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.SystemSettings.UpdateExtensibleThemeConfiguration;
 
 [Collection("TestCollection")]
-public class UpdateExtensibleThemeConfigurationIntegrationTests : BaseIntegrationTest
+public class UpdateExtensibleThemeConfigurationIntegrationTests : SystemSettingsHostTest
 {
     public UpdateExtensibleThemeConfigurationIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -24,5 +24,33 @@ public class UpdateExtensibleThemeConfigurationIntegrationTests : BaseIntegratio
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the signed-in user is not an admin, update extensible theme configuration returns Forbidden.")]
+    public async Task UpdateExtensibleThemeConfiguration_User_Returns403()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClientAsync("theme-config-user@polybucket.test");
+
+        // Act
+        var response = await client.PutAsync("/api/system-settings/extensible-theme/configuration", Json("{}"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When the caller has system settings and is not an admin, update extensible theme configuration returns Forbidden.")]
+    public async Task UpdateExtensibleThemeConfiguration_PermissionOnly_Returns403()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await PermissionClientAsync("theme-config-perm@polybucket.test");
+
+        // Act
+        var response = await client.PutAsync("/api/system-settings/extensible-theme/configuration", Json("{}"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 }

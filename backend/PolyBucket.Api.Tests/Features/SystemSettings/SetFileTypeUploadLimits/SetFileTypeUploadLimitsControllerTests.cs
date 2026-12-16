@@ -96,4 +96,50 @@ public class SetFileTypeUploadLimitsControllerTests
             s => s.SetLimitsAsync(It.IsAny<SetFileTypeUploadLimitsCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
+
+    [Fact(DisplayName = "When the type file limit is above 1000, the endpoint returns BadRequest.")]
+    public async Task SetLimits_LimitAboveMaximum_ReturnsBadRequest()
+    {
+        // Arrange
+        var service = new Mock<ISetFileTypeUploadLimitsService>();
+        var controller = new SetFileTypeUploadLimitsController(service.Object);
+
+        // Act
+        var result = await controller.SetFileTypeUploadLimits(
+            new SetFileTypeUploadLimitsCommand
+            {
+                ApplyToAll = true,
+                MaxPerUpload = 1001
+            },
+            CancellationToken.None);
+
+        // Assert
+        result.Result.ShouldBeOfType<BadRequestObjectResult>();
+        service.Verify(
+            s => s.SetLimitsAsync(It.IsAny<SetFileTypeUploadLimitsCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact(DisplayName = "When ids are null and apply-to-all is off, the endpoint returns BadRequest.")]
+    public async Task SetLimits_NullIds_ReturnsBadRequest()
+    {
+        // Arrange
+        var service = new Mock<ISetFileTypeUploadLimitsService>();
+        var controller = new SetFileTypeUploadLimitsController(service.Object);
+
+        // Act
+        var result = await controller.SetFileTypeUploadLimits(
+            new SetFileTypeUploadLimitsCommand
+            {
+                ApplyToAll = false,
+                Ids = null!
+            },
+            CancellationToken.None);
+
+        // Assert
+        result.Result.ShouldBeOfType<BadRequestObjectResult>();
+        service.Verify(
+            s => s.SetLimitsAsync(It.IsAny<SetFileTypeUploadLimitsCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
 }

@@ -5,7 +5,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.SystemSettings.ApplyStorageSetup;
 
 [Collection("TestCollection")]
-public class ApplyStorageSetupIntegrationTests : BaseIntegrationTest
+public class ApplyStorageSetupIntegrationTests : SystemSettingsHostTest
 {
     public ApplyStorageSetupIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -24,5 +24,36 @@ public class ApplyStorageSetupIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the signed-in user is not an admin, apply storage setup returns Forbidden.")]
+    public async Task ApplyStorageSetup_User_Returns403()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClientAsync("apply-storage-user@polybucket.test");
+
+        // Act
+        var response = await client.PostAsync("/api/SystemSetup/apply-storage", null);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When storage is not configured, apply storage setup returns BadRequest.")]
+    public async Task ApplyStorageSetup_NotConfigured_Returns400()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await SeedSetupAsync(setup => setup.IsStorageConfigured = false);
+        var session = await AdminSessionAsync("apply-storage-admin@polybucket.test");
+        using var client = session.Client;
+
+        // Act
+        var response = await client.PostAsync("/api/SystemSetup/apply-storage", null);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("restartScheduled").GetBoolean().ShouldBeFalse();
     }
 }

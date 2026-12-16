@@ -1,11 +1,11 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using Shouldly;
-using Xunit;
 
 namespace PolyBucket.Api.Tests.Features.SystemSettings.GetModelConfigurationSettings;
 
 [Collection("TestCollection")]
-public class GetModelConfigurationSettingsIntegrationTests : BaseIntegrationTest
+public class GetModelConfigurationSettingsIntegrationTests : SystemSettingsHostTest
 {
     public GetModelConfigurationSettingsIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -17,12 +17,28 @@ public class GetModelConfigurationSettingsIntegrationTests : BaseIntegrationTest
         // Arrange
         await ResetStateAsync();
         var client = Factory.CreateClient();
-        var request = new HttpRequestMessage(new HttpMethod("GET"), "/api/system-settings/model-configuration");
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/system-settings/model-configuration");
 
         // Act
         var response = await client.SendAsync(request);
 
         // Assert
-        response.StatusCode.ShouldBeOneOf(HttpStatusCode.OK, HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact(DisplayName = "When the model settings row is missing, GET model configuration returns BadRequest.")]
+    public async Task GetModelConfigurationSettings_MissingRow_Returns400()
+    {
+        // Arrange
+        await ResetStateAsync();
+        DbContext.ModelSettings.RemoveRange(DbContext.ModelSettings);
+        await DbContext.SaveChangesAsync();
+        using var client = AnonymousClient();
+
+        // Act
+        var response = await client.GetAsync("/api/system-settings/model-configuration");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 }

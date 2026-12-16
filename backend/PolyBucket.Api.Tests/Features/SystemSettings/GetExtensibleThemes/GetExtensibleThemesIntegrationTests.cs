@@ -5,7 +5,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.SystemSettings.GetExtensibleThemes;
 
 [Collection("TestCollection")]
-public class GetExtensibleThemesIntegrationTests : BaseIntegrationTest
+public class GetExtensibleThemesIntegrationTests : SystemSettingsHostTest
 {
     public GetExtensibleThemesIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -23,6 +23,23 @@ public class GetExtensibleThemesIntegrationTests : BaseIntegrationTest
         var response = await client.SendAsync(request);
 
         // Assert
-        response.StatusCode.ShouldBeOneOf(HttpStatusCode.OK, HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("liquid-glass-default");
+    }
+
+    [Fact(DisplayName = "When the site is private, an anonymous GET extensible themes still returns Ok.")]
+    public async Task GetExtensibleThemes_PrivateSite_Returns200()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await SetPrivateSiteAsync();
+        using var client = AnonymousClient();
+
+        // Act
+        var response = await client.GetAsync("/api/system-settings/extensible-theme/themes");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        AssertNoPrivateSiteMarker(response);
     }
 }

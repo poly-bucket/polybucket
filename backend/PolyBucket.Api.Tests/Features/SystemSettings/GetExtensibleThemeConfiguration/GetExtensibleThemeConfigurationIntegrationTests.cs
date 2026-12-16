@@ -5,7 +5,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.SystemSettings.GetExtensibleThemeConfiguration;
 
 [Collection("TestCollection")]
-public class GetExtensibleThemeConfigurationIntegrationTests : BaseIntegrationTest
+public class GetExtensibleThemeConfigurationIntegrationTests : SystemSettingsHostTest
 {
     public GetExtensibleThemeConfigurationIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -23,6 +23,22 @@ public class GetExtensibleThemeConfigurationIntegrationTests : BaseIntegrationTe
         var response = await client.SendAsync(request);
 
         // Assert
-        response.StatusCode.ShouldBeOneOf(HttpStatusCode.OK, HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact(DisplayName = "When the site is private, an anonymous GET extensible theme configuration still returns Ok.")]
+    public async Task GetExtensibleThemeConfiguration_PrivateSite_Returns200()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await SetPrivateSiteAsync();
+        using var client = AnonymousClient();
+
+        // Act
+        var response = await client.GetAsync("/api/system-settings/extensible-theme/configuration");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        AssertNoPrivateSiteMarker(response);
     }
 }
