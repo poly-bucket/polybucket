@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PolyBucket.Api.Features.ACL.GetAllRoles.Http;
@@ -43,7 +44,8 @@ public class UpdateRoleControllerTests
         var result = await controller.UpdateRole(Guid.NewGuid(), new UpdateRoleRequest(), CancellationToken.None);
 
         // Assert
-        result.Result.ShouldBeOfType<ForbidResult>();
+        var status = result.Result.ShouldBeOfType<ObjectResult>();
+        status.StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
     }
 
     [Fact(DisplayName = "When the role is missing after the privilege check, UpdateRole returns NotFound.")]

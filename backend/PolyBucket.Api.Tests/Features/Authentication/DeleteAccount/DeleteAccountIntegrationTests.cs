@@ -1,4 +1,5 @@
 using System.Net;
+using PolyBucket.Api.Tests;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using PolyBucket.Api.Features.ACL.Domain;
@@ -86,9 +87,8 @@ public class DeleteAccountIntegrationTests : BaseIntegrationTest
             UpdatedById = user.Id
         });
         await DbContext.SaveChangesAsync();
-        var token = await GetAuthToken(user.Email, "TestPassword123!");
         var client = Factory.CreateClient();
-        AuthHostSupport.SetBearer(client, token);
+        AuthHostSupport.SetBearer(client, TestJwtTokens.Create(user.Id.ToString()));
 
         // Act
         var response = await client.PostAsJsonAsync("/api/auth/account/delete", new DeleteAccountRequest { Password = "TestPassword123!" });

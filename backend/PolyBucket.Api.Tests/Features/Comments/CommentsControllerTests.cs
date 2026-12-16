@@ -32,7 +32,7 @@ public class CommentsControllerTests
     {
         new object[] { typeof(CreateCommentController), "POST", "" },
         new object[] { typeof(GetCommentsForTargetController), "GET", "target/{targetType}/{targetId:guid}" },
-        new object[] { typeof(GetCommentController), "GET", "{commentId:guid}" },
+        new object[] { typeof(GetCommentController), "GET", "{commentId}" },
         new object[] { typeof(UpdateCommentController), "PUT", "{commentId:guid}" },
         new object[] { typeof(DeleteCommentController), "DELETE", "{commentId:guid}" },
         new object[] { typeof(LikeCommentController), "POST", "{commentId:guid}/like" },

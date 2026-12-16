@@ -29,7 +29,7 @@ public class UnlikeModelControllerTests
         var controller = new UnlikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.UnlikeModel(modelId, CancellationToken.None);
+        var result = await controller.UnlikeModel(modelId.ToString(), CancellationToken.None);
 
         // Assert
         var body = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<ModelReactionResponse>();
@@ -49,7 +49,7 @@ public class UnlikeModelControllerTests
         var controller = new UnlikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.UnlikeModel(modelId, CancellationToken.None);
+        var result = await controller.UnlikeModel(modelId.ToString(), CancellationToken.None);
 
         // Assert
         var body = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<ModelReactionResponse>();
@@ -68,7 +68,7 @@ public class UnlikeModelControllerTests
         var controller = new UnlikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.UnlikeModel(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.UnlikeModel(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<NotFoundResult>();
@@ -83,7 +83,7 @@ public class UnlikeModelControllerTests
         var controller = new UnlikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.UnlikeModel(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.UnlikeModel(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<ForbidResult>();

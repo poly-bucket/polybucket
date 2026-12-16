@@ -13,11 +13,17 @@ public class LikeModelController(ILikeModelService service) : ControllerBase
     /// <summary>
     /// Likes a model. Liking twice has no further effect, and liking a disliked model switches the reaction.
     /// </summary>
-    [HttpPost("{id:guid}/like")]
+    [HttpPost("{id}/like")]
     [ProducesResponseType(typeof(ModelReactionResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> LikeModel(Guid id, CancellationToken cancellationToken)
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> LikeModel(string id, CancellationToken cancellationToken)
     {
-        var outcome = await service.LikeAsync(id, User, cancellationToken);
+        if (!Guid.TryParse(id, out var modelId))
+        {
+            return BadRequest("Model id must be a GUID");
+        }
+
+        var outcome = await service.LikeAsync(modelId, User, cancellationToken);
         return MapOutcome(outcome);
     }
 

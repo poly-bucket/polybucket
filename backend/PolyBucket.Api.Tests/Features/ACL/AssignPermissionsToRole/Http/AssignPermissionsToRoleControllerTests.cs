@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PolyBucket.Api.Features.ACL.AssignPermissionsToRole.Domain;
@@ -43,7 +44,8 @@ public class AssignPermissionsToRoleControllerTests
         var result = await controller.AssignPermissionsToRole(Guid.NewGuid(), Request(), CancellationToken.None);
 
         // Assert
-        result.ShouldBeOfType<ForbidResult>();
+        var status = result.ShouldBeOfType<ObjectResult>();
+        status.StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
     }
 
     [Fact(DisplayName = "When permission assignment fails, AssignPermissionsToRole returns BadRequest.")]

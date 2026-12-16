@@ -119,18 +119,16 @@ public static class ApplicationBuilderExtensions
         app.UseRateLimiter();
 
         app.UseAuthentication();
+        app.UsePrivateSiteAccess();
+        app.UsePrivateSiteFilesAccess();
         app.UseAuthorization();
         app.UseImpersonationGuard();
-
-        app.UsePrivateSiteFilesAccess();
 
         app.UseStaticFiles(new StaticFileOptions
         {
             FileProvider = new PhysicalFileProvider(filesPath),
             RequestPath = "/files"
         });
-
-        app.UsePrivateSiteAccess();
         
         app.MapHealthChecks("/health");
         

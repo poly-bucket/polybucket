@@ -12,7 +12,8 @@ public class StreamModelFileController(IStreamModelFileService service) : Contro
     /// <summary>
     /// Stream a named file from a model; optionally records a download when requested.
     /// </summary>
-    [HttpGet("stream/model/{modelId:guid}/{fileName}")]
+    [HttpGet("stream/model/{modelId}/{fileName}")]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [AllowAnonymous]
     [ServiceFilter(typeof(RequireModelDownloadAuthorizationFilter))]
     [Produces("application/octet-stream", "application/json")]
@@ -21,20 +22,25 @@ public class StreamModelFileController(IStreamModelFileService service) : Contro
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> StreamModelFile(
-        Guid modelId,
+        string modelId,
         string fileName,
         [FromQuery] bool recordDownload = false,
         CancellationToken cancellationToken = default)
     {
+        if (!Guid.TryParse(modelId, out var modelGuid))
+        {
+            return BadRequest("Model id must be a GUID");
+        }
+
         try
         {
-            var result = await service.StreamAsync(modelId, fileName, recordDownload, HttpContext, User, cancellationToken);
+            var result = await service.StreamAsync(modelGuid, fileName, recordDownload, HttpContext, User, cancellationToken);
             return result.Status switch
             {
                 StreamModelFileStatus.ModelNotFound => NotFound("Model not found"),
                 StreamModelFileStatus.Unauthorized => Unauthorized("Sign in is required to download this file"),
                 StreamModelFileStatus.Disabled => StatusCode(403, "Model downloads are disabled on this site"),
-                StreamModelFileStatus.Forbidden => Forbid("You do not have permission to access this model"),
+                StreamModelFileStatus.Forbidden => StatusCode(StatusCodes.Status403Forbidden, "You do not have permission to access this model"),
                 StreamModelFileStatus.FileNotFound => NotFound($"File '{Uri.UnescapeDataString(fileName)}' not found. Available files: {result.AvailableFilesMessage}"),
                 StreamModelFileStatus.InvalidPath => StatusCode(500, "Invalid file path format"),
                 StreamModelFileStatus.StorageMissing => NotFound("File not found in storage"),

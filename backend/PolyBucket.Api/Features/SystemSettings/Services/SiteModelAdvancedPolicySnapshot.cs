@@ -12,7 +12,7 @@ public sealed record SiteModelAdvancedPolicySnapshot(
 {
     public static SiteModelAdvancedPolicySnapshot FailClosed { get; } = new(
         EnableModelImport: false,
-        EnableModelAnalytics: false,
+        EnableModelAnalytics: true,
         EnableModelReporting: false,
         RequireReportDetails: true,
         EnableModelRejection: false,

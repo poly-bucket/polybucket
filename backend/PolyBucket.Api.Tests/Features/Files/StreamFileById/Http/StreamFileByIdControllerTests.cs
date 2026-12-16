@@ -35,7 +35,7 @@ public class StreamFileByIdControllerTests
         Setup(new StreamFileByIdResult(StreamFileByIdStatus.NotFound, null, null, null));
 
         // Act
-        var result = await _controller.StreamFile(Guid.NewGuid(), CancellationToken.None);
+        var result = await _controller.StreamFile(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         var notFound = result.ShouldBeOfType<NotFoundObjectResult>();
@@ -50,7 +50,7 @@ public class StreamFileByIdControllerTests
         Setup(new StreamFileByIdResult(StreamFileByIdStatus.Unauthorized, null, null, null));
 
         // Act
-        var result = await _controller.StreamFile(Guid.NewGuid(), CancellationToken.None);
+        var result = await _controller.StreamFile(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         var unauthorized = result.ShouldBeOfType<UnauthorizedObjectResult>();
@@ -65,7 +65,7 @@ public class StreamFileByIdControllerTests
         Setup(new StreamFileByIdResult(StreamFileByIdStatus.Disabled, null, null, null));
 
         // Act
-        var result = await _controller.StreamFile(Guid.NewGuid(), CancellationToken.None);
+        var result = await _controller.StreamFile(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         var status = result.ShouldBeOfType<ObjectResult>();
@@ -80,10 +80,12 @@ public class StreamFileByIdControllerTests
         Setup(new StreamFileByIdResult(StreamFileByIdStatus.Forbidden, null, null, null));
 
         // Act
-        var result = await _controller.StreamFile(Guid.NewGuid(), CancellationToken.None);
+        var result = await _controller.StreamFile(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
-        result.ShouldBeOfType<ForbidResult>();
+        var status = result.ShouldBeOfType<ObjectResult>();
+        status.StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
+        status.Value.ShouldBe("You do not have permission to access this file");
     }
 
     [Fact(DisplayName = "When the service returns StorageMissing, the controller returns 404 and the storage message.")]
@@ -93,7 +95,7 @@ public class StreamFileByIdControllerTests
         Setup(new StreamFileByIdResult(StreamFileByIdStatus.StorageMissing, null, null, null));
 
         // Act
-        var result = await _controller.StreamFile(Guid.NewGuid(), CancellationToken.None);
+        var result = await _controller.StreamFile(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         var notFound = result.ShouldBeOfType<NotFoundObjectResult>();
@@ -109,7 +111,7 @@ public class StreamFileByIdControllerTests
         Setup(new StreamFileByIdResult(StreamFileByIdStatus.Success, stream, "widget.stl", "model/stl"));
 
         // Act
-        var result = await _controller.StreamFile(Guid.NewGuid(), CancellationToken.None);
+        var result = await _controller.StreamFile(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         var file = result.ShouldBeOfType<FileStreamResult>();
@@ -126,7 +128,7 @@ public class StreamFileByIdControllerTests
         Setup(new StreamFileByIdResult(StreamFileByIdStatus.Success, new MemoryStream([1]), "widget.stl", null));
 
         // Act
-        var result = await _controller.StreamFile(Guid.NewGuid(), CancellationToken.None);
+        var result = await _controller.StreamFile(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         var file = result.ShouldBeOfType<FileStreamResult>();
@@ -140,7 +142,7 @@ public class StreamFileByIdControllerTests
         Setup(new StreamFileByIdResult(StreamFileByIdStatus.Success, null, "widget.stl", "model/stl"));
 
         // Act
-        var result = await _controller.StreamFile(Guid.NewGuid(), CancellationToken.None);
+        var result = await _controller.StreamFile(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         AssertServerError(result);
@@ -153,7 +155,7 @@ public class StreamFileByIdControllerTests
         Setup(new StreamFileByIdResult(StreamFileByIdStatus.Error, null, null, null));
 
         // Act
-        var result = await _controller.StreamFile(Guid.NewGuid(), CancellationToken.None);
+        var result = await _controller.StreamFile(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         AssertServerError(result);
@@ -168,7 +170,7 @@ public class StreamFileByIdControllerTests
             .ThrowsAsync(new InvalidOperationException("boom"));
 
         // Act
-        var result = await _controller.StreamFile(Guid.NewGuid(), CancellationToken.None);
+        var result = await _controller.StreamFile(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         AssertServerError(result);

@@ -125,8 +125,9 @@ namespace PolyBucket.Api.Tests
 
                 if (userRole != null)
                 {
-                    // Assign all permissions to User role for testing
-                    var userPermissions = allPermissions.Select(p => new RolePermission
+                    var userPermissions = allPermissions
+                        .Where(p => p.Name != PermissionConstants.PLUGIN_MANAGE && p.Name != PermissionConstants.PLUGIN_CONFIGURE)
+                        .Select(p => new RolePermission
                     {
                         RoleId = userRole.Id,
                         PermissionId = p.Id,
@@ -174,7 +175,9 @@ namespace PolyBucket.Api.Tests
                     !p.Name.Contains(".any", StringComparison.OrdinalIgnoreCase)
                     && !p.Name.StartsWith("admin.", StringComparison.OrdinalIgnoreCase)
                     && !p.Name.StartsWith("moderation.", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(p.Name, PermissionConstants.MODEL_VIEW_PRIVATE, StringComparison.OrdinalIgnoreCase)).ToList();
+                    && !string.Equals(p.Name, PermissionConstants.MODEL_VIEW_PRIVATE, StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(p.Name, PermissionConstants.PLUGIN_MANAGE, StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(p.Name, PermissionConstants.PLUGIN_CONFIGURE, StringComparison.OrdinalIgnoreCase)).ToList();
 
                 var userPermissions = userScopedPermissions.Select(p => new RolePermission
                 {

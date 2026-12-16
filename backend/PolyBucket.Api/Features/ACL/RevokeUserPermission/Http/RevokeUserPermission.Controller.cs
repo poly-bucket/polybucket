@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Common.Http;
 using PolyBucket.Api.Features.ACL.Authorization;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.RevokeUserPermission.Domain;
@@ -32,7 +33,7 @@ public class RevokeUserPermissionController(IRevokeUserPermissionService service
         return outcome switch
         {
             RevokeUserPermissionOutcome.Unauthorized => Unauthorized(),
-            RevokeUserPermissionOutcome.Forbidden => Forbid(error),
+            RevokeUserPermissionOutcome.Forbidden => ForbiddenObjectResult.FromMessage(error),
             RevokeUserPermissionOutcome.Invalid => BadRequest(error),
             _ => Ok(new { message = "Permission revoked successfully" })
         };

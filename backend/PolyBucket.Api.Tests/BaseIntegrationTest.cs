@@ -124,7 +124,8 @@ namespace PolyBucket.Api.Tests
                         RequireModeratorApproval = false,
                         RequireModelApproval = false,
                         EnableModelComments = true,
-                        EnableModelCollections = true
+                        EnableModelCollections = true,
+                        EnableModelAnalytics = true
                     });
                     await ctx.SaveChangesAsync();
                 }
@@ -132,6 +133,7 @@ namespace PolyBucket.Api.Tests
                 var services = _serviceScope!.ServiceProvider;
                 services.GetService<IStorageSettingsResolver>()?.Invalidate();
                 services.GetService<ISiteModelFeaturePolicy>()?.Invalidate();
+                services.GetService<ISiteModelAdvancedPolicy>()?.Invalidate();
                 services.GetService<IModelMetadataPolicy>()?.Invalidate();
                 services.GetService<ISitePrivacyState>()?.Invalidate();
                 services.GetService<ISiteModelUploadPolicy>()?.Invalidate();
@@ -159,6 +161,7 @@ namespace PolyBucket.Api.Tests
                 PasswordHash = "seed",
                 Salt = "seed",
                 RoleId = adminRole.Id,
+                CanLogin = false,
                 EmailVerifiedAt = DateTime.UtcNow,
                 HasCompletedFirstTimeSetup = true,
                 CreatedAt = DateTime.UtcNow,

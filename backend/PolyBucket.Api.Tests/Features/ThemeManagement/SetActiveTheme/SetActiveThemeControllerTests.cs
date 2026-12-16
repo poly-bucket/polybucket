@@ -26,7 +26,7 @@ public class SetActiveThemeControllerTests
         _service.Setup(service => service.SetActiveThemeAsync(15, token)).ReturnsAsync(response);
 
         // Act
-        var result = await _controller.SetActiveTheme(15, token);
+        var result = await _controller.SetActiveTheme("15", token);
 
         // Assert
         var ok = result.Result.ShouldBeOfType<OkObjectResult>();
@@ -44,7 +44,7 @@ public class SetActiveThemeControllerTests
         _service.Setup(service => service.SetActiveThemeAsync(15, token)).ReturnsAsync(response);
 
         // Act
-        var result = await _controller.SetActiveTheme(15, token);
+        var result = await _controller.SetActiveTheme("15", token);
 
         // Assert
         var badRequest = result.Result.ShouldBeOfType<BadRequestObjectResult>();

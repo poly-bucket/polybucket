@@ -22,7 +22,7 @@ public class SearchController(ISearchService searchService) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SearchResponse>> Search(
-        [FromQuery] string query,
+        [FromQuery] string? query,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] SearchType type = SearchType.All,

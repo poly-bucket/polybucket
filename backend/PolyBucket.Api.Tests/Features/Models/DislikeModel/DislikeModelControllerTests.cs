@@ -27,7 +27,7 @@ public class DislikeModelControllerTests
             .ReturnsAsync(new ModelReactionOutcome(ModelReactionChange.Applied, 0, 1, ModelReactionType.Dislike));
         var controller = new DislikeModelController(_service.Object).WithUser(_userId);
 
-        var result = await controller.DislikeModel(modelId, CancellationToken.None);
+        var result = await controller.DislikeModel(modelId.ToString(), CancellationToken.None);
 
         var body = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<ModelReactionResponse>();
         body.Dislikes.ShouldBe(1);
@@ -41,7 +41,7 @@ public class DislikeModelControllerTests
             .ReturnsAsync(ModelReactionOutcome.NotFound);
         var controller = new DislikeModelController(_service.Object).WithUser(_userId);
 
-        var result = await controller.DislikeModel(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.DislikeModel(Guid.NewGuid().ToString(), CancellationToken.None);
 
         result.ShouldBeOfType<NotFoundResult>();
     }
@@ -55,7 +55,7 @@ public class DislikeModelControllerTests
         var controller = new DislikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.DislikeModel(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.DislikeModel(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<ForbidResult>();
@@ -71,7 +71,7 @@ public class DislikeModelControllerTests
         var controller = new DislikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.DislikeModel(modelId, CancellationToken.None);
+        var result = await controller.DislikeModel(modelId.ToString(), CancellationToken.None);
 
         // Assert
         var body = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<ModelReactionResponse>();
@@ -90,7 +90,7 @@ public class DislikeModelControllerTests
         var controller = new DislikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.DislikeModel(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.DislikeModel(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<ForbidResult>();
@@ -105,7 +105,7 @@ public class DislikeModelControllerTests
         var controller = new DislikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.DislikeModel(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.DislikeModel(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();

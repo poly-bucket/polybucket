@@ -19,6 +19,11 @@ public static class PrivateSiteAccessEvaluator
 
     public static bool IsAllowlisted(PathString path)
     {
+        if (path.StartsWithSegments("/api/SystemSetup/site-settings", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         foreach (var prefix in AllowlistedPrefixes)
         {
             if (path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase))

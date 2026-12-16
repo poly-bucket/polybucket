@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Common.Http;
 using PolyBucket.Api.Features.ACL.Authorization;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.GrantUserPermission.Domain;
@@ -32,7 +33,7 @@ public class GrantUserPermissionController(IGrantUserPermissionService service) 
         return outcome switch
         {
             GrantUserPermissionOutcome.Unauthorized => Unauthorized(),
-            GrantUserPermissionOutcome.Forbidden => Forbid(error),
+            GrantUserPermissionOutcome.Forbidden => ForbiddenObjectResult.FromMessage(error),
             GrantUserPermissionOutcome.Invalid => BadRequest(error),
             _ => Ok(new { message = "Permission granted successfully" })
         };

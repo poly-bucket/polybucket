@@ -13,12 +13,17 @@ public class SetActiveThemeController(ISetActiveThemeService service) : Controll
     /// <summary>
     /// Set a theme as active.
     /// </summary>
-    [HttpPost("themes/{themeId:int}/activate")]
+    [HttpPost("themes/{themeId}/activate")]
     [ProducesResponseType(typeof(SetActiveThemeResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<SetActiveThemeResponse>> SetActiveTheme(int themeId, CancellationToken cancellationToken)
+    public async Task<ActionResult<SetActiveThemeResponse>> SetActiveTheme(string themeId, CancellationToken cancellationToken)
     {
-        var result = await service.SetActiveThemeAsync(themeId, cancellationToken);
+        if (!int.TryParse(themeId, out var themeIdValue))
+        {
+            return BadRequest("Theme id must be an integer");
+        }
+
+        var result = await service.SetActiveThemeAsync(themeIdValue, cancellationToken);
         return result.Success ? Ok(result) : BadRequest(result);
     }
 }

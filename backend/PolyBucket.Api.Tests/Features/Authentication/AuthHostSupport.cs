@@ -102,9 +102,10 @@ internal static class AuthHostSupport
     public static async Task AssignPrimaryRoleAsync(PolyBucketDbContext db, Guid userId, Role role)
     {
         var user = await db.Users.Include(item => item.UserRoles).FirstAsync(item => item.Id == userId);
-        user.RoleId = role.Id;
         user.UserRoles.Clear();
-        user.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = role.Id });
+        user.Role = role;
+        user.RoleId = role.Id;
+        user.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = role.Id, Role = role });
         await db.SaveChangesAsync();
     }
 

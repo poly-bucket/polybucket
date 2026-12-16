@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Common.Http;
 using PolyBucket.Api.Features.ACL.Authorization;
 using PolyBucket.Api.Features.ACL.DeleteRole.Domain;
 using PolyBucket.Api.Features.ACL.Domain;
@@ -33,7 +34,7 @@ public class DeleteRoleController(IDeleteRoleService service) : ControllerBase
         return outcome switch
         {
             DeleteRoleOutcome.Unauthorized => Unauthorized(),
-            DeleteRoleOutcome.Forbidden => Forbid(error),
+            DeleteRoleOutcome.Forbidden => ForbiddenObjectResult.FromMessage(error),
             DeleteRoleOutcome.NotFound => NotFound(error),
             DeleteRoleOutcome.Invalid => BadRequest(error),
             _ => NoContent()

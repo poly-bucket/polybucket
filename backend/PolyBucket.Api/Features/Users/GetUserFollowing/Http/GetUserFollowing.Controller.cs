@@ -100,12 +100,12 @@ public class GetUserFollowingController(
 
     private void PopulateRequesterContext(GetUserFollowingQuery query)
     {
-        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var userIdClaim = User?.FindFirstValue(ClaimTypes.NameIdentifier);
         if (Guid.TryParse(userIdClaim, out var userId))
         {
             query.RequestingUserId = userId;
         }
 
-        query.IsRequestingUserAdmin = User.IsInRole("Admin");
+        query.IsRequestingUserAdmin = User?.IsInRole("Admin") == true;
     }
 }

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -72,7 +73,8 @@ public class UpdateUserProfileIntegrationTests : BaseIntegrationTest
         stored.PasswordHash.ShouldBe(user.PasswordHash);
         var profile = await client.GetAsync($"/api/users/profile/by-username/{user.Username}");
         var body = await profile.Content.ReadAsStringAsync();
-        body.ShouldContain("\"isProfilePublic\":false");
+        using var document = JsonDocument.Parse(body);
+        document.RootElement.GetProperty("isProfilePublic").GetBoolean().ShouldBeFalse();
         body.ShouldContain("https://example.test");
         body.ShouldNotContain(user.PasswordHash);
     }

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Common.Http;
 using PolyBucket.Api.Features.ACL.Authorization;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.RemovePermissionsFromRole.Domain;
@@ -33,7 +34,7 @@ public class RemovePermissionsFromRoleController(IRemovePermissionsFromRoleServi
         return outcome switch
         {
             RemovePermissionsFromRoleOutcome.Unauthorized => Unauthorized(),
-            RemovePermissionsFromRoleOutcome.Forbidden => Forbid(error),
+            RemovePermissionsFromRoleOutcome.Forbidden => ForbiddenObjectResult.FromMessage(error),
             RemovePermissionsFromRoleOutcome.Invalid => BadRequest(error),
             _ => Ok(new { message = "Permissions removed successfully" })
         };

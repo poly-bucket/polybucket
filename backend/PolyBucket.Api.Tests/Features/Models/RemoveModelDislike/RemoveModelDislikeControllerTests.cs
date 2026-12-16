@@ -29,7 +29,7 @@ public class RemoveModelDislikeControllerTests
         var controller = new RemoveModelDislikeController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.RemoveDislike(modelId, CancellationToken.None);
+        var result = await controller.RemoveDislike(modelId.ToString(), CancellationToken.None);
 
         // Assert
         var body = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<ModelReactionResponse>();
@@ -49,7 +49,7 @@ public class RemoveModelDislikeControllerTests
         var controller = new RemoveModelDislikeController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.RemoveDislike(modelId, CancellationToken.None);
+        var result = await controller.RemoveDislike(modelId.ToString(), CancellationToken.None);
 
         // Assert
         var body = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<ModelReactionResponse>();
@@ -68,7 +68,7 @@ public class RemoveModelDislikeControllerTests
         var controller = new RemoveModelDislikeController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.RemoveDislike(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.RemoveDislike(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<NotFoundResult>();
@@ -83,7 +83,7 @@ public class RemoveModelDislikeControllerTests
         var controller = new RemoveModelDislikeController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.RemoveDislike(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.RemoveDislike(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<ForbidResult>();

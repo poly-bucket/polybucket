@@ -14,7 +14,7 @@ public class UpdateMarketplaceBaseUrlService(IUpdateMarketplaceBaseUrlRepository
         if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
         {
-            return new UpdateMarketplaceBaseUrlResult { IsValid = false, ErrorMessage = "Base URL must use http or https" };
+            return new UpdateMarketplaceBaseUrlResult { IsValid = false, ErrorMessage = "Base URL must be an absolute URL that uses http or https" };
         }
 
         var normalized = uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');

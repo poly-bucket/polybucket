@@ -84,7 +84,9 @@ public class StreamModelFileControllerTests
         var result = await Stream();
 
         // Assert
-        result.ShouldBeOfType<ForbidResult>();
+        var status = result.ShouldBeOfType<ObjectResult>();
+        status.StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
+        status.Value.ShouldBe("You do not have permission to access this model");
     }
 
     [Fact(DisplayName = "When the service returns FileNotFound, the controller returns 404 with the unescaped name and available files.")]
@@ -94,7 +96,7 @@ public class StreamModelFileControllerTests
         Setup(Result(StreamModelFileStatus.FileNotFound, available: "a.stl, b.stl"));
 
         // Act
-        var result = await _controller.StreamModelFile(Guid.NewGuid(), "my%20file.stl", false, CancellationToken.None);
+        var result = await _controller.StreamModelFile(Guid.NewGuid().ToString(), "my%20file.stl", false, CancellationToken.None);
 
         // Assert
         var notFound = result.ShouldBeOfType<NotFoundObjectResult>();
@@ -189,7 +191,7 @@ public class StreamModelFileControllerTests
         Setup(Result(StreamModelFileStatus.Success, new MemoryStream([1]), "part.stl", "model/stl"));
 
         // Act
-        await _controller.StreamModelFile(modelId, "part.stl", true, CancellationToken.None);
+        await _controller.StreamModelFile(modelId.ToString(), "part.stl", true, CancellationToken.None);
 
         // Assert
         _service.Verify(service => service.StreamAsync(
@@ -236,7 +238,7 @@ public class StreamModelFileControllerTests
     }
 
     private Task<IActionResult> Stream() =>
-        _controller.StreamModelFile(Guid.NewGuid(), "part.stl", false, CancellationToken.None);
+        _controller.StreamModelFile(Guid.NewGuid().ToString(), "part.stl", false, CancellationToken.None);
 
     private void Setup(StreamModelFileResult outcome)
     {

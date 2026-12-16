@@ -7,6 +7,6 @@ public class GetFontAwesomeProEnabledService(IGetFontAwesomeProEnabledRepository
     public async Task<bool> IsFontAwesomeProEnabledAsync(CancellationToken cancellationToken = default)
     {
         var settings = await repository.GetSettingsAsync(cancellationToken);
-        return settings is { IsProEnabled: true, IsLicenseValid: true };
+        return settings?.IsProEnabled == true;
     }
 }

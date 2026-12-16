@@ -62,8 +62,7 @@ public class EmailSettingsResolver(
 
         var disableEmailSubsystem = await context.SystemSetups
             .AsNoTracking()
-            .Select(s => (bool?)s.DisableEmailSettings)
-            .FirstOrDefaultAsync(cancellationToken) ?? false;
+            .AnyAsync(s => s.DisableEmailSettings, cancellationToken);
 
         if (disableEmailSubsystem)
         {

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Common.Http;
 using PolyBucket.Api.Features.ACL.AssignPermissionsToRole.Domain;
 using PolyBucket.Api.Features.ACL.Authorization;
 using PolyBucket.Api.Features.ACL.Domain;
@@ -33,7 +34,7 @@ public class AssignPermissionsToRoleController(IAssignPermissionsToRoleService s
         return outcome switch
         {
             AssignPermissionsToRoleOutcome.Unauthorized => Unauthorized(),
-            AssignPermissionsToRoleOutcome.Forbidden => Forbid(error),
+            AssignPermissionsToRoleOutcome.Forbidden => ForbiddenObjectResult.FromMessage(error),
             AssignPermissionsToRoleOutcome.Invalid => BadRequest(error),
             _ => Ok(new { message = "Permissions assigned successfully" })
         };

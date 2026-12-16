@@ -183,6 +183,12 @@ namespace PolyBucket.Api.Features.ACL.Services
                 return true;
             }
 
+            if (!UserRoleMembership.IsAdminRole(targetRole)
+                && await HasPermissionAsync(userId, PermissionConstants.ADMIN_MANAGE_USERS))
+            {
+                return true;
+            }
+
             var actorRoles = await GetMembershipRolesAsync(userId);
             var highestPriority = actorRoles.Count == 0 ? (int?)null : actorRoles.Max(role => role.Priority);
             if (highestPriority.HasValue && highestPriority.Value > targetRole.Priority)

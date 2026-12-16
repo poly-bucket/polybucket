@@ -25,7 +25,7 @@ public class LikeModelControllerTests
             .ReturnsAsync(new ModelReactionOutcome(ModelReactionChange.Applied, 1, 0, ModelReactionType.Like));
         var controller = new LikeModelController(_service.Object).WithUser(_userId);
 
-        var result = await controller.LikeModel(modelId, CancellationToken.None);
+        var result = await controller.LikeModel(modelId.ToString(), CancellationToken.None);
 
         var body = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<ModelReactionResponse>();
         body.Likes.ShouldBe(1);
@@ -40,7 +40,7 @@ public class LikeModelControllerTests
             .ReturnsAsync(ModelReactionOutcome.Forbidden);
         var controller = new LikeModelController(_service.Object).WithUser(_userId);
 
-        var result = await controller.LikeModel(modelId, CancellationToken.None);
+        var result = await controller.LikeModel(modelId.ToString(), CancellationToken.None);
 
         result.ShouldBeOfType<ForbidResult>();
     }
@@ -54,7 +54,7 @@ public class LikeModelControllerTests
         var controller = new LikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.LikeModel(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.LikeModel(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<NotFoundResult>();
@@ -70,7 +70,7 @@ public class LikeModelControllerTests
         var controller = new LikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.LikeModel(modelId, CancellationToken.None);
+        var result = await controller.LikeModel(modelId.ToString(), CancellationToken.None);
 
         // Assert
         var body = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<ModelReactionResponse>();
@@ -89,7 +89,7 @@ public class LikeModelControllerTests
         var controller = new LikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.LikeModel(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.LikeModel(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<ForbidResult>();
@@ -104,7 +104,7 @@ public class LikeModelControllerTests
         var controller = new LikeModelController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.LikeModel(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.LikeModel(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();

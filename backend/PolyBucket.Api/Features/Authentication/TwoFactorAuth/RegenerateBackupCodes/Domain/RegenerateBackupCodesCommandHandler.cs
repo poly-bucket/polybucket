@@ -34,11 +34,16 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.RegenerateBackupC
         {
             _logger.LogInformation("Regenerating backup codes for user {UserId}", command.UserId);
 
-            await using var transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+            await using var transaction = _dbContext.Database.IsRelational()
+                ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
+                : null;
 
             try
             {
-                await _regenerateBackupCodesRepository.LockByUserIdAsync(command.UserId, cancellationToken);
+                if (_dbContext.Database.IsRelational())
+                {
+                    await _regenerateBackupCodesRepository.LockByUserIdAsync(command.UserId, cancellationToken);
+                }
 
                 var twoFactorAuth = await _regenerateBackupCodesRepository.GetByUserIdAsync(command.UserId);
                 if (twoFactorAuth is null)
@@ -59,7 +64,10 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.RegenerateBackupC
                 twoFactorAuth.Version++;
                 await _regenerateBackupCodesRepository.SaveChangesAsync();
 
-                await transaction.CommitAsync(cancellationToken);
+                if (transaction != null)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                }
 
                 _logger.LogInformation("RegenerateBackupCodesCommandHandler.Handle: Backup codes regenerated successfully for user {UserId}", command.UserId);
 
@@ -97,8 +105,13 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.RegenerateBackupC
             return false;
         }
 
-        private async Task RollbackQuietlyAsync(IDbContextTransaction transaction, Guid userId, CancellationToken cancellationToken)
+        private async Task RollbackQuietlyAsync(IDbContextTransaction? transaction, Guid userId, CancellationToken cancellationToken)
         {
+            if (transaction == null)
+            {
+                return;
+            }
+
             try
             {
                 await transaction.RollbackAsync(cancellationToken);

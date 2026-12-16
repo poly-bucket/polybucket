@@ -11,11 +11,17 @@ namespace PolyBucket.Api.Features.Models.RemoveModelDislike.Http;
 [Route("api/models")]
 public class RemoveModelDislikeController(IRemoveModelDislikeService service) : ControllerBase
 {
-    [HttpDelete("{id:guid}/dislike")]
+    [HttpDelete("{id}/dislike")]
     [ProducesResponseType(typeof(ModelReactionResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> RemoveDislike(Guid id, CancellationToken cancellationToken)
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> RemoveDislike(string id, CancellationToken cancellationToken)
     {
-        var outcome = await service.RemoveDislikeAsync(id, User, cancellationToken);
+        if (!Guid.TryParse(id, out var modelId))
+        {
+            return BadRequest("Model id must be a GUID");
+        }
+
+        var outcome = await service.RemoveDislikeAsync(modelId, User, cancellationToken);
         return outcome.Change switch
         {
             ModelReactionChange.NotFound => NotFound(),

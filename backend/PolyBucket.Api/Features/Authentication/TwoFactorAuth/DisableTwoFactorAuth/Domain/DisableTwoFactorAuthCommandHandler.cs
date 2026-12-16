@@ -36,7 +36,9 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.DisableTwoFactorA
         {
             _logger.LogInformation("Disabling 2FA for user {UserId}", command.UserId);
 
-            await using var transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            await using var transaction = _dbContext.Database.IsRelational()
+                ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+                : null;
 
             try
             {
@@ -58,7 +60,10 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.DisableTwoFactorA
                     twoFactorAuth.Version++;
                     await _disableTwoFactorAuthRepository.UpdateAsync(twoFactorAuth);
 
-                    await transaction.CommitAsync(cancellationToken);
+                    if (transaction != null)
+                    {
+                        await transaction.CommitAsync(cancellationToken);
+                    }
 
                     var user = await _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == command.UserId, cancellationToken);
                     if (user != null)
@@ -75,7 +80,10 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.DisableTwoFactorA
                     };
                 }
 
-                await transaction.RollbackAsync(cancellationToken);
+                if (transaction != null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                }
 
                 _logger.LogWarning("Failed to disable 2FA for user {UserId}", command.UserId);
 
@@ -87,13 +95,19 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.DisableTwoFactorA
             }
             catch (DbUpdateConcurrencyException ex)
             {
-                await transaction.RollbackAsync(cancellationToken);
+                if (transaction != null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                }
                 _logger.LogWarning(ex, "DisableTwoFactorAuthCommandHandler.Handle: Concurrent modification detected for user {UserId}", command.UserId);
                 throw new InvalidOperationException("The 2FA configuration was modified by another operation. Please try again.");
             }
             catch (DbUpdateException ex) when (IsPostgresSerializationFailure(ex))
             {
-                await transaction.RollbackAsync(cancellationToken);
+                if (transaction != null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                }
                 _logger.LogWarning(ex, "DisableTwoFactorAuthCommandHandler.Handle: Serialization conflict for user {UserId}", command.UserId);
                 throw new InvalidOperationException("The 2FA configuration was modified by another operation. Please try again.");
             }

@@ -24,7 +24,7 @@ namespace PolyBucket.Api.Features.Categories.DeleteAllCategories.Domain
             CancellationToken cancellationToken)
         {
             var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
+            if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId) || userId == Guid.Empty)
             {
                 throw new UnauthorizedAccessException("User not authenticated");
             }

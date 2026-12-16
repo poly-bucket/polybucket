@@ -29,6 +29,11 @@ public class CreateRoleController(ICreateRoleService service) : ControllerBase
             return Unauthorized();
         }
 
+        if ((request.Priority < 1 || request.Priority > 999) && !request.ParentRoleId.HasValue)
+        {
+            return BadRequest("Priority must be between 1 and 999");
+        }
+
         var (outcome, role, error) = await service.CreateRoleAsync(userId, request, cancellationToken);
         return outcome switch
         {

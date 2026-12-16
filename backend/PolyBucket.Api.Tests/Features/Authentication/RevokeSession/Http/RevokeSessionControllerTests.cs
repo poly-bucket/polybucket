@@ -27,7 +27,7 @@ public class RevokeSessionControllerTests
         var controller = new RevokeSessionController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.RevokeSession(sessionId, CancellationToken.None);
+        var result = await controller.RevokeSession(sessionId.ToString(), CancellationToken.None);
 
         // Assert
         result.Result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<RevokeSessionResponse>().Success.ShouldBeTrue();
@@ -44,7 +44,7 @@ public class RevokeSessionControllerTests
         var controller = new RevokeSessionController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.RevokeSession(sessionId, CancellationToken.None);
+        var result = await controller.RevokeSession(sessionId.ToString(), CancellationToken.None);
 
         // Assert
         result.Result.ShouldBeOfType<NotFoundObjectResult>();
@@ -56,7 +56,7 @@ public class RevokeSessionControllerTests
         // Act
         var result = await new RevokeSessionController(_service.Object)
             .WithUser(null)
-            .RevokeSession(Guid.NewGuid(), CancellationToken.None);
+            .RevokeSession(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.Result.ShouldBeOfType<UnauthorizedObjectResult>();

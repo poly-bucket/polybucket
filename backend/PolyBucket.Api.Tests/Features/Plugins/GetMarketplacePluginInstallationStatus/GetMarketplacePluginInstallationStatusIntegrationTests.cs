@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Net;
+using System.Text.Json;
 using System.Net.Http.Json;
 using Shouldly;
 using Xunit;
@@ -39,7 +40,8 @@ public class GetMarketplacePluginInstallationStatusIntegrationTests : PluginsInt
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync()).ShouldContain("\"isInstalled\":false");
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        document.RootElement.GetProperty("isInstalled").GetBoolean().ShouldBeFalse();
     }
 
     [Fact(DisplayName = "When the site is private, anonymous GET marketplace status returns Unauthorized with the site access marker.")]

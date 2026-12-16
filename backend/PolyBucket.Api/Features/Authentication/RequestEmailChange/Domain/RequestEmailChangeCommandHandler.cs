@@ -33,18 +33,18 @@ namespace PolyBucket.Api.Features.Authentication.RequestEmailChange.Domain
 
         public async Task Handle(RequestEmailChangeCommand command, CancellationToken cancellationToken)
         {
-            var settings = await _emailSettingsResolver.GetEffectiveSettingsAsync(cancellationToken);
-            if (!settings.CanDeliver || !settings.HasPublicBaseUrl)
-            {
-                throw new InvalidOperationException(EmailUnavailableMessage);
-            }
-
             var user = await _requestEmailChangeRepository.GetUserForUpdateByIdAsync(command.UserId, cancellationToken)
                 ?? throw new UnauthorizedAccessException("User not found");
 
             if (!_passwordHasher.VerifyPassword(command.CurrentPassword, user.PasswordHash))
             {
                 throw new UnauthorizedAccessException(IncorrectPasswordMessage);
+            }
+
+            var settings = await _emailSettingsResolver.GetEffectiveSettingsAsync(cancellationToken);
+            if (!settings.CanDeliver || !settings.HasPublicBaseUrl)
+            {
+                throw new InvalidOperationException(EmailUnavailableMessage);
             }
 
             var newEmail = command.NewEmail.Trim();

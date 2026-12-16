@@ -16,7 +16,7 @@ using Microsoft.AspNetCore.Authorization;
             [ProducesResponseType(typeof(List<string>), StatusCodes.Status200OK)]
             [ProducesResponseType(StatusCodes.Status400BadRequest)]
             [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-            public async Task<ActionResult<List<string>>> GetSupportedExtensionsForType(string fileType, CancellationToken cancellationToken)
+            public async Task<ActionResult<List<string>>> GetSupportedExtensionsForType(string? fileType, CancellationToken cancellationToken)
             {
                 if (string.IsNullOrWhiteSpace(fileType))
                 {

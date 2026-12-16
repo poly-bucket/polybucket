@@ -14,11 +14,17 @@ public class UnlikeModelController(IUnlikeModelService service) : ControllerBase
     /// <summary>
     /// Removes the caller's like from a model.
     /// </summary>
-    [HttpDelete("{id:guid}/like")]
+    [HttpDelete("{id}/like")]
     [ProducesResponseType(typeof(ModelReactionResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UnlikeModel(Guid id, CancellationToken cancellationToken)
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UnlikeModel(string id, CancellationToken cancellationToken)
     {
-        var outcome = await service.UnlikeAsync(id, User, cancellationToken);
+        if (!Guid.TryParse(id, out var modelId))
+        {
+            return BadRequest("Model id must be a GUID");
+        }
+
+        var outcome = await service.UnlikeAsync(modelId, User, cancellationToken);
         return outcome.Change switch
         {
             ModelReactionChange.NotFound => NotFound(),

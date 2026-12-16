@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Common.Http;
 using PolyBucket.Api.Features.ACL.Authorization;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.GetAllRoles.Http;
@@ -34,7 +35,7 @@ public class UpdateRoleController(IUpdateRoleService service) : ControllerBase
         return outcome switch
         {
             UpdateRoleOutcome.Unauthorized => Unauthorized(),
-            UpdateRoleOutcome.Forbidden => Forbid(error),
+            UpdateRoleOutcome.Forbidden => ForbiddenObjectResult.FromMessage(error),
             UpdateRoleOutcome.NotFound => NotFound(error),
             UpdateRoleOutcome.Invalid => BadRequest(error),
             _ => Ok(role)

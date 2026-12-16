@@ -12,7 +12,6 @@ public class CreateRoleRequest
     [StringLength(500)]
     public string Description { get; set; } = string.Empty;
 
-    [Range(1, 999)]
     public int Priority { get; set; } = 100;
 
     public bool IsSystemRole { get; set; }

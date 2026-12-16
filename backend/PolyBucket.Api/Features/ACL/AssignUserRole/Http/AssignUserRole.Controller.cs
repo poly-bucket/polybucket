@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Common.Http;
 using PolyBucket.Api.Features.ACL.AssignUserRole.Domain;
 using PolyBucket.Api.Features.ACL.Authorization;
 using PolyBucket.Api.Features.ACL.Domain;
@@ -32,7 +33,7 @@ public class AssignUserRoleController(IAssignUserRoleService service) : Controll
         return outcome switch
         {
             AssignUserRoleOutcome.Unauthorized => Unauthorized(),
-            AssignUserRoleOutcome.Forbidden => Forbid(error),
+            AssignUserRoleOutcome.Forbidden => ForbiddenObjectResult.FromMessage(error),
             AssignUserRoleOutcome.Invalid => BadRequest(error),
             _ => Ok(new { message = "Role assigned successfully" })
         };

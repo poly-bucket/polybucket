@@ -72,7 +72,9 @@ public class GetModelThumbnailIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        response.Headers.CacheControl!.ToString().ShouldBe("private, max-age=3600");
+        var cache = response.Headers.CacheControl!;
+        cache.Private.ShouldBeTrue();
+        cache.MaxAge.ShouldBe(TimeSpan.FromSeconds(3600));
     }
 
     [Fact(DisplayName = "When the file name is not the cover, the thumbnail endpoint returns NotFound.")]

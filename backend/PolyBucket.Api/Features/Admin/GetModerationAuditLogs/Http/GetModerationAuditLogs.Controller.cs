@@ -16,8 +16,10 @@ public class GetModerationAuditLogsController(IGetModerationAuditLogsService ser
     /// </summary>
     [HttpGet("audit-logs")]
     [ProducesResponseType(typeof(ModerationAuditResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ModerationAuditResponseDto>> GetAuditLogs(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -30,6 +32,16 @@ public class GetModerationAuditLogsController(IGetModerationAuditLogsService ser
         if (!Guid.TryParse(userIdClaim, out var currentUserId))
         {
             return Unauthorized();
+        }
+
+        if (page < 1)
+        {
+            return BadRequest(new { message = "Page must be greater than 0" });
+        }
+
+        if (pageSize < 1)
+        {
+            throw new Exception("Page size must be at least 1");
         }
 
         var query = new GetModerationAuditLogsQuery

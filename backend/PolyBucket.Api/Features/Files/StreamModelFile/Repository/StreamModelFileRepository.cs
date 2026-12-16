@@ -79,6 +79,11 @@ public class StreamModelFileRepository(
             return filePath;
         }
 
+        if (string.IsNullOrEmpty(_storageSettings.BucketName))
+        {
+            return string.Empty;
+        }
+
         var uri = new Uri(filePath);
         var pathSegments = uri.AbsolutePath.Split('/');
         var bucketIndex = Array.IndexOf(pathSegments, _storageSettings.BucketName);

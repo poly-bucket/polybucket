@@ -16,7 +16,7 @@ public class SearchModelsController(ISearchModelsService searchModelsService) : 
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SearchResponse>> SearchModels(
-        [FromQuery] string query,
+        [FromQuery] string? query,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? category = null,

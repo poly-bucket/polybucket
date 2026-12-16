@@ -1,4 +1,5 @@
 using System.Net;
+using PolyBucket.Api.Tests;
 using System.Net.Http.Json;
 using PolyBucket.Database.Entities.Authentication;
 using TwoFactorAuthEntity = PolyBucket.Database.Entities.Authentication.TwoFactorAuth;
@@ -68,9 +69,8 @@ public class TwoFactorAuthGuardIntegrationTests : BaseIntegrationTest
         };
         DbContext.TwoFactorAuths.Add(record);
         await DbContext.SaveChangesAsync();
-        var token = await GetAuthToken(user.Email, "TestPassword123!");
         var client = Factory.CreateClient();
-        AuthHostSupport.SetBearer(client, token);
+        AuthHostSupport.SetBearer(client, TestJwtTokens.Create(user.Id.ToString()));
 
         // Act
         var response = await client.GetAsync("/api/auth/2fa/status");

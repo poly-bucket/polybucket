@@ -198,23 +198,10 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
                     var systemSetup = await _context.SystemSetups.FirstOrDefaultAsync(cancellationToken);
                     if (systemSetup == null)
                     {
-                        systemSetup = new SystemSetup
-                        {
-                            Id = Guid.NewGuid(),
-                            IsFirstTimeSetup = true,
-                            IsAdminConfigured = false,
-                            IsSiteConfigured = false,
-                            IsStorageConfigured = false,
-                            IsEmailConfigured = false,
-                            IsModerationConfigured = false,
-                            CreatedAt = DateTime.UtcNow,
-                            UpdatedAt = DateTime.UtcNow,
-                        };
-                        _context.SystemSetups.Add(systemSetup);
-                        await _context.SaveChangesAsync(cancellationToken);
+                        requiresFirstTimeSetup = true;
+                        setupStep = "password";
                     }
-
-                    if (systemSetup.IsFirstTimeSetup)
+                    else if (systemSetup.IsFirstTimeSetup)
                     {
                         requiresFirstTimeSetup = true;
 

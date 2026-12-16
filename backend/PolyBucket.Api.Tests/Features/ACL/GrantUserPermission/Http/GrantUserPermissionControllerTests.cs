@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PolyBucket.Api.Features.ACL.GrantUserPermission.Domain;
@@ -42,7 +43,8 @@ public class GrantUserPermissionControllerTests
         var result = await controller.GrantUserPermission(Guid.NewGuid(), Request(), CancellationToken.None);
 
         // Assert
-        result.ShouldBeOfType<ForbidResult>();
+        var status = result.ShouldBeOfType<ObjectResult>();
+        status.StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
     }
 
     [Fact(DisplayName = "When the grant fails, GrantUserPermission returns BadRequest.")]

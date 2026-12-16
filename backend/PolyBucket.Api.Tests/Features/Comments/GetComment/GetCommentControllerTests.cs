@@ -26,7 +26,7 @@ public class GetCommentControllerTests
         var controller = new GetCommentController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.GetComment(response.Id, CancellationToken.None);
+        var result = await controller.GetComment(response.Id.ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<OkObjectResult>();
@@ -41,7 +41,7 @@ public class GetCommentControllerTests
         var controller = new GetCommentController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.GetComment(Guid.NewGuid(), CancellationToken.None);
+        var result = await controller.GetComment(Guid.NewGuid().ToString(), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<NotFoundResult>();

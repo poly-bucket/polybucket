@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Collections.Generic;
 using System.Net;
+using System.Text.Json;
 using System.Net.Http.Json;
 using Shouldly;
 using Xunit;
@@ -54,6 +55,7 @@ public class ValidateMetadataIntegrationTests : PluginsIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync()).ShouldContain("\"isValid\":true");
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        document.RootElement.GetProperty("isValid").GetBoolean().ShouldBeTrue();
     }
 }

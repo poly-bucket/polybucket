@@ -34,6 +34,11 @@ namespace PolyBucket.Api.Features.Collections.DeleteAllCollections.Domain
                 throw new UnauthorizedAccessException("Admin password is required");
             }
 
+            if (!string.IsNullOrWhiteSpace(request.AdminPassword))
+            {
+                request.AdminPassword = request.AdminPassword.Trim();
+            }
+
             if (!await _permissionService.HasPermissionAsync(userId, PermissionConstants.COLLECTION_DELETE_ANY))
             {
                 throw new UnauthorizedAccessException("User lacks permission to delete any collection");

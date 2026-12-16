@@ -4,7 +4,7 @@ namespace PolyBucket.Api.Features.Collections.DeleteAllCollections.Domain
 {
     public class DeleteAllCollectionsRequest
     {
-        [Required]
+        [Required(AllowEmptyStrings = true)]
         [StringLength(100, MinimumLength = 1)]
         public string AdminPassword { get; set; } = string.Empty;
     }

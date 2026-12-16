@@ -15,8 +15,8 @@ public class GetRolePermissionsCatalogService(IPermissionService permissionServi
                 Category = RolePermissionCatalogFormatter.GetCategory(p.Name),
                 Description = RolePermissionCatalogFormatter.GetDescription(p.Name)
             })
-            .OrderBy(p => p.Category)
-            .ThenBy(p => p.Name)
+            .OrderBy(p => p.Category, StringComparer.Ordinal)
+            .ThenBy(p => p.Name, StringComparer.Ordinal)
             .ToList();
     }
 }

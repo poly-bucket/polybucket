@@ -63,6 +63,16 @@ public class GetUserPermissionCatalogService : IGetUserPermissionCatalogService
             });
         }
 
-        return permissions.OrderBy(p => p.Category).ThenBy(p => p.Name).ToList();
+        permissions.Add(new PermissionCatalogItemDto
+        {
+            Name = PermissionConstants.Categories.ADMINISTRATION,
+            Category = "Other",
+            Description = UserPermissionCatalogFormatter.GetDescription(PermissionConstants.Categories.ADMINISTRATION)
+        });
+
+        return permissions
+            .OrderBy(p => p.Category, StringComparer.Ordinal)
+            .ThenBy(p => p.Name, StringComparer.Ordinal)
+            .ToList();
     }
 }

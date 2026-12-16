@@ -31,7 +31,7 @@ public class EmailSettingsDto
         return new EmailSettingsDto
         {
             Enabled = settings.IsEnabled,
-            Transport = settings.Transport,
+            Transport = settings.IsEnabled ? settings.Transport : EmailTransportKind.Disabled,
             SmtpHost = settings.SmtpHost,
             SmtpPort = settings.SmtpPort,
             SmtpSecurity = settings.SmtpSecurity,
@@ -46,8 +46,12 @@ public class EmailSettingsDto
             IsConfigured = settings.CanDeliver,
             LastSuccessfulTestAt = settings.LastSuccessfulTestAt,
             ValidationErrors = [.. settings.GetValidationErrors()],
-            Sources = settings.Sources.ToDictionary(pair => pair.Key, pair => pair.Value),
-            ManagedByEnvironment = [.. EffectiveEmailSettings.Fields.All.Where(settings.IsManagedByEnvironment)]
+            Sources = settings.Sources
+                .Where(pair => pair.Key != EffectiveEmailSettings.Fields.SmtpPassword)
+                .ToDictionary(pair => pair.Key, pair => pair.Value),
+            ManagedByEnvironment = [.. EffectiveEmailSettings.Fields.All
+                .Where(field => field != EffectiveEmailSettings.Fields.SmtpPassword)
+                .Where(settings.IsManagedByEnvironment)]
         };
     }
 }

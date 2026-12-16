@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PolyBucket.Api.Features.ACL.DeleteRole.Domain;
@@ -42,7 +43,8 @@ public class DeleteRoleControllerTests
         var result = await controller.DeleteRole(Guid.NewGuid(), CancellationToken.None);
 
         // Assert
-        result.ShouldBeOfType<ForbidResult>();
+        var status = result.ShouldBeOfType<ObjectResult>();
+        status.StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
     }
 
     [Fact(DisplayName = "When the role is missing after the privilege check, DeleteRole returns NotFound.")]

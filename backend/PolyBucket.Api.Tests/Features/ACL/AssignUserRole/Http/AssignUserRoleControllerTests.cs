@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PolyBucket.Api.Features.ACL.AssignUserRole.Domain;
@@ -27,7 +28,8 @@ public class AssignUserRoleControllerTests
         var result = await controller.AssignUserRole(Guid.NewGuid(), new AssignUserRoleRequest { RoleId = Guid.NewGuid() }, CancellationToken.None);
 
         // Assert
-        result.ShouldBeOfType<ForbidResult>();
+        var status = result.ShouldBeOfType<ObjectResult>();
+        status.StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
     }
 
     [Fact(DisplayName = "When the caller has no user id, AssignUserRole returns Unauthorized.")]
