@@ -45,4 +45,69 @@ public class DislikeModelControllerTests
 
         result.ShouldBeOfType<NotFoundResult>();
     }
+
+    [Fact(DisplayName = "When the author dislikes their own model, the controller returns Forbid.")]
+    public async Task DislikeModel_Author_ReturnsForbid()
+    {
+        // Arrange
+        _service.Setup(s => s.DislikeAsync(It.IsAny<Guid>(), It.IsAny<System.Security.Claims.ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ModelReactionOutcome.Forbidden);
+        var controller = new DislikeModelController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.DislikeModel(Guid.NewGuid(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<ForbidResult>();
+    }
+
+    [Fact(DisplayName = "When the dislike is already present, the controller returns Ok and Changed is false.")]
+    public async Task DislikeModel_Unchanged_ReturnsOk()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        _service.Setup(s => s.DislikeAsync(modelId, It.IsAny<System.Security.Claims.ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ModelReactionOutcome(ModelReactionChange.Unchanged, 1, 6, ModelReactionType.Dislike));
+        var controller = new DislikeModelController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.DislikeModel(modelId, CancellationToken.None);
+
+        // Assert
+        var body = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<ModelReactionResponse>();
+        body.Likes.ShouldBe(1);
+        body.Dislikes.ShouldBe(6);
+        body.Changed.ShouldBeFalse();
+        body.UserHasDisliked.ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = "When reactions are disabled, the dislike controller returns Forbid.")]
+    public async Task DislikeModel_Disabled_ReturnsForbid()
+    {
+        // Arrange
+        _service.Setup(s => s.DislikeAsync(It.IsAny<Guid>(), It.IsAny<System.Security.Claims.ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ModelReactionOutcome.Disabled);
+        var controller = new DislikeModelController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.DislikeModel(Guid.NewGuid(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<ForbidResult>();
+    }
+
+    [Fact(DisplayName = "When the caller cannot access the model, the dislike controller returns Unauthorized.")]
+    public async Task DislikeModel_Unauthorized_ReturnsUnauthorized()
+    {
+        // Arrange
+        _service.Setup(s => s.DislikeAsync(It.IsAny<Guid>(), It.IsAny<System.Security.Claims.ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ModelReactionOutcome.Unauthorized);
+        var controller = new DislikeModelController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.DislikeModel(Guid.NewGuid(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<UnauthorizedResult>();
+    }
 }

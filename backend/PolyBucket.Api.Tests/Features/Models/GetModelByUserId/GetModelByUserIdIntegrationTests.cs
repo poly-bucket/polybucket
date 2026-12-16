@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using PolyBucket.Api.Features.Models.GetModelByUserId.Domain;
+using PolyBucket.Database.Entities.Models.Enums;
 using Shouldly;
 using Xunit;
 
@@ -114,5 +115,27 @@ public class GetModelByUserIdIntegrationTests : BaseIntegrationTest
         var response = await client.GetAsync($"/api/models/user/{Guid.NewGuid()}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact(DisplayName = "When an anonymous caller requests public models, private models are omitted.")]
+    public async Task GetPublicModels_Anonymous_OmitsPrivateModels()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var owner = await UserFactory.CreateTestUser();
+        await ModelFactory.CreateTestModel("Public hull", "desc", owner.Id);
+        var privateModel = await ModelFactory.CreateTestModel("Private hull", "desc", owner.Id);
+        privateModel.Privacy = PrivacySettings.Private;
+        await DbContext.SaveChangesAsync();
+        var client = Factory.CreateClient();
+
+        // Act
+        var response = await client.GetAsync($"/api/models/user/{owner.Id}/public");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var json = await response.Content.ReadAsStringAsync();
+        json.ShouldContain("Public hull");
+        json.ShouldNotContain("Private hull");
     }
 }

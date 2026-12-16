@@ -73,4 +73,57 @@ public class DeleteAllModelsControllerTests
         // Assert
         Assert.IsType<UnauthorizedObjectResult>(result.Result);
     }
+
+    [Fact(DisplayName = "When the model state is invalid, the delete all models controller returns BadRequest and does not call the service.")]
+    public async Task DeleteAllModels_InvalidModelState_ReturnsBadRequest()
+    {
+        // Arrange
+        var mock = new Mock<IDeleteAllModelsService>();
+        var controller = new DeleteAllModelsController(mock.Object, new Mock<ILogger<DeleteAllModelsController>>().Object);
+        controller.ModelState.AddModelError("AdminPassword", "required");
+
+        // Act
+        var result = await controller.DeleteAllModels(new DeleteAllModelsRequest(), CancellationToken.None);
+
+        // Assert
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+        mock.Verify(
+            s => s.DeleteAllModelsAsync(It.IsAny<DeleteAllModelsRequest>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact(DisplayName = "When the service throws InvalidOperationException, the delete all models controller returns 500.")]
+    public async Task DeleteAllModels_InvalidOperation_Returns500()
+    {
+        // Arrange
+        var mock = new Mock<IDeleteAllModelsService>();
+        mock.Setup(s => s.DeleteAllModelsAsync(It.IsAny<DeleteAllModelsRequest>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("failed"));
+        var controller = new DeleteAllModelsController(mock.Object, new Mock<ILogger<DeleteAllModelsController>>().Object);
+
+        // Act
+        var result = await controller.DeleteAllModels(new DeleteAllModelsRequest { AdminPassword = "x" }, CancellationToken.None);
+
+        // Assert
+        var status = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status500InternalServerError, status.StatusCode);
+    }
+
+    [Fact(DisplayName = "When the service throws an unexpected exception, the delete all models controller returns 500.")]
+    public async Task DeleteAllModels_UnexpectedException_Returns500()
+    {
+        // Arrange
+        var mock = new Mock<IDeleteAllModelsService>();
+        mock.Setup(s => s.DeleteAllModelsAsync(It.IsAny<DeleteAllModelsRequest>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new Exception("boom"));
+        var controller = new DeleteAllModelsController(mock.Object, new Mock<ILogger<DeleteAllModelsController>>().Object);
+
+        // Act
+        var result = await controller.DeleteAllModels(new DeleteAllModelsRequest { AdminPassword = "x" }, CancellationToken.None);
+
+        // Assert
+        var status = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status500InternalServerError, status.StatusCode);
+        Assert.Equal("An unexpected error occurred while deleting all models", status.Value);
+    }
 }

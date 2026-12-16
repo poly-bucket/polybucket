@@ -45,6 +45,24 @@ public class GetModelThumbnailControllerTests
         Assert.Equal("public, max-age=86400, immutable", _controller.Response.Headers.CacheControl.ToString());
     }
 
+    [Fact(DisplayName = "When a non-public cover is returned, the endpoint sets a private cache header.")]
+    public async Task GetModelThumbnail_PrivateCover_SetsPrivateCache()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        var content = new MemoryStream([4, 5, 6]);
+        _service
+            .Setup(s => s.GetAsync(modelId, "cover.png", It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GetModelThumbnailResult.Ok(content, "image/png", PrivacySettings.Private));
+
+        // Act
+        var result = await _controller.GetModelThumbnail(modelId, "cover.png", CancellationToken.None);
+
+        // Assert
+        Assert.IsType<FileStreamResult>(result);
+        Assert.Equal("private, max-age=3600", _controller.Response.Headers.CacheControl.ToString());
+    }
+
     [Fact(DisplayName = "When a stranger requests a private cover, the endpoint returns forbidden.")]
     public async Task GetModelThumbnail_PrivateCover_ReturnsForbidden()
     {

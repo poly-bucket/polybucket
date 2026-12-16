@@ -90,4 +90,82 @@ public class LikeModelIntegrationTests : BaseIntegrationTest
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
+
+    [Fact(DisplayName = "When the like route id is not a guid, the like endpoint returns BadRequest.")]
+    public async Task LikeModel_BadRouteId_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var client = Factory.CreateClient();
+        var user = await UserFactory.CreateTestUser();
+        var token = await GetAuthTokenWithClient(client, user.Email, "TestPassword123!");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Act
+        var response = await client.PostAsync("/api/models/not-a-guid/like", null);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact(DisplayName = "When the author likes their own model, the like endpoint returns Forbidden.")]
+    public async Task LikeModel_Author_ReturnsForbidden()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var client = Factory.CreateClient();
+        var owner = await UserFactory.CreateTestUser();
+        var model = await ModelFactory.CreateTestModel(owner.Id);
+        var token = await GetAuthTokenWithClient(client, owner.Email, "TestPassword123!");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Act
+        var response = await client.PostAsync($"/api/models/{model.Id}/like", null);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When a stranger likes a private model, the like endpoint returns Unauthorized.")]
+    public async Task LikeModel_PrivateStranger_ReturnsUnauthorized()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var client = Factory.CreateClient();
+        var owner = await UserFactory.CreateTestUser();
+        var stranger = await UserFactory.CreateTestUser();
+        var model = await ModelFactory.CreateTestModel(owner.Id);
+        model.Privacy = PolyBucket.Database.Entities.Models.Enums.PrivacySettings.Private;
+        await DbContext.SaveChangesAsync();
+        var token = await GetAuthTokenWithClient(client, stranger.Email, "TestPassword123!");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Act
+        var response = await client.PostAsync($"/api/models/{model.Id}/like", null);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When model likes are disabled, the like endpoint returns Forbidden.")]
+    public async Task LikeModel_ReactionsDisabled_ReturnsForbidden()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var client = Factory.CreateClient();
+        var owner = await UserFactory.CreateTestUser();
+        var liker = await UserFactory.CreateTestUser();
+        var model = await ModelFactory.CreateTestModel(owner.Id);
+        var settings = await DbContext.ModelSettings.FirstAsync();
+        settings.EnableModelLikes = false;
+        await DbContext.SaveChangesAsync();
+        var token = await GetAuthTokenWithClient(client, liker.Email, "TestPassword123!");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Act
+        var response = await client.PostAsync($"/api/models/{model.Id}/like", null);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
 }

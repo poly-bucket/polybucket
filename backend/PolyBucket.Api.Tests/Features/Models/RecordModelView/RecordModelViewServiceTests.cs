@@ -6,6 +6,7 @@ using Moq;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Database.Entities.Models.Enums;
 using PolyBucket.Api.Features.ACL.Services;
+using PolyBucket.Database.Entities.ACL;
 using PolyBucket.Api.Features.Models.RecordModelView.Domain;
 using PolyBucket.Api.Features.Models.RecordModelView.Repository;
 using PolyBucket.Api.Features.SystemSettings.Services;
@@ -168,6 +169,109 @@ public class RecordModelViewServiceTests
                 It.IsAny<DateTime>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Fact(DisplayName = "When an anonymous user views an unlisted model, RecordViewAsync returns Forbid.")]
+    public async Task RecordView_UnlistedAnonymous_ReturnsForbid()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        var model = CreatePublicModel(modelId, Guid.NewGuid(), views: 0);
+        model.Privacy = PrivacySettings.Unlisted;
+        model.IsPublic = false;
+        _repository.Setup(r => r.GetModelForViewAsync(modelId, It.IsAny<CancellationToken>())).ReturnsAsync(model);
+
+        // Act
+        var outcome = await _service.RecordViewAsync(modelId, new ClaimsPrincipal(), "a:anon", CancellationToken.None);
+
+        // Assert
+        outcome.Kind.ShouldBe(RecordModelViewOutcomeKind.Forbid);
+    }
+
+    [Fact(DisplayName = "When a signed-in stranger views an unlisted model, the view is counted.")]
+    public async Task RecordView_UnlistedStranger_CountsView()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        var viewerId = Guid.NewGuid();
+        var model = CreatePublicModel(modelId, Guid.NewGuid(), views: 1);
+        model.Privacy = PrivacySettings.Unlisted;
+        model.IsPublic = false;
+        _repository.Setup(r => r.GetModelForViewAsync(modelId, It.IsAny<CancellationToken>())).ReturnsAsync(model);
+        _repository.Setup(r => r.TryRecordViewAsync(modelId, $"u:{viewerId}", It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((2, true));
+        _permissionService.Setup(p => p.IsAdminAsync(viewerId)).ReturnsAsync(false);
+        _permissionService.Setup(p => p.GetUserRoleAsync(viewerId)).ReturnsAsync((Role?)null);
+
+        // Act
+        var outcome = await _service.RecordViewAsync(modelId, CreateUser(viewerId), $"u:{viewerId}", CancellationToken.None);
+
+        // Assert
+        outcome.Kind.ShouldBe(RecordModelViewOutcomeKind.Ok);
+        outcome.Counted.ShouldBeTrue();
+        outcome.Views.ShouldBe(2);
+    }
+
+    [Fact(DisplayName = "When a stranger views a private model, RecordViewAsync returns Forbid.")]
+    public async Task RecordView_PrivateStranger_ReturnsForbid()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        var viewerId = Guid.NewGuid();
+        var model = CreatePublicModel(modelId, Guid.NewGuid(), views: 0);
+        model.Privacy = PrivacySettings.Private;
+        model.IsPublic = false;
+        _repository.Setup(r => r.GetModelForViewAsync(modelId, It.IsAny<CancellationToken>())).ReturnsAsync(model);
+        _permissionService.Setup(p => p.IsAdminAsync(viewerId)).ReturnsAsync(false);
+        _permissionService.Setup(p => p.GetUserRoleAsync(viewerId)).ReturnsAsync((Role?)null);
+
+        // Act
+        var outcome = await _service.RecordViewAsync(modelId, CreateUser(viewerId), $"u:{viewerId}", CancellationToken.None);
+
+        // Assert
+        outcome.Kind.ShouldBe(RecordModelViewOutcomeKind.Forbid);
+        _repository.Verify(
+            r => r.TryRecordViewAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact(DisplayName = "When an admin views a private model, the view is counted.")]
+    public async Task RecordView_PrivateAdmin_CountsView()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var model = CreatePublicModel(modelId, Guid.NewGuid(), views: 4);
+        model.Privacy = PrivacySettings.Private;
+        model.IsPublic = false;
+        _repository.Setup(r => r.GetModelForViewAsync(modelId, It.IsAny<CancellationToken>())).ReturnsAsync(model);
+        _permissionService.Setup(p => p.IsAdminAsync(adminId)).ReturnsAsync(true);
+        _permissionService.Setup(p => p.GetUserRoleAsync(adminId)).ReturnsAsync((Role?)null);
+        _repository.Setup(r => r.TryRecordViewAsync(modelId, $"u:{adminId}", It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((5, true));
+
+        // Act
+        var outcome = await _service.RecordViewAsync(modelId, CreateUser(adminId), $"u:{adminId}", CancellationToken.None);
+
+        // Assert
+        outcome.Counted.ShouldBeTrue();
+        outcome.Views.ShouldBe(5);
+    }
+
+    [Fact(DisplayName = "When a public model is not marked public, an anonymous view is forbidden.")]
+    public async Task RecordView_PublicFlagFalse_AnonymousReturnsForbid()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        var model = CreatePublicModel(modelId, Guid.NewGuid(), views: 0);
+        model.IsPublic = false;
+        _repository.Setup(r => r.GetModelForViewAsync(modelId, It.IsAny<CancellationToken>())).ReturnsAsync(model);
+
+        // Act
+        var outcome = await _service.RecordViewAsync(modelId, new ClaimsPrincipal(), "a:anon", CancellationToken.None);
+
+        // Assert
+        outcome.Kind.ShouldBe(RecordModelViewOutcomeKind.Forbid);
     }
 
     private static Model CreatePublicModel(Guid modelId, Guid authorId, int views)
