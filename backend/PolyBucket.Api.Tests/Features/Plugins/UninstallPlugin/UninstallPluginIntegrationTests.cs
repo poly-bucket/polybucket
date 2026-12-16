@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.UninstallPlugin;
 
 [Collection("TestCollection")]
-public class UninstallPluginIntegrationTests : BaseIntegrationTest
+public class UninstallPluginIntegrationTests : PluginsIntegrationTest
 {
     public UninstallPluginIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,19 @@ public class UninstallPluginIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the plugin is unknown, an authenticated UninstallPlugin returns NotFound.")]
+    public async Task UninstallPlugin_Unknown_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("uninstall-user@test.com");
+
+        // Act
+        var response = await client.DeleteAsync("/api/plugins/missing-plugin");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

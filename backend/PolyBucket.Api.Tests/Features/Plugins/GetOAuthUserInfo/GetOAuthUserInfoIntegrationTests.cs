@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.GetOAuthUserInfo;
 
 [Collection("TestCollection")]
-public class GetOAuthUserInfoIntegrationTests : BaseIntegrationTest
+public class GetOAuthUserInfoIntegrationTests : PluginsIntegrationTest
 {
     public GetOAuthUserInfoIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,33 @@ public class GetOAuthUserInfoIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the access token is missing, GetOAuthUserInfo returns BadRequest.")]
+    public async Task GetOAuthUserInfo_BlankToken_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("oauth-user-blank@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/oauth/userinfo/discord");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact(DisplayName = "When the provider is not registered, GetOAuthUserInfo returns NotFound.")]
+    public async Task GetOAuthUserInfo_UnknownProvider_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("oauth-user-missing@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/oauth/userinfo/missing?accessToken=token");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

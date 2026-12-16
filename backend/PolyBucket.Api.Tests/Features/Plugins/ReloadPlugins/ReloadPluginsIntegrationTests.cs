@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.ReloadPlugins;
 
 [Collection("TestCollection")]
-public class ReloadPluginsIntegrationTests : BaseIntegrationTest
+public class ReloadPluginsIntegrationTests : PluginsIntegrationTest
 {
     public ReloadPluginsIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,47 @@ public class ReloadPluginsIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the caller is not an admin, ReloadPlugins returns Forbidden.")]
+    public async Task ReloadPlugins_User_ReturnsForbidden()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("reload-user@test.com");
+
+        // Act
+        var response = await client.PostAsync("/api/plugins/reload", Json("{}"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When the caller has system settings but not the Admin role, ReloadPlugins returns Forbidden.")]
+    public async Task ReloadPlugins_SystemSettingsWithoutAdmin_ReturnsForbidden()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await ClientWithPermission("reload-settings@test.com", "admin.system.settings");
+
+        // Act
+        var response = await client.PostAsync("/api/plugins/reload", Json("{}"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When the caller is an admin, ReloadPlugins returns Ok.")]
+    public async Task ReloadPlugins_Admin_ReturnsOk()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await AdminClient("reload-admin@test.com");
+
+        // Act
+        var response = await client.PostAsync("/api/plugins/reload", Json("{}"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

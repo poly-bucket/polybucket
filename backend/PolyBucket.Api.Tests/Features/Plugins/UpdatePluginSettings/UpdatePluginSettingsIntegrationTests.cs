@@ -8,7 +8,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.UpdatePluginSettings;
 
 [Collection("TestCollection")]
-public class UpdatePluginSettingsIntegrationTests : BaseIntegrationTest
+public class UpdatePluginSettingsIntegrationTests : PluginsIntegrationTest
 {
     public UpdatePluginSettingsIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -26,5 +26,55 @@ public class UpdatePluginSettingsIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the caller lacks plugin.configure, UpdatePluginSettings returns Forbidden.")]
+    public async Task UpdatePluginSettings_User_ReturnsForbidden()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("update-settings-user@test.com");
+
+        // Act
+        var response = await client.PutAsync("/api/plugins/sample-plugin/settings", Json("""{"settings":{}}"""));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When the plugin is unknown, an admin UpdatePluginSettings returns NotFound.")]
+    public async Task UpdatePluginSettings_AdminUnknown_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await AdminClient("update-settings-missing@test.com");
+
+        // Act
+        var response = await client.PutAsync("/api/plugins/missing-plugin/settings", Json("""{"settings":{}}"""));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact(DisplayName = "When a required setting is missing, an admin UpdatePluginSettings returns BadRequest.")]
+    public async Task UpdatePluginSettings_AdminInvalid_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        AddLoadedPlugin(SamplePlugin());
+        using var client = await AdminClient("update-settings-invalid@test.com");
+
+        try
+        {
+            // Act
+            var response = await client.PutAsync("/api/plugins/sample-plugin/settings", Json("""{"settings":{"nope":"x"}}"""));
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+        finally
+        {
+            RemoveLoadedPlugin("sample-plugin");
+        }
     }
 }

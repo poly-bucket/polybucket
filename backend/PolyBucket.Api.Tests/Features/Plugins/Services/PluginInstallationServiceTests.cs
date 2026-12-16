@@ -79,6 +79,85 @@ public class PluginInstallationServiceTests : IDisposable
         allowed.ShouldBeFalse();
     }
 
+    [Fact(DisplayName = "When the archive has no manifest, install fails.")]
+    public async Task InstallFromArchive_MissingManifest_Fails()
+    {
+        // Arrange
+        using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, true))
+        {
+            var entry = archive.CreateEntry("readme.txt");
+            using var writer = new StreamWriter(entry.Open(), Encoding.UTF8);
+            writer.Write("no manifest");
+        }
+
+        // Act
+        var result = await _service.InstallFromArchiveBytesAsync(stream.ToArray(), null);
+
+        // Assert
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldContain("manifest");
+    }
+
+    [Fact(DisplayName = "When a marketplace listing has no repository URL, install fails.")]
+    public async Task InstallFromMarketplace_BlankRepositoryUrl_Fails()
+    {
+        // Arrange
+        var listing = new MarketplacePluginDetails { RepositoryUrl = " " };
+
+        // Act
+        var result = await _service.InstallFromMarketplaceAsync(listing);
+
+        // Assert
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldContain("repository URL");
+    }
+
+    [Fact(DisplayName = "When the asset path is blank, TryResolveAssetPath returns false.")]
+    public void TryResolveAssetPath_BlankPath_ReturnsFalse()
+    {
+        // Arrange
+        var pluginDir = Path.Combine(_pluginsRoot, "dark-theme-plugin");
+        Directory.CreateDirectory(pluginDir);
+
+        // Act
+        var allowed = _service.TryResolveAssetPath("dark-theme-plugin", " ", out _);
+
+        // Assert
+        allowed.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "When the plugin id leaves the plugins root, TryResolveAssetPath returns false.")]
+    public void TryResolveAssetPath_OutsidePluginRoot_ReturnsFalse()
+    {
+        // Arrange
+        var outside = Path.Combine(Path.GetDirectoryName(_pluginsRoot)!, "outside.txt");
+        File.WriteAllText(outside, "secret");
+
+        // Act
+        var allowed = _service.TryResolveAssetPath("../outside", "outside.txt", out _);
+
+        // Assert
+        allowed.ShouldBeFalse();
+        File.Delete(outside);
+    }
+
+    [Fact(DisplayName = "When a css file exists in the plugin directory, TryResolveAssetPath returns true.")]
+    public void TryResolveAssetPath_ExistingCss_ReturnsTrue()
+    {
+        // Arrange
+        var cssPath = Path.Combine(_pluginsRoot, "dark-theme-plugin", "styles", "dark-theme.css");
+        Directory.CreateDirectory(Path.GetDirectoryName(cssPath)!);
+        File.WriteAllText(cssPath, ".test{}");
+
+        // Act
+        var allowed = _service.TryResolveAssetPath("dark-theme-plugin", "styles/dark-theme.css", out var fullPath);
+
+        // Assert
+        allowed.ShouldBeTrue();
+        fullPath.ShouldBe(Path.GetFullPath(cssPath));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_pluginsRoot))

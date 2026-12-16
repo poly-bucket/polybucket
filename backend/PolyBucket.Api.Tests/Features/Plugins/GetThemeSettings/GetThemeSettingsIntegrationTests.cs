@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.GetThemeSettings;
 
 [Collection("TestCollection")]
-public class GetThemeSettingsIntegrationTests : BaseIntegrationTest
+public class GetThemeSettingsIntegrationTests : PluginsIntegrationTest
 {
     public GetThemeSettingsIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,19 @@ public class GetThemeSettingsIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the theme plugin is not installed, GetThemeSettings returns Ok.")]
+    public async Task GetThemeSettings_UnknownPlugin_ReturnsOk()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("theme-settings@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/themes/not-installed/settings");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

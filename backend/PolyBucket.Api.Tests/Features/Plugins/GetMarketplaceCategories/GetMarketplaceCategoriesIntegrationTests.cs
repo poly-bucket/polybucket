@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.GetMarketplaceCategories;
 
 [Collection("TestCollection")]
-public class GetMarketplaceCategoriesIntegrationTests : BaseIntegrationTest
+public class GetMarketplaceCategoriesIntegrationTests : PluginsIntegrationTest
 {
     public GetMarketplaceCategoriesIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {

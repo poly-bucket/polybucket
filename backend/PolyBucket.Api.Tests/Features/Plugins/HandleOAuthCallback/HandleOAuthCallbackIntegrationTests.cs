@@ -8,7 +8,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.HandleOAuthCallback;
 
 [Collection("TestCollection")]
-public class HandleOAuthCallbackIntegrationTests : BaseIntegrationTest
+public class HandleOAuthCallbackIntegrationTests : PluginsIntegrationTest
 {
     public HandleOAuthCallbackIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -26,5 +26,34 @@ public class HandleOAuthCallbackIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the authorization code is blank, HandleOAuthCallback returns BadRequest.")]
+    public async Task HandleOAuthCallback_BlankCode_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("oauth-callback-blank@test.com");
+
+        // Act
+        var response = await client.PostAsync("/api/plugins/oauth/callback/discord", Json("""{"code":" ","redirectUri":"https://app.test/cb"}"""));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldNotContain("clientSecret");
+    }
+
+    [Fact(DisplayName = "When the provider is not registered, HandleOAuthCallback returns NotFound.")]
+    public async Task HandleOAuthCallback_UnknownProvider_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("oauth-callback-missing@test.com");
+
+        // Act
+        var response = await client.PostAsync("/api/plugins/oauth/callback/missing", Json("""{"code":"code","redirectUri":"https://app.test/cb"}"""));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

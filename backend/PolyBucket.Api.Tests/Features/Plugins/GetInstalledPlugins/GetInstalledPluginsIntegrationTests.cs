@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.GetInstalledPlugins;
 
 [Collection("TestCollection")]
-public class GetInstalledPluginsIntegrationTests : BaseIntegrationTest
+public class GetInstalledPluginsIntegrationTests : PluginsIntegrationTest
 {
     public GetInstalledPluginsIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,19 @@ public class GetInstalledPluginsIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When a user is authenticated, GetInstalledPlugins returns Ok.")]
+    public async Task GetInstalledPlugins_User_ReturnsOk()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("installed-user@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/installed");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

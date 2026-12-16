@@ -8,7 +8,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.ValidateOAuthToken;
 
 [Collection("TestCollection")]
-public class ValidateOAuthTokenIntegrationTests : BaseIntegrationTest
+public class ValidateOAuthTokenIntegrationTests : PluginsIntegrationTest
 {
     public ValidateOAuthTokenIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -26,5 +26,33 @@ public class ValidateOAuthTokenIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the access token is blank, ValidateOAuthToken returns BadRequest.")]
+    public async Task ValidateOAuthToken_BlankToken_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("oauth-validate-blank@test.com");
+
+        // Act
+        var response = await client.PostAsync("/api/plugins/oauth/validate/discord", Json("""{"accessToken":" "}"""));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact(DisplayName = "When the provider is not registered, ValidateOAuthToken returns NotFound.")]
+    public async Task ValidateOAuthToken_UnknownProvider_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("oauth-validate-missing@test.com");
+
+        // Act
+        var response = await client.PostAsync("/api/plugins/oauth/validate/missing", Json("""{"accessToken":"token"}"""));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

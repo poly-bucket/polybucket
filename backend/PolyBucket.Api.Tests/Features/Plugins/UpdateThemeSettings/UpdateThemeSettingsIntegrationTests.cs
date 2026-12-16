@@ -8,7 +8,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.UpdateThemeSettings;
 
 [Collection("TestCollection")]
-public class UpdateThemeSettingsIntegrationTests : BaseIntegrationTest
+public class UpdateThemeSettingsIntegrationTests : PluginsIntegrationTest
 {
     public UpdateThemeSettingsIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -26,5 +26,20 @@ public class UpdateThemeSettingsIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the theme is not active, UpdateThemeSettings returns BadRequest.")]
+    public async Task UpdateThemeSettings_Inactive_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("update-theme@test.com");
+
+        // Act
+        var response = await client.PutAsync("/api/plugins/themes/not-active/settings", Json("""{"primaryColor":"#111111"}"""));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("not currently active");
     }
 }

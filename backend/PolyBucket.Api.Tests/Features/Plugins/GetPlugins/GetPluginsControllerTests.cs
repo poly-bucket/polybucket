@@ -30,4 +30,20 @@ public class GetPluginsControllerTests
         var items = ok.Value.ShouldBeAssignableTo<IEnumerable<GetPluginsResponseDto>>();
         items.Single().Id.ShouldBe("comments");
     }
+
+    [Fact(DisplayName = "When no plugins are loaded, get plugins returns Ok with an empty list.")]
+    public void GetPlugins_Empty_ReturnsOk()
+    {
+        // Arrange
+        var service = new Mock<IGetPluginsService>();
+        service.Setup(s => s.GetPlugins()).Returns(new List<GetPluginsItem>());
+        var controller = new GetPluginsController(service.Object);
+
+        // Act
+        var result = controller.GetPlugins();
+
+        // Assert
+        var ok = result.Result.ShouldBeOfType<OkObjectResult>();
+        ok.Value.ShouldBeAssignableTo<IEnumerable<GetPluginsResponseDto>>().ShouldBeEmpty();
+    }
 }

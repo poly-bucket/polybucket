@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.GetOAuthAuthorizationUrl;
 
 [Collection("TestCollection")]
-public class GetOAuthAuthorizationUrlIntegrationTests : BaseIntegrationTest
+public class GetOAuthAuthorizationUrlIntegrationTests : PluginsIntegrationTest
 {
     public GetOAuthAuthorizationUrlIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,33 @@ public class GetOAuthAuthorizationUrlIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the redirect URI is missing, GetOAuthAuthorizationUrl returns BadRequest.")]
+    public async Task GetOAuthAuthorizationUrl_MissingRedirect_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("oauth-url-blank@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/oauth/authorize/discord");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact(DisplayName = "When the provider is not registered, GetOAuthAuthorizationUrl returns NotFound.")]
+    public async Task GetOAuthAuthorizationUrl_UnknownProvider_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("oauth-url-missing@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/oauth/authorize/missing?redirectUri=https://app.test/cb");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.GetDefaultMetadata;
 
 [Collection("TestCollection")]
-public class GetDefaultMetadataIntegrationTests : BaseIntegrationTest
+public class GetDefaultMetadataIntegrationTests : PluginsIntegrationTest
 {
     public GetDefaultMetadataIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,19 @@ public class GetDefaultMetadataIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When no metadata plugins are registered, GetDefaultMetadata returns Ok.")]
+    public async Task GetDefaultMetadata_User_ReturnsOk()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("defaults@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/metadata/defaults/model");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

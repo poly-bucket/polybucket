@@ -17,6 +17,54 @@ def read(path: Path) -> str:
     return path.read_text(errors="ignore")
 
 
+def load_existing_gaps(path: Path) -> dict[tuple[str, str], str]:
+    gaps: dict[tuple[str, str], str] = {}
+    if not path.exists():
+        return gaps
+    feature: str | None = None
+    for line in path.read_text(errors="ignore").splitlines():
+        if line.startswith("## ") and not line.startswith("## Legend") and not line.startswith("## Suggested"):
+            feature = line[3:].strip()
+            continue
+        if feature is None or not line.startswith("| ") or line.startswith("| Action") or line.startswith("|---") or line.startswith("| Col") or line.startswith("| Rank"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 12:
+            continue
+        gap = cells[11].strip()
+        if gap:
+            gaps[(feature, cells[0])] = gap
+    return gaps
+
+
+def feature_test_files(feature: str, action: str, paths: list[str]) -> list[str]:
+    prefix = feature + "/"
+    action_prefix = f"{feature}/{action}/"
+    local = [path for path in paths if path.startswith(prefix)] or list(paths)
+    action_dir = TESTS / feature / action
+    if action_dir.is_dir():
+        for candidate in list(action_dir.glob("*ControllerTests.cs")) + list(action_dir.glob("*ServiceTests.cs")):
+            relative = str(candidate.relative_to(TESTS))
+            if relative not in local:
+                local.append(relative)
+
+    def rank(path: str) -> tuple[int, str]:
+        name = Path(path).name.lower()
+        in_action = path.startswith(action_prefix)
+        if in_action and name.endswith("controllertests.cs"):
+            return (0, path)
+        if in_action and name.endswith("servicetests.cs"):
+            return (1, path)
+        if in_action:
+            return (2, path)
+        if name.endswith("controllertests.cs"):
+            return (3, path)
+        return (4, path)
+
+    local.sort(key=rank)
+    return local
+
+
 def main() -> None:
     controller_test_files: dict[str, list[str]] = defaultdict(list)
     integration_files = list(TESTS.rglob("*IntegrationTests.cs"))
@@ -42,15 +90,16 @@ def main() -> None:
 
     def integration_for(feat: str, action: str, ctrl: str) -> tuple[str, str]:
         action_l = action.lower()
-        ctrl_l = ctrl.replace("Controller", "").lower()
+        exact_file = f"{action_l}integrationtests.cs"
+        exact: list[Path] = []
         for candidate in integration_files + host_test_files:
             if feat not in candidate.parts:
                 continue
-            path_l = str(candidate).lower()
-            if action_l and action_l in path_l:
-                return "Y", str(candidate.relative_to(TESTS))
-            if ctrl_l and ctrl_l in path_l:
-                return "Y", str(candidate.relative_to(TESTS))
+            if candidate.parent.name.lower() == action_l or candidate.name.lower() == exact_file:
+                exact.append(candidate)
+        if exact:
+            preferred = next((path for path in exact if path.name.lower() == exact_file), exact[0])
+            return "Y", str(preferred.relative_to(TESTS))
         for candidate in integration_files + host_test_files:
             if feat in candidate.parts and candidate.parent.name == feat:
                 return "P", str(candidate.relative_to(TESTS))
@@ -77,6 +126,7 @@ def main() -> None:
             return "S", "S"
         return "?", "?"
 
+    existing_gaps = load_existing_gaps(OUT)
     rows: list[tuple] = []
     for path in sorted(API.rglob("*.cs")):
         if "/Http/" not in str(path).replace("\\", "/"):
@@ -129,7 +179,7 @@ def main() -> None:
             if token in text:
                 filters.append(label)
 
-        test_files = controller_test_files.get(ctrl, [])
+        test_files = feature_test_files(feat, action, controller_test_files.get(ctrl, []))
         beh, smoke = classify_behavior(test_files)
         integ, integ_file = integration_for(feat, action, ctrl)
 
@@ -147,6 +197,7 @@ def main() -> None:
                 integ,
                 integ_file,
                 "; ".join(test_files[:2]) or "—",
+                existing_gaps.get((feat, action), ""),
             )
         )
 
@@ -214,10 +265,11 @@ def main() -> None:
             integ,
             integ_file,
             test_paths,
+            gap,
         ) = row
         lines.append(
             f"| {action} | `{ctrl}` | {methods} | `{route}` | {auth} | {filters} | "
-            f"{beh} | {smoke} | {integ} | `{integ_file}` | `{test_paths}` | |\n"
+            f"{beh} | {smoke} | {integ} | `{integ_file}` | `{test_paths}` | {gap} |\n"
         )
 
     lines.append("\n---\n\n## Suggested work queue (highest gap score)\n\n")

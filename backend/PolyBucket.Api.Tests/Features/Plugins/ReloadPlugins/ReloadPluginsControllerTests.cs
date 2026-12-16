@@ -24,5 +24,6 @@ public class ReloadPluginsControllerTests
 
         // Assert
         result.ShouldBeOfType<OkResult>();
+        service.Verify(s => s.ReloadAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 }

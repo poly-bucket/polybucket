@@ -26,4 +26,36 @@ public class UninstallPluginControllerTests
         // Assert
         result.ShouldBeOfType<BadRequestObjectResult>();
     }
+
+    [Fact(DisplayName = "When the plugin is missing, UninstallPlugin returns NotFound.")]
+    public async Task UninstallPlugin_Missing_ReturnsNotFound()
+    {
+        // Arrange
+        var service = new Mock<IUninstallPluginService>();
+        service.Setup(s => s.UninstallAsync("missing", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UninstallPluginOutcome { Status = UninstallPluginStatus.NotFound, PluginId = "missing" });
+        var controller = new UninstallPluginController(service.Object);
+
+        // Act
+        var result = await controller.UninstallPlugin("missing", CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<NotFoundObjectResult>();
+    }
+
+    [Fact(DisplayName = "When the plugin is removed, UninstallPlugin returns Ok.")]
+    public async Task UninstallPlugin_Success_ReturnsOk()
+    {
+        // Arrange
+        var service = new Mock<IUninstallPluginService>();
+        service.Setup(s => s.UninstallAsync("sample", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UninstallPluginOutcome { Status = UninstallPluginStatus.Ok, PluginId = "sample" });
+        var controller = new UninstallPluginController(service.Object);
+
+        // Act
+        var result = await controller.UninstallPlugin("sample", CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<OkObjectResult>();
+    }
 }

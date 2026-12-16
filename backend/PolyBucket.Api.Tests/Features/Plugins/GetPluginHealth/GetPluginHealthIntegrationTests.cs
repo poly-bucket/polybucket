@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.GetPluginHealth;
 
 [Collection("TestCollection")]
-public class GetPluginHealthIntegrationTests : BaseIntegrationTest
+public class GetPluginHealthIntegrationTests : PluginsIntegrationTest
 {
     public GetPluginHealthIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,19 @@ public class GetPluginHealthIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When a user is authenticated, GetPluginHealth returns Ok.")]
+    public async Task GetPluginHealth_User_ReturnsOk()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("health-user@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/health");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

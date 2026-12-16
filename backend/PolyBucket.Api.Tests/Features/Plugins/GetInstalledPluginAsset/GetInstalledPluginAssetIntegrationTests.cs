@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.GetInstalledPluginAsset;
 
 [Collection("TestCollection")]
-public class GetInstalledPluginAssetIntegrationTests : BaseIntegrationTest
+public class GetInstalledPluginAssetIntegrationTests : PluginsIntegrationTest
 {
     public GetInstalledPluginAssetIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,19 @@ public class GetInstalledPluginAssetIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the asset is missing, an authenticated GetInstalledPluginAsset returns NotFound.")]
+    public async Task GetInstalledPluginAsset_Missing_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("asset-user@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/installed/missing-plugin/assets/styles/theme.css");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.GetMetadataEntityFields;
 
 [Collection("TestCollection")]
-public class GetMetadataEntityFieldsIntegrationTests : BaseIntegrationTest
+public class GetMetadataEntityFieldsIntegrationTests : PluginsIntegrationTest
 {
     public GetMetadataEntityFieldsIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,20 @@ public class GetMetadataEntityFieldsIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When no metadata plugins are registered, GetMetadataEntityFields returns Ok.")]
+    public async Task GetMetadataEntityFields_User_ReturnsOk()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("fields@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/metadata/fields/model");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).Trim().ShouldBe("[]");
     }
 }

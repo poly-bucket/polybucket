@@ -7,7 +7,7 @@ using Xunit;
 namespace PolyBucket.Api.Tests.Features.Plugins.RemoveTheme;
 
 [Collection("TestCollection")]
-public class RemoveThemeIntegrationTests : BaseIntegrationTest
+public class RemoveThemeIntegrationTests : PluginsIntegrationTest
 {
     public RemoveThemeIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -25,5 +25,20 @@ public class RemoveThemeIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When the theme is not active, RemoveTheme returns BadRequest.")]
+    public async Task RemoveTheme_Inactive_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await UserClient("remove-theme@test.com");
+
+        // Act
+        var response = await client.DeleteAsync("/api/plugins/themes/not-active");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("not currently active");
     }
 }
