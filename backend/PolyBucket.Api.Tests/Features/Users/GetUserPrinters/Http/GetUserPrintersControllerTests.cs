@@ -45,4 +45,23 @@ public class GetUserPrintersControllerTests
         // Assert
         result.Result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(payload);
     }
+
+    [Fact(DisplayName = "When printers are requested by username, the query includes that username.")]
+    public async Task GetUserPrinters_ByUsername_SetsUsername()
+    {
+        // Arrange
+        GetUserPrintersQuery? captured = null;
+        _service.Setup(s => s.GetUserPrintersAsync(It.IsAny<GetUserPrintersQuery>(), It.IsAny<CancellationToken>()))
+            .Callback<GetUserPrintersQuery, CancellationToken>((query, _) => captured = query)
+            .ReturnsAsync(new GetUserPrintersResult());
+
+        // Act
+        var result = await _controller.GetUserPrintersByUsername("maker");
+
+        // Assert
+        result.Result.ShouldBeOfType<OkObjectResult>();
+        captured.ShouldNotBeNull();
+        captured!.Username.ShouldBe("maker");
+        captured.UserId.ShouldBe(Guid.Empty);
+    }
 }

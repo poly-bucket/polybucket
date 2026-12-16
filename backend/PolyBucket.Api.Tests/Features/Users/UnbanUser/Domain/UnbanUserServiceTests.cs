@@ -45,6 +45,22 @@ public class UnbanUserServiceTests
         var act = () => service.UnbanUserAsync(userId, CancellationToken.None);
 
         // Assert
-        await act.ShouldThrowAsync<InvalidOperationException>();
+        var error = await act.ShouldThrowAsync<InvalidOperationException>();
+        error.Message.ShouldBe("User is not banned");
+    }
+
+    [Fact(DisplayName = "When the user is missing, unban throws.")]
+    public async Task UnbanUserAsync_MissingUser_Throws()
+    {
+        // Arrange
+        _repository.Setup(r => r.FindByIdForUpdateAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((User?)null);
+        var service = new UnbanUserService(_repository.Object);
+
+        // Act
+        var act = () => service.UnbanUserAsync(Guid.NewGuid(), CancellationToken.None);
+
+        // Assert
+        var error = await act.ShouldThrowAsync<InvalidOperationException>();
+        error.Message.ShouldBe("User not found");
     }
 }

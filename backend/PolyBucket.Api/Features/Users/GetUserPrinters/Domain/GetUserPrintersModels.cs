@@ -6,6 +6,7 @@ namespace PolyBucket.Api.Features.Users.GetUserPrinters.Domain;
 public class GetUserPrintersQuery
 {
     public Guid UserId { get; set; }
+    public string? Username { get; set; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
     public string? SearchQuery { get; set; }

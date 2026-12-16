@@ -57,4 +57,23 @@ public class GetUserCommentsControllerTests
         // Assert
         result.Result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(payload);
     }
+
+    [Fact(DisplayName = "When comments are requested by username, the query includes that username.")]
+    public async Task GetUserComments_ByUsername_SetsUsername()
+    {
+        // Arrange
+        GetUserCommentsQuery? captured = null;
+        _service.Setup(s => s.GetUserCommentsAsync(It.IsAny<GetUserCommentsQuery>(), It.IsAny<CancellationToken>()))
+            .Callback<GetUserCommentsQuery, CancellationToken>((query, _) => captured = query)
+            .ReturnsAsync(new GetUserCommentsResult());
+
+        // Act
+        var result = await _controller.GetUserCommentsByUsername("maker");
+
+        // Assert
+        result.Result.ShouldBeOfType<OkObjectResult>();
+        captured.ShouldNotBeNull();
+        captured!.Username.ShouldBe("maker");
+        captured.UserId.ShouldBe(Guid.Empty);
+    }
 }

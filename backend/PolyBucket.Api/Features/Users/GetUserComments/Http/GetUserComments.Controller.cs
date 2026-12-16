@@ -93,6 +93,7 @@ public class GetUserCommentsController : ControllerBase
             var query = new GetUserCommentsQuery
             {
                 UserId = Guid.Empty,
+                Username = username,
                 Page = page,
                 PageSize = pageSize,
                 SearchQuery = searchQuery,

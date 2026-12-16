@@ -149,4 +149,79 @@ public class UpdateUserAsAdminServiceTests
         Assert.Equal(UpdateUserAsAdminStatus.Forbidden, result.Status);
         Assert.Equal("You cannot remove the admin role from your own account", result.Message);
     }
+
+    [Fact(DisplayName = "When the username is already taken, the update returns Conflict.")]
+    public async Task Update_DuplicateUsername_ReturnsConflict()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        _repository.Setup(r => r.GetForUpdateAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(User(userId));
+        _repository.Setup(r => r.IsEmailTakenAsync(userId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _repository.Setup(r => r.IsUsernameTakenAsync(userId, "maker", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var service = CreateService();
+
+        // Act
+        var result = await service.UpdateAsync(Command(Guid.NewGuid(), userId, roleId), CancellationToken.None);
+
+        // Assert
+        Assert.Equal(UpdateUserAsAdminStatus.Conflict, result.Status);
+        Assert.Equal("Username is already taken", result.Message);
+    }
+
+    [Fact(DisplayName = "When the email changes, verification is cleared.")]
+    public async Task Update_EmailChange_ClearsVerification()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var user = User(userId);
+        user.EmailVerifiedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        _repository.Setup(r => r.GetForUpdateAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _repository.Setup(r => r.IsEmailTakenAsync(userId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _repository.Setup(r => r.IsUsernameTakenAsync(userId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _repository.Setup(r => r.GetActiveRolesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Role> { new() { Id = roleId, Name = "User", IsActive = true, Priority = 100 } });
+        _repository.Setup(r => r.SaveAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _permissions.Setup(p => p.IsAdminAsync(It.IsAny<Guid>())).ReturnsAsync(true);
+        _permissions.Setup(p => p.CanManageRoleAsync(It.IsAny<Guid>(), roleId)).ReturnsAsync(true);
+        var command = Command(Guid.NewGuid(), userId, roleId);
+        command.Email = "renamed@example.com";
+        var service = CreateService();
+
+        // Act
+        var result = await service.UpdateAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(UpdateUserAsAdminStatus.Success, result.Status);
+        Assert.Equal("renamed@example.com", user.Email);
+        Assert.Null(user.EmailVerifiedAt);
+        Assert.Null(user.PendingEmail);
+    }
+
+    [Fact(DisplayName = "When the primary role is not selected, the update returns Invalid.")]
+    public async Task Update_PrimaryRoleNotSelected_ReturnsInvalid()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        _repository.Setup(r => r.GetForUpdateAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(User(userId));
+        var command = Command(Guid.NewGuid(), userId, roleId);
+        command.PrimaryRoleId = Guid.NewGuid();
+        var service = CreateService();
+
+        // Act
+        var result = await service.UpdateAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(UpdateUserAsAdminStatus.Invalid, result.Status);
+        Assert.Equal("The primary role must be one of the selected roles", result.Message);
+    }
 }

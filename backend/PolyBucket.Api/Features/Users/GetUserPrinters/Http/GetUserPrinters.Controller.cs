@@ -99,6 +99,7 @@ public class GetUserPrintersController : ControllerBase
             var query = new GetUserPrintersQuery
             {
                 UserId = Guid.Empty,
+                Username = username,
                 Page = page,
                 PageSize = pageSize,
                 SearchQuery = searchQuery,

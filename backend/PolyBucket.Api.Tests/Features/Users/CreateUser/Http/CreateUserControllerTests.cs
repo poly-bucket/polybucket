@@ -1,10 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Users.CreateUser.Domain;
 using PolyBucket.Api.Features.Users.CreateUser.Http;
 using System;
+using System.Reflection;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -243,6 +247,74 @@ namespace PolyBucket.Api.Tests.Features.Users.CreateUser.Http
             Assert.NotNull(capturedCommand);
             Assert.Equal("Test User Agent", capturedCommand!.UserAgent);
             Assert.Equal("127.0.0.1", capturedCommand.CreatedByIp);
+        }
+
+        [Theory(DisplayName = "When MarkEmailVerified is set, the create user controller sends that value to the service.")]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task CreateUser_MarkEmailVerified_IsForwarded(bool markEmailVerified)
+        {
+            // Arrange
+            var command = new CreateUserCommand
+            {
+                Email = "verified@example.com",
+                Username = "verifieduser",
+                RoleId = Guid.NewGuid(),
+                MarkEmailVerified = markEmailVerified
+            };
+            _serviceMock.Setup(x => x.CreateUserAsync(It.IsAny<CreateUserCommand>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new CreateUserCommandResponse
+                {
+                    UserId = Guid.NewGuid(),
+                    Email = command.Email,
+                    Username = command.Username,
+                    RoleId = command.RoleId,
+                    CreatedAt = DateTime.UtcNow
+                });
+
+            // Act
+            await _controller.CreateUser(command, CancellationToken.None);
+
+            // Assert
+            _serviceMock.Verify(x => x.CreateUserAsync(
+                It.Is<CreateUserCommand>(item => item.MarkEmailVerified == markEmailVerified),
+                It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact(DisplayName = "When the role is unknown, the create user controller returns 500.")]
+        public async Task CreateUser_UnknownRole_ReturnsInternalServerError()
+        {
+            // Arrange
+            var command = new CreateUserCommand
+            {
+                Email = "role@example.com",
+                Username = "roleuser",
+                RoleId = Guid.NewGuid()
+            };
+            _serviceMock.Setup(x => x.CreateUserAsync(It.IsAny<CreateUserCommand>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new ArgumentException("Role with ID missing not found.", nameof(command.RoleId)));
+
+            // Act
+            var result = await _controller.CreateUser(command, CancellationToken.None);
+
+            // Assert
+            var status = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(500, status.StatusCode);
+        }
+
+        [Fact(DisplayName = "The create user controller requires the manage users permission.")]
+        public void Controller_ShouldRequireManageUsersPermission()
+        {
+            // Arrange
+            var permissionsField = typeof(RequirePermissionAttribute).GetField("_permissions", BindingFlags.NonPublic | BindingFlags.Instance);
+
+            // Act
+            var authorize = typeof(CreateUserController).GetCustomAttribute<AuthorizeAttribute>();
+            var permission = typeof(CreateUserController).GetCustomAttribute<RequirePermissionAttribute>();
+
+            // Assert
+            Assert.NotNull(authorize);
+            Assert.Contains(PermissionConstants.ADMIN_MANAGE_USERS, (string[])permissionsField!.GetValue(permission!)!);
         }
     }
 } 

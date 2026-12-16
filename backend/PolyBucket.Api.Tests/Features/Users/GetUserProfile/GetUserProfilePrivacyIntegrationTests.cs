@@ -72,6 +72,53 @@ public class GetUserProfilePrivacyIntegrationTests : BaseIntegrationTest
         profile.TotalFollowers.ShouldBeNull();
     }
 
+    [Fact(DisplayName = "When show email is disabled, a stranger does not receive the email.")]
+    public async Task GetProfile_ShowEmailOff_Stranger_EmailHidden()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var target = await UserFactory.CreateTestUser("email-hidden@test.com");
+        target.ShowEmail = false;
+        target.IsProfilePublic = true;
+        await DbContext.SaveChangesAsync();
+        var stranger = await UserFactory.CreateTestUser("email-hidden-stranger@test.com");
+        var client = Factory.CreateClient();
+        var token = await GetAuthTokenWithClient(client, stranger.Email, "TestPassword123!");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Act
+        var response = await client.GetAsync($"/api/users/profile/by-username/{target.Username}");
+
+        // Assert
+        var profile = JsonSerializer.Deserialize<GetUserProfileResponse>(
+            await response.Content.ReadAsStringAsync(),
+            JsonOptions);
+        profile.ShouldNotBeNull();
+        profile!.Email.ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "When show last login is disabled, a stranger does not receive the last login.")]
+    public async Task GetProfile_ShowLastLoginOff_Stranger_LastLoginHidden()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var target = await UserFactory.CreateTestUser("login-hidden@test.com");
+        target.ShowLastLogin = false;
+        target.LastLoginAt = DateTime.UtcNow;
+        target.IsProfilePublic = true;
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var response = await Factory.CreateClient().GetAsync($"/api/users/profile/by-username/{target.Username}");
+
+        // Assert
+        var profile = JsonSerializer.Deserialize<GetUserProfileResponse>(
+            await response.Content.ReadAsStringAsync(),
+            JsonOptions);
+        profile.ShouldNotBeNull();
+        profile!.LastLoginAt.ShouldBeNull();
+    }
+
     private static JsonSerializerOptions JsonOptions => new()
     {
         PropertyNameCaseInsensitive = true

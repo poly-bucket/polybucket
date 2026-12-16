@@ -76,4 +76,58 @@ public class RegenerateAvatarIntegrationTests : BaseIntegrationTest
         updated.Avatar.ShouldContain("viewBox=\"0 0 5 5\"");
         updated.Avatar.ShouldNotContain("viewBox=\"-1.5 -1.5 8 8\"");
     }
+
+    [Fact(DisplayName = "When the avatar is not SVG, the API returns 400 and keeps the stored avatar.")]
+    public async Task RegenerateAvatar_InvalidSvg_DoesNotReplaceStoredAvatar()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var client = Factory.CreateClient();
+        var user = await UserFactory.CreateTestUser("avatar-invalid@test.com");
+        const string existing = "<svg viewBox=\"0 0 5 5\" xmlns=\"http://www.w3.org/2000/svg\"></svg>";
+        user.Avatar = existing;
+        await DbContext.SaveChangesAsync();
+        var token = await GetAuthTokenWithClient(client, user.Email, "TestPassword123!");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/users/avatar/regenerate", new RegenerateAvatarRequest
+        {
+            Salt = "bad",
+            Avatar = "https://evil.example/avatar.svg"
+        });
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        DbContext.ChangeTracker.Clear();
+        var stored = await DbContext.Users.AsNoTracking().SingleAsync(item => item.Id == user.Id);
+        stored.Avatar.ShouldBe(existing);
+    }
+
+    [Fact(DisplayName = "When the avatar SVG contains a script, the stored avatar omits the script.")]
+    public async Task RegenerateAvatar_ScriptSvg_StripsScript()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var client = Factory.CreateClient();
+        var user = await UserFactory.CreateTestUser("avatar-script@test.com");
+        var token = await GetAuthTokenWithClient(client, user.Email, "TestPassword123!");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        const string svg = "<svg viewBox=\"0 0 5 5\" xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script><rect width=\"1\" height=\"1\"/></svg>";
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/users/avatar/regenerate", new RegenerateAvatarRequest
+        {
+            Salt = "script",
+            Avatar = svg
+        });
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        DbContext.ChangeTracker.Clear();
+        var stored = await DbContext.Users.AsNoTracking().SingleAsync(item => item.Id == user.Id);
+        stored.Avatar.ShouldNotBeNull();
+        stored.Avatar.ShouldNotContain("script");
+        stored.Avatar.ShouldContain("<rect");
+    }
 }

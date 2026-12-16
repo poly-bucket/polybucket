@@ -1,8 +1,12 @@
 using System;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Users.UnbanUser.Domain;
 using PolyBucket.Api.Features.Users.UnbanUser.Http;
 using Shouldly;
@@ -61,5 +65,20 @@ public class UnbanUserControllerTests
 
         // Assert
         result.ShouldBeOfType<BadRequestObjectResult>();
+    }
+
+    [Fact(DisplayName = "The unban controller requires the ban users permission.")]
+    public void Controller_ShouldRequireBanUsersPermission()
+    {
+        // Arrange
+        var permissionsField = typeof(RequirePermissionAttribute).GetField("_permissions", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        // Act
+        var authorize = typeof(UnbanUserController).GetCustomAttribute<AuthorizeAttribute>();
+        var permission = typeof(UnbanUserController).GetCustomAttribute<RequirePermissionAttribute>();
+
+        // Assert
+        authorize.ShouldNotBeNull();
+        ((string[])permissionsField!.GetValue(permission!)!).ShouldContain(PermissionConstants.ADMIN_BAN_USERS);
     }
 }

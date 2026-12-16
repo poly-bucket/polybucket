@@ -44,6 +44,44 @@ public class BanUserServiceTests
         var act = () => service.BanUserAsync(Guid.NewGuid(), Guid.NewGuid(), "spam", null, CancellationToken.None);
 
         // Assert
-        await act.ShouldThrowAsync<InvalidOperationException>();
+        var error = await act.ShouldThrowAsync<InvalidOperationException>();
+        error.Message.ShouldBe("User not found");
+    }
+
+    [Fact(DisplayName = "When the user is already banned, ban throws and does not save.")]
+    public async Task BanUserAsync_AlreadyBanned_Throws()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var user = new User { Id = userId, IsBanned = true, BanReason = "spam" };
+        _repository.Setup(r => r.FindByIdForUpdateAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        var service = new BanUserService(_repository.Object);
+
+        // Act
+        var act = () => service.BanUserAsync(userId, Guid.NewGuid(), "again", null, CancellationToken.None);
+
+        // Assert
+        var error = await act.ShouldThrowAsync<InvalidOperationException>();
+        error.Message.ShouldBe("User is already banned");
+        _repository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When the caller bans themselves, ban throws and does not save.")]
+    public async Task BanUserAsync_Self_Throws()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var user = new User { Id = userId, IsBanned = false };
+        _repository.Setup(r => r.FindByIdForUpdateAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        var service = new BanUserService(_repository.Object);
+
+        // Act
+        var act = () => service.BanUserAsync(userId, userId, "self", null, CancellationToken.None);
+
+        // Assert
+        var error = await act.ShouldThrowAsync<InvalidOperationException>();
+        error.Message.ShouldBe("Cannot ban yourself");
+        user.IsBanned.ShouldBeFalse();
+        _repository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }
