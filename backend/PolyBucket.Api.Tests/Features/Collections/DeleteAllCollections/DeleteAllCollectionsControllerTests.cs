@@ -82,4 +82,53 @@ public class DeleteAllCollectionsControllerTests
 
         Assert.IsType<UnauthorizedObjectResult>(result.Result);
     }
+
+    [Fact(DisplayName = "When the model state is invalid, DeleteAllCollections returns BadRequest.")]
+    public async Task DeleteAllCollections_InvalidModelState_ReturnsBadRequest()
+    {
+        var mock = new Mock<IDeleteAllCollectionsService>();
+        var controller = new DeleteAllCollectionsController(mock.Object, new Mock<ILogger<DeleteAllCollectionsController>>().Object);
+        controller.ModelState.AddModelError("AdminPassword", "required");
+
+        var result = await controller.DeleteAllCollections(
+            new DeleteAllCollectionsRequest { AdminPassword = "" },
+            CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+        mock.Verify(
+            s => s.DeleteAllCollectionsAsync(
+                It.IsAny<DeleteAllCollectionsRequest>(),
+                It.IsAny<ClaimsPrincipal>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact(DisplayName = "When the service throws an unexpected exception, DeleteAllCollections returns 500.")]
+    public async Task DeleteAllCollections_UnexpectedException_Returns500()
+    {
+        var mock = new Mock<IDeleteAllCollectionsService>();
+        mock
+            .Setup(s => s.DeleteAllCollectionsAsync(
+                It.IsAny<DeleteAllCollectionsRequest>(),
+                It.IsAny<ClaimsPrincipal>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("boom"));
+        var controller = new DeleteAllCollectionsController(mock.Object, new Mock<ILogger<DeleteAllCollectionsController>>().Object);
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())],
+                    "Test"))
+            }
+        };
+
+        var result = await controller.DeleteAllCollections(
+            new DeleteAllCollectionsRequest { AdminPassword = "secret" },
+            CancellationToken.None);
+
+        var status = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(500, status.StatusCode);
+    }
 }

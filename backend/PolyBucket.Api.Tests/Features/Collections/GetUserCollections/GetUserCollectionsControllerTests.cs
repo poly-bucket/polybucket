@@ -73,4 +73,26 @@ public class GetUserCollectionsControllerTests
         // Assert
         result.Result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(403);
     }
+
+    [Fact(DisplayName = "When page is 0 and pageSize is 0 or 101, GetCurrentUserCollections clamps them to 1 and 12.")]
+    public async Task GetCurrentUserCollections_InvalidPaging_Clamps()
+    {
+        // Arrange
+        var captured = new List<GetUserCollectionsQuery>();
+        _service
+            .Setup(s => s.GetUserCollectionsAsync(It.IsAny<GetUserCollectionsQuery>(), It.IsAny<CancellationToken>()))
+            .Callback<GetUserCollectionsQuery, CancellationToken>((query, _) => captured.Add(query))
+            .ReturnsAsync(new GetUserCollectionsResponseDto());
+        var controller = CreateController(_userId);
+
+        // Act
+        await controller.GetCurrentUserCollections(page: 0, pageSize: 0);
+        await controller.GetCurrentUserCollections(page: 2, pageSize: 101);
+
+        // Assert
+        captured[0].Page.ShouldBe(1);
+        captured[0].PageSize.ShouldBe(12);
+        captured[1].Page.ShouldBe(2);
+        captured[1].PageSize.ShouldBe(12);
+    }
 }

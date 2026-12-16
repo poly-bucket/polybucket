@@ -63,4 +63,19 @@ public class FavoriteCollectionControllerTests
         // Assert
         result.ShouldBeOfType<NotFoundObjectResult>();
     }
+
+    [Fact(DisplayName = "When the caller favorites another user's collection, ToggleFavorite returns Forbid.")]
+    public async Task ToggleFavorite_OtherUser_ReturnsForbid()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        _mediator.SetupSend<FavoriteCollectionCommand, FavoriteCollectionResponse>(
+            new FavoriteCollectionResponse { Success = false, Message = "You can only favorite your own collections." });
+
+        // Act
+        var result = await _controller.ToggleFavorite(id, new FavoriteCollectionCommand { CollectionId = id, IsFavorite = true });
+
+        // Assert
+        result.ShouldBeOfType<ForbidResult>();
+    }
 }
