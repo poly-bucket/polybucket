@@ -61,4 +61,21 @@ public class UpdateCategoryControllerTests
                 c.Color == "#3B82F6"),
             It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact(DisplayName = "When the model state is invalid, UpdateCategory returns BadRequest.")]
+    public async Task UpdateCategory_InvalidModel_ReturnsBadRequest()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        _controller.ModelState.AddModelError("Name", "Category name must be between 1 and 100 characters");
+
+        // Act
+        var result = await _controller.UpdateCategory(id, new UpdateCategoryCommand { Id = id, Name = "" });
+
+        // Assert
+        result.Result.ShouldBeOfType<BadRequestObjectResult>();
+        _mediator.Verify(
+            m => m.Send(It.IsAny<UpdateCategoryCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
 }

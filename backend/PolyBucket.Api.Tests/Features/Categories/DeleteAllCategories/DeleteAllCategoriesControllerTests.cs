@@ -83,4 +83,56 @@ public class DeleteAllCategoriesControllerTests
 
         Assert.IsType<UnauthorizedObjectResult>(result.Result);
     }
+
+    [Fact(DisplayName = "When the model state is invalid, DeleteAllCategories returns BadRequest.")]
+    public async Task DeleteAllCategories_InvalidModel_ReturnsBadRequest()
+    {
+        // Arrange
+        var mock = new Mock<IDeleteAllCategoriesService>();
+        var controller = new DeleteAllCategoriesController(mock.Object, new Mock<ILogger<DeleteAllCategoriesController>>().Object);
+        controller.ModelState.AddModelError("AdminPassword", "The AdminPassword field is required.");
+
+        // Act
+        var result = await controller.DeleteAllCategories(new DeleteAllCategoriesRequest(), CancellationToken.None);
+
+        // Assert
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+        mock.Verify(s => s.DeleteAllCategoriesAsync(
+            It.IsAny<DeleteAllCategoriesRequest>(),
+            It.IsAny<ClaimsPrincipal>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When the service throws an unexpected error, DeleteAllCategories returns 500.")]
+    public async Task DeleteAllCategories_UnexpectedError_Returns500()
+    {
+        // Arrange
+        var mock = new Mock<IDeleteAllCategoriesService>();
+        mock
+            .Setup(s => s.DeleteAllCategoriesAsync(
+                It.IsAny<DeleteAllCategoriesRequest>(),
+                It.IsAny<ClaimsPrincipal>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("boom"));
+        var controller = new DeleteAllCategoriesController(mock.Object, new Mock<ILogger<DeleteAllCategoriesController>>().Object);
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())],
+                    "Test"))
+            }
+        };
+
+        // Act
+        var result = await controller.DeleteAllCategories(
+            new DeleteAllCategoriesRequest { AdminPassword = "secret" },
+            CancellationToken.None);
+
+        // Assert
+        var status = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(500, status.StatusCode);
+        Assert.Equal("An unexpected error occurred while deleting all categories", status.Value);
+    }
 }

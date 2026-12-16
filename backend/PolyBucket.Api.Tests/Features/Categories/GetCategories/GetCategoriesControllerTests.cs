@@ -62,4 +62,18 @@ public class GetCategoriesControllerTests
             m => m.Send(It.IsAny<GetCategoriesQuery>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
+
+    [Fact(DisplayName = "When page size is zero, GetCategories returns BadRequest.")]
+    public async Task GetCategories_ZeroPageSize_ReturnsBadRequest()
+    {
+        // Act
+        var result = await _controller.GetCategories(1, 0, null);
+
+        // Assert
+        result.Result.ShouldBeOfType<BadRequestObjectResult>().Value
+            .ShouldBe("Page size must be between 1 and 100");
+        _mediator.Verify(
+            m => m.Send(It.IsAny<GetCategoriesQuery>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
 }

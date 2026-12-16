@@ -34,4 +34,21 @@ public class CreateCategoryControllerTests
         created.Value.ShouldBe(response);
         created.RouteName.ShouldBe("GetCategoryById");
     }
+
+    [Fact(DisplayName = "When the model state is invalid, CreateCategory returns BadRequest.")]
+    public async Task CreateCategory_InvalidModel_ReturnsBadRequest()
+    {
+        // Arrange
+        var controller = CreateController();
+        controller.ModelState.AddModelError("Name", "Category name must be between 1 and 100 characters");
+
+        // Act
+        var result = await controller.CreateCategory(new CreateCategoryCommand { Name = "" });
+
+        // Assert
+        result.Result.ShouldBeOfType<BadRequestObjectResult>();
+        _mediator.Verify(
+            m => m.Send(It.IsAny<CreateCategoryCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
 }
