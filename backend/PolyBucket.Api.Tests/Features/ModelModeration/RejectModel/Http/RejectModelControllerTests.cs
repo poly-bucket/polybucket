@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PolyBucket.Api.Common;
@@ -80,5 +81,54 @@ public class RejectModelControllerTests
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();
         _service.VerifyNoOtherCalls();
+    }
+
+    [Fact(DisplayName = "When rejection is disabled, the controller returns Forbidden.")]
+    public async Task RejectModel_RejectionDisabled_ReturnsForbidden()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        _service
+            .Setup(s => s.RejectAsync(modelId, _moderatorId, It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new UnauthorizedAccessException("Model rejection is disabled on this site."));
+
+        // Act
+        var result = await CreateController(_moderatorId).RejectModel(modelId, new RejectModelRequestDto { Reason = "policy" }, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
+    }
+
+    [Fact(DisplayName = "When the reason is invalid, the controller returns BadRequest.")]
+    public async Task RejectModel_InvalidReason_ReturnsBadRequest()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        _service
+            .Setup(s => s.RejectAsync(modelId, _moderatorId, It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ArgumentException("A rejection reason is required."));
+
+        // Act
+        var result = await CreateController(_moderatorId).RejectModel(modelId, new RejectModelRequestDto(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<BadRequestObjectResult>();
+    }
+
+    [Fact(DisplayName = "When the body is missing, the controller sends a null reason.")]
+    public async Task RejectModel_NullBody_PassesNullReason()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        _service
+            .Setup(s => s.RejectAsync(modelId, _moderatorId, null, It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        // Act
+        var result = await CreateController(_moderatorId).RejectModel(modelId, null, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<NoContentResult>();
+        _service.Verify(s => s.RejectAsync(modelId, _moderatorId, null, It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

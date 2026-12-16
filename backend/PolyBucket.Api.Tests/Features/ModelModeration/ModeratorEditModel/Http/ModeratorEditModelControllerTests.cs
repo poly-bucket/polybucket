@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PolyBucket.Api.Common;
 using PolyBucket.Api.Features.ModelModeration.EditModeratorModel.Http;
-using PolyBucket.Api.Features.ModelModeration.GetModelForModeration.Http;
 using PolyBucket.Api.Features.ModelModeration.ModeratorEditModel.Domain;
 using PolyBucket.Api.Features.ModelModeration.ModeratorEditModel.Http;
 using PolyBucket.Api.Tests.Testing;
@@ -22,9 +21,6 @@ public class ModeratorEditModelControllerTests
 
     private EditModeratorModelController CreateEditController(Guid? userId) =>
         new EditModeratorModelController(_service.Object).WithUser(userId);
-
-    private GetModelForModerationController CreateGetController(Guid? userId) =>
-        new GetModelForModerationController(_service.Object).WithUser(userId);
 
     private static ModeratorEditModelRequestDto EditRequest() => new()
     {
@@ -77,32 +73,20 @@ public class ModeratorEditModelControllerTests
         _service.VerifyNoOtherCalls();
     }
 
-    [Fact(DisplayName = "Get model for moderation returns Ok when the model exists.")]
-    public async Task GetModelForModeration_Found_ReturnsOk()
+    [Fact(DisplayName = "When the service throws an unexpected error, the controller returns BadRequest.")]
+    public async Task EditModel_UnexpectedError_ReturnsBadRequest()
     {
         // Arrange
         var modelId = Guid.NewGuid();
-        var model = new ModeratorEditModelResponseDto { Id = modelId, Name = "Pending" };
-        _service.Setup(s => s.GetModelForModerationAsync(modelId, It.IsAny<CancellationToken>())).ReturnsAsync(model);
+        _service
+            .Setup(s => s.EditModelAsync(modelId, _moderatorId, It.IsAny<ModeratorEditModelRequestDto>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("boom"));
 
         // Act
-        var result = await CreateGetController(_moderatorId).GetModelForModeration(modelId, CancellationToken.None);
+        var result = await CreateEditController(_moderatorId).EditModel(modelId, EditRequest(), CancellationToken.None);
 
         // Assert
-        result.Result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(model);
-    }
-
-    [Fact(DisplayName = "Get model for moderation returns NotFound when the model is missing.")]
-    public async Task GetModelForModeration_Missing_ReturnsNotFound()
-    {
-        // Arrange
-        var modelId = Guid.NewGuid();
-        _service.Setup(s => s.GetModelForModerationAsync(modelId, It.IsAny<CancellationToken>())).ReturnsAsync((ModeratorEditModelResponseDto?)null);
-
-        // Act
-        var result = await CreateGetController(_moderatorId).GetModelForModeration(modelId, CancellationToken.None);
-
-        // Assert
-        result.Result.ShouldBeOfType<NotFoundObjectResult>();
+        var badRequest = result.Result.ShouldBeOfType<BadRequestObjectResult>();
+        badRequest.Value.ShouldBeOfType<string>().ShouldContain("boom");
     }
 }

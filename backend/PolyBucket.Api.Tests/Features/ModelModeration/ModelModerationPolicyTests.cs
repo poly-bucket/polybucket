@@ -99,4 +99,59 @@ public class ModelModerationPolicyTests
         // Assert
         result.ShouldBeFalse();
     }
+
+    [Fact(DisplayName = "When upload moderation is off, moderation is not required.")]
+    public void IsModerationRequired_WhenUploadModerationDisabled_ReturnsFalse()
+    {
+        // Arrange
+        var settings = new ModelModerationSettingsSnapshot
+        {
+            RequireModeration = true,
+            RequireUploadModeration = false,
+            RequireModeratorApproval = true
+        };
+
+        // Act
+        var result = _policy.IsModerationRequired(settings);
+
+        // Assert
+        result.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "When moderator approval is off, moderation is not required.")]
+    public void IsModerationRequired_WhenModeratorApprovalDisabled_ReturnsFalse()
+    {
+        // Arrange
+        var settings = new ModelModerationSettingsSnapshot
+        {
+            RequireModeration = true,
+            RequireUploadModeration = true,
+            RequireModeratorApproval = false
+        };
+
+        // Act
+        var result = _policy.IsModerationRequired(settings);
+
+        // Assert
+        result.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "When only verified users are auto-approved, an unverified author still waits.")]
+    public void ShouldAutoApprove_WhenVerifiedFlagOnAndAuthorUnverified_ReturnsFalse()
+    {
+        // Arrange
+        var settings = new ModelModerationSettingsSnapshot
+        {
+            RequireModeration = true,
+            RequireUploadModeration = true,
+            RequireModeratorApproval = true,
+            AutoApproveVerifiedUsers = true
+        };
+
+        // Act
+        var result = _policy.ShouldAutoApprove(settings, authorEmailVerified: false);
+
+        // Assert
+        result.ShouldBeFalse();
+    }
 }

@@ -1,23 +1,13 @@
-using Microsoft.EntityFrameworkCore;
-using PolyBucket.Database.Entities.Models;
-using PolyBucket.Database.Entities.Models.Enums;
-using PolyBucket.Api.Features.ACL.Domain;
-using PolyBucket.Api.Features.ModelModeration.Domain;
-using PolyBucket.Api.Features.SystemSettings.Domain;
-using Shouldly;
-using System;
-using System.Linq;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
-using System.Threading.Tasks;
+using Shouldly;
 using Xunit;
 
 namespace PolyBucket.Api.Tests.Features.ModelModeration;
 
 [Collection("TestCollection")]
-public class ModelModerationIntegrationTests : BaseIntegrationTest
+public class ModelModerationIntegrationTests : ModelModerationIntegrationTest
 {
     public ModelModerationIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -94,96 +84,5 @@ public class ModelModerationIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-    }
-
-    private async Task SeedModerationSettingsAsync(bool requireModeration, bool autoApprove)
-    {
-        if (!await DbContext.SystemSetups.AnyAsync())
-        {
-            DbContext.SystemSetups.Add(new SystemSetup
-            {
-                Id = Guid.NewGuid(),
-                RequireModeration = requireModeration,
-                AutoApproveModels = autoApprove,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
-            });
-        }
-        else
-        {
-            var setup = await DbContext.SystemSetups.FirstAsync();
-            setup.RequireModeration = requireModeration;
-            setup.AutoApproveModels = autoApprove;
-        }
-
-        var modelSettings = await DbContext.ModelSettings.FirstOrDefaultAsync();
-        if (modelSettings == null)
-        {
-            DbContext.ModelSettings.Add(new ModelSettings
-            {
-                Id = Guid.NewGuid(),
-                RequireUploadModeration = true,
-                RequireModeratorApproval = true,
-                AutoApproveVerifiedUsers = false,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
-            });
-        }
-        else
-        {
-            modelSettings.RequireUploadModeration = true;
-            modelSettings.RequireModeratorApproval = true;
-            modelSettings.AutoApproveVerifiedUsers = false;
-            modelSettings.UpdatedAt = DateTime.UtcNow;
-        }
-
-        await DbContext.SaveChangesAsync();
-    }
-
-    private async Task<User> CreateModeratorUserAsync()
-    {
-        var moderatorRole = await DbContext.Roles.FirstAsync(r => r.Name == "Moderator");
-        var user = await UserFactory.CreateTestUser("moderator@test.com");
-        user.RoleId = moderatorRole.Id;
-        await DbContext.SaveChangesAsync();
-
-        var moderationPermissions = PermissionConstants.DefaultRoles.MODERATOR.Values
-            .SelectMany(p => p)
-            .Distinct()
-            .ToList();
-
-        var permissionEntities = await DbContext.Permissions
-            .Where(p => moderationPermissions.Contains(p.Name))
-            .ToListAsync();
-
-        foreach (var permission in permissionEntities)
-        {
-            if (!await DbContext.RolePermissions.AnyAsync(rp => rp.RoleId == moderatorRole.Id && rp.PermissionId == permission.Id))
-            {
-                DbContext.RolePermissions.Add(new RolePermission
-                {
-                    RoleId = moderatorRole.Id,
-                    PermissionId = permission.Id,
-                    IsGranted = true
-                });
-            }
-        }
-
-        await DbContext.SaveChangesAsync();
-        return user;
-    }
-
-    private static Guid ExtractModelId(string json)
-    {
-        using var doc = System.Text.Json.JsonDocument.Parse(json);
-        foreach (var prop in doc.RootElement.EnumerateObject())
-        {
-            if (prop.NameEquals("model") && prop.Value.TryGetProperty("id", out var idProp))
-            {
-                return Guid.Parse(idProp.GetString()!);
-            }
-        }
-
-        throw new InvalidOperationException("Model id not found in response");
     }
 }

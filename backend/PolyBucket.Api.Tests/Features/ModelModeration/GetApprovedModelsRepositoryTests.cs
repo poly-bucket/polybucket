@@ -130,6 +130,79 @@ public class GetApprovedModelsRepositoryTests : IDisposable
         result.Items[1].Name.ShouldBe("Older");
     }
 
+    [Fact(DisplayName = "A soft-deleted approved model is absent from the approved list.")]
+    public async Task GetApprovedAsync_ExcludesDeletedModels()
+    {
+        // Arrange
+        var authorId = Guid.NewGuid();
+        var reviewerId = Guid.NewGuid();
+        _context.Users.AddRange(
+            new User { Id = authorId, Email = "author@test.com", Username = "author", PasswordHash = "x", Salt = "x" },
+            new User { Id = reviewerId, Email = "reviewer@test.com", Username = "ada", PasswordHash = "x", Salt = "x" });
+        var deleted = new Model
+        {
+            Id = Guid.NewGuid(),
+            Name = "Deleted Approved",
+            Description = "Gone",
+            AuthorId = authorId,
+            Privacy = PrivacySettings.Public,
+            DeletedAt = DateTime.UtcNow
+        };
+        _context.Models.Add(deleted);
+        _context.ModelModerationRecords.Add(new ModelModerationRecord
+        {
+            Id = Guid.NewGuid(),
+            ModelId = deleted.Id,
+            Status = ModelModerationStatus.Approved,
+            ReviewedByUserId = reviewerId,
+            ReviewedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        // Act
+        var result = await _repository.GetApprovedAsync(1, 20);
+
+        // Assert
+        result.TotalCount.ShouldBe(0);
+        result.Items.ShouldBeEmpty();
+    }
+
+    [Fact(DisplayName = "A page past the last page is empty and keeps the total count.")]
+    public async Task GetApprovedAsync_PagePastEnd_ReturnsEmptyPage()
+    {
+        // Arrange
+        var authorId = Guid.NewGuid();
+        var reviewerId = Guid.NewGuid();
+        _context.Users.AddRange(
+            new User { Id = authorId, Email = "author@test.com", Username = "author", PasswordHash = "x", Salt = "x" },
+            new User { Id = reviewerId, Email = "reviewer@test.com", Username = "ada", PasswordHash = "x", Salt = "x" });
+        var model = new Model
+        {
+            Id = Guid.NewGuid(),
+            Name = "Reviewed",
+            Description = "Approved",
+            AuthorId = authorId,
+            Privacy = PrivacySettings.Public
+        };
+        _context.Models.Add(model);
+        _context.ModelModerationRecords.Add(new ModelModerationRecord
+        {
+            Id = Guid.NewGuid(),
+            ModelId = model.Id,
+            Status = ModelModerationStatus.Approved,
+            ReviewedByUserId = reviewerId,
+            ReviewedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        // Act
+        var result = await _repository.GetApprovedAsync(2, 20);
+
+        // Assert
+        result.Items.ShouldBeEmpty();
+        result.TotalCount.ShouldBe(1);
+    }
+
     public void Dispose()
     {
         _context.Dispose();

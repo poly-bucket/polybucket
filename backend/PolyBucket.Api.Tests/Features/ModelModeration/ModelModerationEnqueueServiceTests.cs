@@ -141,6 +141,108 @@ public class ModelModerationEnqueueServiceTests
         keys[0].ShouldNotBe(keys[1]);
     }
 
+    [Fact(DisplayName = "When a new model is private, no record is written and no notice is sent.")]
+    public async Task ApplyModerationStateForNewModel_WhenPrivate_DoesNotWriteOrNotify()
+    {
+        // Arrange
+        var model = new Model { Id = Guid.NewGuid(), Name = "Secret", Privacy = PrivacySettings.Private, IsPublic = false };
+        var service = CreateService();
+
+        // Act
+        await service.ApplyModerationStateForNewModelAsync(model, Guid.NewGuid());
+
+        // Assert
+        model.IsPublic.ShouldBeFalse();
+        _records.Verify(r => r.UpsertRecordAsync(It.IsAny<ModelModerationRecord>(), It.IsAny<CancellationToken>()), Times.Never);
+        _records.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _publisher.Verify(p => p.PublishAsync(It.IsAny<NotificationRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When an approved model stays public, it is not queued again.")]
+    public async Task ApplyModerationStateForPublicVisibilityChange_WhenApproved_StaysPublic()
+    {
+        // Arrange
+        var model = new Model { Id = Guid.NewGuid(), Privacy = PrivacySettings.Public, IsPublic = false };
+        _records.Setup(r => r.GetByModelIdAsync(model.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ModelModerationRecord { ModelId = model.Id, Status = ModelModerationStatus.Approved });
+        var service = CreateService();
+
+        // Act
+        await service.ApplyModerationStateForPublicVisibilityChangeAsync(model, Guid.NewGuid());
+
+        // Assert
+        model.IsPublic.ShouldBeTrue();
+        _records.Verify(r => r.UpdateModelAsync(model, It.IsAny<CancellationToken>()), Times.Once);
+        _records.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _records.Verify(r => r.UpsertRecordAsync(It.IsAny<ModelModerationRecord>(), It.IsAny<CancellationToken>()), Times.Never);
+        _publisher.Verify(p => p.PublishAsync(It.IsAny<NotificationRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When a pending model changes visibility, it stays hidden and reviewers are not notified again.")]
+    public async Task ApplyModerationStateForPublicVisibilityChange_WhenPending_ForcesHidden()
+    {
+        // Arrange
+        var model = new Model { Id = Guid.NewGuid(), Privacy = PrivacySettings.Public, IsPublic = true };
+        _records.Setup(r => r.GetByModelIdAsync(model.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ModelModerationRecord { ModelId = model.Id, Status = ModelModerationStatus.Pending });
+        var service = CreateService();
+
+        // Act
+        await service.ApplyModerationStateForPublicVisibilityChangeAsync(model, Guid.NewGuid());
+
+        // Assert
+        model.IsPublic.ShouldBeFalse();
+        _records.Verify(r => r.UpsertRecordAsync(It.IsAny<ModelModerationRecord>(), It.IsAny<CancellationToken>()), Times.Never);
+        _publisher.Verify(p => p.PublishAsync(It.IsAny<NotificationRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        _records.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact(DisplayName = "When a private model has no open review, visibility change does not start one.")]
+    public async Task ApplyModerationStateForPublicVisibilityChange_WhenPrivate_ReturnsBeforeReview()
+    {
+        // Arrange
+        var model = new Model { Id = Guid.NewGuid(), Privacy = PrivacySettings.Private, IsPublic = false };
+        _records.Setup(r => r.GetByModelIdAsync(model.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ModelModerationRecord?)null);
+        var service = CreateService();
+
+        // Act
+        await service.ApplyModerationStateForPublicVisibilityChangeAsync(model, Guid.NewGuid());
+
+        // Assert
+        _records.Verify(r => r.UpdateModelAsync(It.IsAny<Model>(), It.IsAny<CancellationToken>()), Times.Never);
+        _records.Verify(r => r.UpsertRecordAsync(It.IsAny<ModelModerationRecord>(), It.IsAny<CancellationToken>()), Times.Never);
+        _records.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _publisher.Verify(p => p.PublishAsync(It.IsAny<NotificationRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When a rejected model becomes public, it is queued again.")]
+    public async Task ApplyModerationStateForPublicVisibilityChange_WhenRejectedBecomesPublic_QueuesAgain()
+    {
+        // Arrange
+        var authorId = Guid.NewGuid();
+        var reviewerId = Guid.NewGuid();
+        var model = new Model { Id = Guid.NewGuid(), Name = "Benchy", Privacy = PrivacySettings.Public, IsPublic = true };
+        _records.Setup(r => r.GetByModelIdAsync(model.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ModelModerationRecord { ModelId = model.Id, Status = ModelModerationStatus.Rejected });
+        _policy.Setup(p => p.ShouldAutoApprove(It.IsAny<ModelModerationSettingsSnapshot>(), true)).Returns(false);
+        _recipients.Setup(r => r.GetUserIdsWithQueuePermissionAsync(authorId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Guid> { reviewerId });
+        var service = CreateService();
+
+        // Act
+        await service.ApplyModerationStateForPublicVisibilityChangeAsync(model, authorId);
+
+        // Assert
+        model.IsPublic.ShouldBeFalse();
+        _records.Verify(r => r.UpsertRecordAsync(
+            It.Is<ModelModerationRecord>(record => record.ModelId == model.Id && record.Status == ModelModerationStatus.Pending),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _publisher.Verify(p => p.PublishAsync(
+            It.Is<NotificationRequest>(request => request.RecipientUserId == reviewerId && request.Type == NotificationType.ModelPendingReview),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private ModelModerationEnqueueService CreateService() =>
         new(_policy.Object, _settings.Object, _records.Object, _recipients.Object, _publisher.Object, _clock);
 
