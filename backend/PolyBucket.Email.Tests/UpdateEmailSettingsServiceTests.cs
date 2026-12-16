@@ -164,4 +164,159 @@ public class UpdateEmailSettingsServiceTests
         exception.Errors.ShouldContain(e => e.Contains("SMTP host"));
         exception.Errors.ShouldContain(e => e.Contains("From address"));
     }
+
+    [Fact(DisplayName = "When email verification is required while delivery is disabled, the update is rejected.")]
+    public async Task Update_RequireVerificationWhileDisabled_ThrowsValidation()
+    {
+        // Arrange
+        var service = CreateService(new EffectiveEmailSettings());
+        var update = SmtpUpdate(requireVerification: true) with { Transport = EmailTransportKind.Disabled };
+
+        // Act
+        var exception = await Should.ThrowAsync<DomainValidationException>(() => service.UpdateAsync(update));
+
+        // Assert
+        exception.Errors.ShouldContain(e => e.Contains("delivery is disabled"));
+        _dispatchSignal.Verify(s => s.Notify(), Times.Never);
+    }
+
+    [Fact(DisplayName = "When email verification is required without a public URL, the update is rejected.")]
+    public async Task Update_RequireVerificationWithoutPublicUrl_ThrowsValidation()
+    {
+        // Arrange
+        var service = CreateService(CurrentSmtp(DateTime.UtcNow) with { PublicBaseUrl = string.Empty });
+        var update = SmtpUpdate(requireVerification: true) with { PublicBaseUrl = string.Empty };
+
+        // Act
+        var exception = await Should.ThrowAsync<DomainValidationException>(() => service.UpdateAsync(update));
+
+        // Assert
+        exception.Errors.ShouldContain(e => e.Contains("public base URL"));
+    }
+
+    [Fact(DisplayName = "When a recent test is followed by a host change, requiring verification is rejected and nothing is saved.")]
+    public async Task Update_RequireVerificationAfterHostChange_ThrowsWithoutSave()
+    {
+        // Arrange
+        var service = CreateService(CurrentSmtp(DateTime.UtcNow));
+
+        // Act
+        var exception = await Should.ThrowAsync<DomainValidationException>(() =>
+            service.UpdateAsync(SmtpUpdate(host: "smtp.other.example", requireVerification: true)));
+
+        // Assert
+        exception.Errors.ShouldContain(e => e.Contains("successful test email"));
+        _repository.Verify(r => r.UpsertAsync(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _dispatchSignal.Verify(s => s.Notify(), Times.Never);
+    }
+
+    [Fact(DisplayName = "When the host changes and verification stays off, the connection test timestamp is cleared.")]
+    public async Task Update_HostChangeWithoutVerification_ClearsLastTest()
+    {
+        // Arrange
+        var service = CreateService(CurrentSmtp(DateTime.UtcNow));
+
+        // Act
+        await service.UpdateAsync(SmtpUpdate(host: "smtp.other.example"));
+
+        // Assert
+        _saved![EmailSystemSettingKeys.EmailLastSuccessfulTestAt].ShouldBeEmpty();
+        _dispatchSignal.Verify(s => s.Notify(), Times.Once);
+    }
+
+    [Fact(DisplayName = "When verification is already on, an old test timestamp still allows the save.")]
+    public async Task Update_VerificationAlreadyOn_DoesNotNeedNewTest()
+    {
+        // Arrange
+        var current = CurrentSmtp(DateTime.UtcNow.AddDays(-3)) with { RequireEmailVerification = true };
+        var service = CreateService(current);
+
+        // Act
+        await service.UpdateAsync(SmtpUpdate(requireVerification: true));
+
+        // Assert
+        _saved![EmailSystemSettingKeys.EmailRequireVerification].ShouldBe("true");
+        _dispatchSignal.Verify(s => s.Notify(), Times.Once);
+    }
+
+    [Fact(DisplayName = "When text fields have extra spaces, the host is trimmed, a blank name becomes PolyBucket, the public URL loses its slash, and a blank reply-to is stored empty.")]
+    public async Task Update_NormalizesWhitespace()
+    {
+        // Arrange
+        var service = CreateService(CurrentSmtp());
+        var update = SmtpUpdate() with
+        {
+            SmtpHost = "  smtp.example.com  ",
+            FromName = "   ",
+            ReplyTo = "   ",
+            PublicBaseUrl = "https://models.example.com/"
+        };
+
+        // Act
+        await service.UpdateAsync(update);
+
+        // Assert
+        _saved![EmailSystemSettingKeys.EmailSmtpServer].ShouldBe("smtp.example.com");
+        _saved[EmailSystemSettingKeys.EmailFromName].ShouldBe("PolyBucket");
+        _saved[EmailSystemSettingKeys.EmailPublicBaseUrl].ShouldBe("https://models.example.com");
+        _saved[EmailSystemSettingKeys.EmailReplyTo].ShouldBeEmpty();
+        _saved.ContainsKey(EmailSystemSettingKeys.EmailLastSuccessfulTestAt).ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "When reply-to is not an email or the public URL is not absolute, the update is rejected.")]
+    public async Task Update_InvalidReplyToAndPublicUrl_ThrowsValidation()
+    {
+        // Arrange
+        var service = CreateService(CurrentSmtp());
+        var update = SmtpUpdate() with { ReplyTo = "not-an-email", PublicBaseUrl = "models.example" };
+
+        // Act
+        var exception = await Should.ThrowAsync<DomainValidationException>(() => service.UpdateAsync(update));
+
+        // Assert
+        exception.Errors.ShouldContain(e => e.Contains("Reply-To"));
+        exception.Errors.ShouldContain(e => e.Contains("absolute URL"));
+    }
+
+    [Fact(DisplayName = "When clearPassword is set together with a new password, the stored password is erased.")]
+    public async Task Update_ClearPasswordWinsOverNewPassword()
+    {
+        // Arrange
+        var service = CreateService(CurrentSmtp());
+
+        // Act
+        await service.UpdateAsync(SmtpUpdate(password: "new-secret", clearPassword: true));
+
+        // Assert
+        _saved![EmailSystemSettingKeys.EmailSmtpPassword].ShouldBeEmpty();
+    }
+
+    [Fact(DisplayName = "When the host differs only by letter case, the connection test timestamp stays in place.")]
+    public async Task Update_HostLetterCase_DoesNotClearLastTest()
+    {
+        // Arrange
+        var service = CreateService(CurrentSmtp(DateTime.UtcNow));
+
+        // Act
+        await service.UpdateAsync(SmtpUpdate(host: "SMTP.EXAMPLE.COM"));
+
+        // Assert
+        _saved!.ContainsKey(EmailSystemSettingKeys.EmailLastSuccessfulTestAt).ShouldBeFalse();
+        _saved[EmailSystemSettingKeys.EmailSmtpServer].ShouldBe("SMTP.EXAMPLE.COM");
+    }
+
+    [Fact(DisplayName = "When the username differs by letter case, the connection test timestamp is cleared.")]
+    public async Task Update_UsernameLetterCase_ClearsLastTest()
+    {
+        // Arrange
+        var service = CreateService(CurrentSmtp(DateTime.UtcNow));
+        var update = SmtpUpdate() with { SmtpUsername = "User" };
+
+        // Act
+        await service.UpdateAsync(update);
+
+        // Assert
+        _saved![EmailSystemSettingKeys.EmailSmtpUsername].ShouldBe("User");
+        _saved[EmailSystemSettingKeys.EmailLastSuccessfulTestAt].ShouldBeEmpty();
+    }
 }

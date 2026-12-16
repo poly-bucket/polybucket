@@ -91,4 +91,39 @@ public class TestEmailConfigurationServiceTests
         result.Message.ShouldBe("Authentication failed: 535");
         _repository.Verify(r => r.RecordSuccessfulTestAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Fact(DisplayName = "When no transport is registered for the selected kind, the test fails at configuration and records nothing.")]
+    public async Task Test_MissingTransport_FailsAtConfiguration()
+    {
+        // Arrange
+        var service = CreateService(Enabled);
+        _factory.Setup(f => f.Get(EmailTransportKind.Smtp)).Returns((IEmailTransport?)null);
+
+        // Act
+        var result = await service.TestAsync("admin@example.com");
+
+        // Assert
+        result.Success.ShouldBeFalse();
+        result.Stages.ShouldHaveSingleItem().Stage.ShouldBe(EmailDiagnosticStage.Configuration);
+        _repository.Verify(r => r.RecordSuccessfulTestAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When the recipient has surrounding spaces, the envelope address is trimmed.")]
+    public async Task Test_PaddedRecipient_TrimsAddress()
+    {
+        // Arrange
+        var service = CreateService(Enabled);
+        EmailEnvelope? captured = null;
+        _transport.Setup(t => t.DiagnoseAsync(It.IsAny<EmailEnvelope>(), It.IsAny<EffectiveEmailSettings>(), It.IsAny<CancellationToken>()))
+            .Callback<EmailEnvelope, EffectiveEmailSettings, CancellationToken>((envelope, _, _) => captured = envelope)
+            .ReturnsAsync(new EmailDiagnosticResult(true, [new EmailDiagnosticStageResult(EmailDiagnosticStage.Send, true, "ok", 1)]));
+
+        // Act
+        var result = await service.TestAsync("  admin@example.com  ");
+
+        // Assert
+        result.Success.ShouldBeTrue();
+        captured.ShouldNotBeNull();
+        captured.To.ShouldBe("admin@example.com");
+    }
 }
