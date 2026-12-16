@@ -56,11 +56,11 @@ python3 docs/scripts/generate_api_test_inventory.py
 
 | Action | Controller | HTTP | Route | Auth / gates | Filters | Beh | Smoke | Int | Integration test | Unit tests | Gap notes |
 |--------|------------|------|-------|--------------|---------|-----|-------|-----|------------------|------------|----------|
-| GetFileConfig | `GetFileConfigController` | Get | `api/files` | public* | — | Y | — | — | `—` | `Files/GetFileConfig/Http/GetFileConfigControllerTests.cs` | |
-| GetSupportedExtensions | `GetSupportedExtensionsController` | Get | `api/files` | public* | — | Y | — | — | `—` | `Files/GetSupportedExtensions/Http/GetSupportedExtensionsControllerTests.cs` | |
-| GetSupportedExtensionsByType | `GetSupportedExtensionsByTypeController` | Get | `api/files` | public* | — | — | — | — | `—` | `—` | |
-| StreamFileById | `StreamFileByIdController` | Get | `api/files` | public* | download-policy | Y | — | — | `—` | `Files/StreamFileById/Http/StreamFileByIdControllerTests.cs` | |
-| StreamModelFile | `StreamModelFileController` | Get | `api/files` | public* | download-policy | Y | — | — | `—` | `Files/StreamModelFile/Http/StreamModelFileControllerTests.cs` | |
+| GetFileConfig | `GetFileConfigController` | Get | `api/files` | public* | — | Y | — | — | `—` | `Files/GetFileConfig/Http/GetFileConfigControllerTests.cs` | Auth: C1, C2; Gates: G8; Errors: 200, 401 |
+| GetSupportedExtensions | `GetSupportedExtensionsController` | Get | `api/files` | public* | — | Y | — | — | `—` | `Files/GetSupportedExtensions/Http/GetSupportedExtensionsControllerTests.cs` | Auth: C1; Gates: G8; Errors: 200, 401 |
+| GetSupportedExtensionsByType | `GetSupportedExtensionsByTypeController` | Get | `api/files` | public* | — | — | — | — | `—` | `—` | Auth: C1; Errors: 200, 400 |
+| StreamFileById | `StreamFileByIdController` | Get | `api/files` | public* | download-policy | Y | — | — | `—` | `Files/StreamFileById/Http/StreamFileByIdControllerTests.cs` | Auth: C1, C2; Gates: G6, G8; Errors: 200, 400, 401, 403, 404, 500 |
+| StreamModelFile | `StreamModelFileController` | Get | `api/files` | public* | download-policy | Y | — | — | `—` | `Files/StreamModelFile/Http/StreamModelFileControllerTests.cs` | Auth: C1, C2; Gates: G6; Errors: 200, 400, 401, 403, 404, 500 |
 
 ## ModelModeration
 
