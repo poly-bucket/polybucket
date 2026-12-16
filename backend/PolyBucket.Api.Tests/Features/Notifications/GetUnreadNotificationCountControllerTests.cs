@@ -22,7 +22,7 @@ public class GetUnreadNotificationCountControllerTests
     {
         // Arrange
         var userId = Guid.NewGuid();
-        _service.Setup(s => s.GetUnreadCountAsync(userId, It.IsAny<NotificationType?>(), It.IsAny<CancellationToken>())).ReturnsAsync(4);
+        _service.Setup(s => s.GetUnreadCountAsync(userId, null, It.IsAny<CancellationToken>())).ReturnsAsync(4);
         var controller = CreateController(userId);
 
         // Act
@@ -32,6 +32,24 @@ public class GetUnreadNotificationCountControllerTests
         var ok = result.ShouldBeOfType<OkObjectResult>();
         ok.Value.ShouldBe(new UnreadNotificationCountResponse(4));
         controller.Response.Headers.CacheControl.ToString().ShouldBe("no-store");
+        _service.Verify(s => s.GetUnreadCountAsync(userId, null, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact(DisplayName = "A signed-in user with no unread notifications gets a count of 0.")]
+    public async Task GetUnreadCount_Zero_ReturnsOk()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        _service.Setup(s => s.GetUnreadCountAsync(userId, null, It.IsAny<CancellationToken>())).ReturnsAsync(0);
+        var controller = CreateController(userId);
+
+        // Act
+        var result = await controller.GetUnreadCount(CancellationToken.None);
+
+        // Assert
+        var ok = result.ShouldBeOfType<OkObjectResult>();
+        ok.Value.ShouldBe(new UnreadNotificationCountResponse(0));
+        _service.Verify(s => s.GetUnreadCountAsync(userId, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact(DisplayName = "A caller without a user id claim gets 401.")]
@@ -45,6 +63,7 @@ public class GetUnreadNotificationCountControllerTests
 
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();
+        _service.Verify(s => s.GetUnreadCountAsync(It.IsAny<Guid>(), It.IsAny<NotificationType?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact(DisplayName = "A type filter is passed through and limits the unread count.")]

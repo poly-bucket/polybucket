@@ -33,6 +33,22 @@ public class MarkAllNotificationsReadControllerTests
         ok.Value.ShouldBe(new MarkAllNotificationsReadResponse(7));
     }
 
+    [Fact(DisplayName = "Marking all read returns zero when no notifications change.")]
+    public async Task MarkAllRead_NoneUpdated_ReturnsZero()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        _service.Setup(s => s.MarkAllReadAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(0);
+        var controller = CreateController(userId);
+
+        // Act
+        var result = await controller.MarkAllRead(CancellationToken.None);
+
+        // Assert
+        var ok = result.ShouldBeOfType<OkObjectResult>();
+        ok.Value.ShouldBe(new MarkAllNotificationsReadResponse(0));
+    }
+
     [Fact(DisplayName = "A caller without a user id claim gets 401.")]
     public async Task MarkAllRead_NoUserClaim_ReturnsUnauthorized()
     {
@@ -44,5 +60,6 @@ public class MarkAllNotificationsReadControllerTests
 
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();
+        _service.Verify(s => s.MarkAllReadAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

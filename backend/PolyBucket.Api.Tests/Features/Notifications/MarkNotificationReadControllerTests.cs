@@ -60,5 +60,6 @@ public class MarkNotificationReadControllerTests
 
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();
+        _service.Verify(s => s.MarkReadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

@@ -51,6 +51,40 @@ public class GetNotificationsControllerTests
         _service.Verify(s => s.GetNotificationsAsync(It.IsAny<Guid>(), It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Theory(DisplayName = "In-range page and page size values, with unreadOnly false, are passed to the service.")]
+    [InlineData(1, 1)]
+    [InlineData(1, NotificationLimits.MaxPageSize)]
+    public async Task GetNotifications_ValidPagingBounds_CallsService(int page, int pageSize)
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var response = new GetNotificationsResponse { Page = page, PageSize = pageSize };
+        _service.Setup(s => s.GetNotificationsAsync(userId, false, page, pageSize, It.IsAny<CancellationToken>())).ReturnsAsync(response);
+        var controller = CreateController(userId);
+
+        // Act
+        var result = await controller.GetNotifications(page, pageSize, false, CancellationToken.None);
+
+        // Assert
+        var ok = result.ShouldBeOfType<OkObjectResult>();
+        ok.Value.ShouldBe(response);
+        _service.Verify(s => s.GetNotificationsAsync(userId, false, page, pageSize, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact(DisplayName = "A negative page is rejected with 400 and does not call the service.")]
+    public async Task GetNotifications_NegativePage_ReturnsBadRequest()
+    {
+        // Arrange
+        var controller = CreateController(Guid.NewGuid());
+
+        // Act
+        var result = await controller.GetNotifications(-1, 20, false, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<BadRequestObjectResult>();
+        _service.Verify(s => s.GetNotificationsAsync(It.IsAny<Guid>(), It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact(DisplayName = "A caller without a user id claim gets 401.")]
     public async Task GetNotifications_NoUserClaim_ReturnsUnauthorized()
     {
