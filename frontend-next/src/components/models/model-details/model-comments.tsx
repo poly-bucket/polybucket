@@ -193,7 +193,10 @@ export function ModelComments({ modelId, canWrite = true }: ModelCommentsProps) 
       setLoadError(null);
       try {
         const result = await getComments({ targetId: modelId, targetType: "Model" }, nextPage, PAGE_SIZE);
-        setComments((previous) => (nextPage === 1 ? result.comments : [...previous, ...result.comments]));
+        const nextComments = result.comments ?? [];
+        setComments((previous) =>
+          nextPage === 1 ? nextComments : [...previous, ...nextComments]
+        );
         setTotalCount(result.totalCount);
         setTotalPages(result.totalPages);
         setPage(nextPage);

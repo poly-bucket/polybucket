@@ -39,7 +39,8 @@ export type ApiRegisterResponse = {
 export async function apiPostJson<T>(
   path: string,
   body: unknown,
-  accessToken?: string
+  accessToken?: string,
+  timeoutMs?: number
 ): Promise<{ ok: boolean; status: number; data: T | null; text: string }> {
   const base = getPolybucketApiUrl();
   const headers: Record<string, string> = {
@@ -54,6 +55,7 @@ export async function apiPostJson<T>(
     headers,
     body: JSON.stringify(body),
     cache: "no-store",
+    signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
   });
   const text = await res.text();
   let data: T | null = null;

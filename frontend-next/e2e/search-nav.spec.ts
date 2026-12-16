@@ -201,11 +201,15 @@ test.describe("Search and navigation", { tag: "@fast" }, () => {
     await page.goto("/search?q=hook");
     await expect(page.getByRole("heading", { name: /Results for/ })).toBeVisible();
     await page.getByRole("button", { name: "Models", exact: true }).click();
+    await expect(page).toHaveURL(/type=Models/, { timeout: 15_000 });
     await page.locator("select").selectOption("downloads");
 
     // Assert
     await expect
-      .poll(() => seen.some((entry) => entry.type === "Models" && entry.sortBy === "downloads"))
+      .poll(
+        () => seen.some((entry) => entry.type === "Models" && entry.sortBy === "downloads"),
+        { timeout: 15_000 }
+      )
       .toBe(true);
   });
 

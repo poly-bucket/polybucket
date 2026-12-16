@@ -221,7 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify(body),
         });
-        const data = (await res.json()) as {
+        let data: {
           requiresTwoFactor?: boolean;
           user?: AuthUser;
           requiresFirstTimeSetup?: boolean;
@@ -229,6 +229,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           isAdmin?: boolean;
           message?: string;
         };
+        try {
+          data = (await res.json()) as typeof data;
+        } catch {
+          return { success: false, error: "Login failed" };
+        }
 
         if (!res.ok) {
           return { success: false, error: data.message ?? getThrownLoginMessage(data) };

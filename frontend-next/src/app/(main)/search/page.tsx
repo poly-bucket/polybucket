@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Box, User, FolderOpen, Layers } from "lucide-react";
 import { Button } from "@/components/primitives/button";
@@ -40,17 +40,26 @@ export default function SearchPage() {
   const [data, setData] = useState<SearchResultsData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pendingSearchRef = useRef<string | null>(null);
 
   const updateParams = useCallback(
     (updates: Record<string, string>) => {
-      const next = new URLSearchParams(searchParams.toString());
+      const next = new URLSearchParams(pendingSearchRef.current ?? searchParams.toString());
       for (const [key, value] of Object.entries(updates)) {
         next.set(key, value);
       }
-      router.replace(`/search?${next.toString()}`, { scroll: false });
+      const serialized = next.toString();
+      pendingSearchRef.current = serialized;
+      router.replace(`/search?${serialized}`, { scroll: false });
     },
     [searchParams, router],
   );
+
+  useEffect(() => {
+    if (pendingSearchRef.current === searchParams.toString()) {
+      pendingSearchRef.current = null;
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!query.trim()) {

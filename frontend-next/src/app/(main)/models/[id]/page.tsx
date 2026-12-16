@@ -11,7 +11,10 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   try {
     const { id } = await params;
-    const response = await fetchModelById(id);
+    const response = await Promise.race([
+      fetchModelById(id).catch(() => null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+    ]);
     const model = response?.model;
     if (model?.name) {
       return {

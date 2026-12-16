@@ -162,14 +162,28 @@ export async function handleLoginBody(
       response: NextResponse;
     }
 > {
-  const result = await apiPostJson<ApiLoginResponse>("/api/auth/login", body);
-  if (!result.ok || !result.data) {
+  const LOGIN_UPSTREAM_TIMEOUT_MS = 4000;
+  let result: Awaited<ReturnType<typeof apiPostJson<ApiLoginResponse>>>;
+  try {
+    result = await apiPostJson<ApiLoginResponse>(
+      "/api/auth/login",
+      body,
+      undefined,
+      LOGIN_UPSTREAM_TIMEOUT_MS
+    );
+  } catch {
     return {
       kind: "error",
-      response: NextResponse.json(
-        result.data ?? { message: result.text || "Login failed" },
-        { status: result.status || 401 }
-      ),
+      response: NextResponse.json({ message: "Login failed" }, { status: 503 }),
+    };
+  }
+  if (!result.ok || !result.data) {
+    const upstreamText = result.text?.trim() ?? "";
+    const message =
+      upstreamText && !upstreamText.startsWith("<") ? upstreamText : "Login failed";
+    return {
+      kind: "error",
+      response: NextResponse.json(result.data ?? { message }, { status: result.status || 401 }),
     };
   }
   const login = result.data;

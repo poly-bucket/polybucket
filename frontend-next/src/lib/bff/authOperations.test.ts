@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { handleRegisterBody, handleStartImpersonation } from "./authOperations";
+import { handleLoginBody, handleRegisterBody, handleStartImpersonation } from "./authOperations";
 import { NextRequest } from "next/server";
 import { clearEncryptionKeyCacheForTests } from "./sessionKey";
 
@@ -28,6 +28,32 @@ vi.mock("./userProfile", () => ({
   rolesFromRoleString: (role?: string | null) => (role ? [role] : []),
   profileFromLoginResponse: () => null,
 }));
+
+describe("handleLoginBody", () => {
+  beforeEach(() => {
+    mockPost.mockReset();
+  });
+
+  it("returns login failed when the auth api cannot be reached", async () => {
+    // Arrange
+    mockPost.mockRejectedValue(new Error("fetch failed"));
+
+    // Act
+    const outcome = await handleLoginBody({
+      emailOrUsername: "invalid@test.com",
+      password: "wrongpassword",
+    });
+
+    // Assert
+    expect(outcome.kind).toBe("error");
+    if (outcome.kind !== "error") {
+      return;
+    }
+    expect(outcome.response.status).toBe(503);
+    const body = (await outcome.response.json()) as { message?: string };
+    expect(body.message).toBe("Login failed");
+  });
+});
 
 describe("handleRegisterBody", () => {
   const previousSecret = process.env.SESSION_SECRET;

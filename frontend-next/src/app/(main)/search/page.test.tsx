@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "@/test/test-utils";
 import { SearchType } from "@/lib/services/searchService";
 import SearchPage from "./page";
@@ -11,9 +12,10 @@ const queryState = vi.hoisted(() => ({
 }));
 
 const mockSearch = vi.hoisted(() => vi.fn());
+const mockReplace = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
   useSearchParams: () => ({
     get: (key: string) => {
       if (key === "q") return queryState.q;
@@ -40,6 +42,7 @@ describe("SearchPage", () => {
     queryState.type = null;
     queryState.sortBy = null;
     queryState.page = null;
+    mockReplace.mockReset();
     mockSearch.mockReset().mockResolvedValue({
       results: [],
       totalCount: 0,
@@ -92,6 +95,23 @@ describe("SearchPage", () => {
       sortBy: "relevance",
       sortDescending: false,
     });
+  });
+
+  it("keeps the model type when sort changes before the address updates", async () => {
+    // Arrange
+    queryState.q = "hook";
+    const user = userEvent.setup();
+    render(<SearchPage />, { mockAuth: { user: null } });
+    await screen.findByRole("heading", { name: /Results for/ });
+
+    // Act
+    await user.click(screen.getByRole("button", { name: "Models", exact: true }));
+    await user.selectOptions(screen.getByRole("combobox"), "downloads");
+
+    // Assert
+    const lastUrl = String(mockReplace.mock.calls.at(-1)?.[0]);
+    expect(lastUrl).toContain("type=Models");
+    expect(lastUrl).toContain("sortBy=downloads");
   });
 
   it("does not search when the query is blank", async () => {

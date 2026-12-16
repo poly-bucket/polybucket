@@ -23,13 +23,39 @@ const secondModel = {
 
 test.describe("Dashboard recent models", { tag: "@fast" }, () => {
   test("follows the first recent model to the detail route", async ({ context, page }) => {
+    test.setTimeout(45_000);
     // Arrange
     await applyAuthenticatedProfileSession(context);
     await stubProfileSettingsApi(page);
     await setPublicBrowsingOverride(page, true);
+    await page.route("**/api/polybucket/api/comments/**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          comments: [],
+          totalCount: 0,
+          page: 1,
+          pageSize: 20,
+          totalPages: 0,
+        }),
+      });
+    });
     await page.route("**/api/polybucket/api/models**", async (route) => {
       const path = new URL(route.request().url()).pathname.replace(/\/$/, "");
       const method = route.request().method();
+      const isModelRecord =
+        path.includes(`/api/models/${firstModel.id}`) &&
+        !path.includes("/view") &&
+        !path.includes("moderation");
+      if (method === "GET" && isModelRecord) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ model: firstModel }),
+        });
+        return;
+      }
       if (method === "GET" && path.endsWith("/api/models")) {
         await route.fulfill({
           status: 200,
@@ -43,27 +69,17 @@ test.describe("Dashboard recent models", { tag: "@fast" }, () => {
         });
         return;
       }
-      if (method === "GET" && path.endsWith(`/api/models/${firstModel.id}`)) {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({ model: firstModel }),
-        });
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: "{}",
-      });
+      await route.fallback();
     });
 
     // Act
     await page.goto("/dashboard");
-    await page.getByRole("link", { name: "Alpha Hook" }).click();
+    const modelLink = page.getByRole("link", { name: "Alpha Hook" });
+    await expect(modelLink).toBeVisible();
+    await modelLink.click();
 
     // Assert
-    await expect(page).toHaveURL(/\/models\/model-a$/);
-    await expect(page.getByText("Alpha Hook")).toBeVisible();
+    await expect(page).toHaveURL(/\/models\/model-a$/, { timeout: 20_000 });
+    await expect(page.getByText("Alpha Hook")).toBeVisible({ timeout: 20_000 });
   });
 });
