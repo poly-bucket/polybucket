@@ -45,4 +45,36 @@ public class GetAllReportsControllerTests
         result.ShouldBeOfType<BadRequestObjectResult>();
         _service.VerifyNoOtherCalls();
     }
+
+    [Theory(DisplayName = "Boundary page sizes call the service and return Ok.")]
+    [InlineData(1)]
+    [InlineData(100)]
+    public async Task GetAllReports_BoundaryPageSize_ReturnsOk(int pageSize)
+    {
+        // Arrange
+        var response = new ReportsResponse();
+        _service.Setup(s => s.GetAllReportsAsync(1, pageSize, null, null, It.IsAny<CancellationToken>())).ReturnsAsync(response);
+        var controller = new GetAllReportsController(_service.Object);
+
+        // Act
+        var result = await controller.GetAllReports(1, pageSize, null, null, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(response);
+    }
+
+    [Fact(DisplayName = "Resolution and type filters reach the service.")]
+    public async Task GetAllReports_Filters_ReachService()
+    {
+        // Arrange
+        var response = new ReportsResponse();
+        _service.Setup(s => s.GetAllReportsAsync(2, 10, false, ReportType.Comment, It.IsAny<CancellationToken>())).ReturnsAsync(response);
+        var controller = new GetAllReportsController(_service.Object);
+
+        // Act
+        var result = await controller.GetAllReports(2, 10, false, ReportType.Comment, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(response);
+    }
 }

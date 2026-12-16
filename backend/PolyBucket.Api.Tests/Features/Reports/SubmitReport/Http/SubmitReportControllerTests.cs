@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PolyBucket.Api.Features.Reports.Domain;
@@ -48,4 +49,58 @@ public class SubmitReportControllerTests
         // Assert
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(report);
     }
+
+    [Fact(DisplayName = "When the caller has no user id, SubmitReport returns Forbidden.")]
+    public async Task SubmitReport_NoUser_ReturnsForbidden()
+    {
+        // Arrange
+        var controller = new SubmitReportController(_service.Object).WithUser(null);
+
+        // Act
+        var result = await controller.SubmitReport(Request(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
+        _service.VerifyNoOtherCalls();
+    }
+
+    [Fact(DisplayName = "When reporting is disabled, SubmitReport returns Forbidden.")]
+    public async Task SubmitReport_ReportingDisabled_ReturnsForbidden()
+    {
+        // Arrange
+        _service
+            .Setup(s => s.SubmitReportAsync(It.IsAny<ReportType>(), It.IsAny<Guid>(), _userId, It.IsAny<ReportReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new UnauthorizedAccessException("Reporting is disabled on this site."));
+        var controller = new SubmitReportController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.SubmitReport(Request(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
+    }
+
+    [Fact(DisplayName = "When report details are rejected, SubmitReport returns BadRequest.")]
+    public async Task SubmitReport_InvalidDetails_ReturnsBadRequest()
+    {
+        // Arrange
+        _service
+            .Setup(s => s.SubmitReportAsync(It.IsAny<ReportType>(), It.IsAny<Guid>(), _userId, It.IsAny<ReportReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ArgumentException("Report details are required."));
+        var controller = new SubmitReportController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.SubmitReport(Request(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBe("Report details are required.");
+    }
+
+    private static SubmitReportRequest Request() => new()
+    {
+        Type = ReportType.Model,
+        TargetId = Guid.NewGuid(),
+        Reason = ReportReason.Spam,
+        Description = "Looks like spam content"
+    };
 }

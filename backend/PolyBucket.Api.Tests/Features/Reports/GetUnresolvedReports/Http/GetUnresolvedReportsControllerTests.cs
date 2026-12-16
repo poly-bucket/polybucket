@@ -28,4 +28,20 @@ public class GetUnresolvedReportsControllerTests
         // Assert
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(reports);
     }
+
+    [Fact(DisplayName = "When no reports are unresolved, the controller returns Ok with an empty list.")]
+    public async Task GetUnresolvedReports_Empty_ReturnsOk()
+    {
+        // Arrange
+        var service = new Mock<IGetUnresolvedReportsService>();
+        service.Setup(s => s.GetUnresolvedReportsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new List<Report>());
+        var controller = new GetUnresolvedReportsController(service.Object);
+
+        // Act
+        var result = await controller.GetUnresolvedReports(CancellationToken.None);
+
+        // Assert
+        var body = result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeAssignableTo<IEnumerable<Report>>();
+        body.ShouldBeEmpty();
+    }
 }

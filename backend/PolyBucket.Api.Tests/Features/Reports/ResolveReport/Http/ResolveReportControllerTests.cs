@@ -32,4 +32,20 @@ public class ResolveReportControllerTests
         // Assert
         result.ShouldBeOfType<OkResult>();
     }
+
+    [Fact(DisplayName = "When the caller has no user id, ResolveReport throws.")]
+    public async Task ResolveReport_NoUser_Throws()
+    {
+        // Arrange
+        var controller = new ResolveReportController(_service.Object).WithUser(null);
+
+        // Act
+        var act = () => controller.ResolveReport(Guid.NewGuid(), new ResolveReportRequest { Resolution = "closed" }, CancellationToken.None);
+
+        // Assert
+        await Should.ThrowAsync<UnauthorizedAccessException>(act);
+        _service.Verify(
+            s => s.ResolveReportAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
 }
