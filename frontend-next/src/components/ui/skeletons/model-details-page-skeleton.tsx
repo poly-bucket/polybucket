@@ -3,7 +3,10 @@ import { PreviewPanelSkeleton } from "@/components/ui/skeletons/preview-panel-sk
 
 export function ModelDetailsPageSkeleton() {
   return (
-    <div className="mx-auto max-w-[95rem] px-3 py-4 sm:px-4 sm:py-6 md:px-6 lg:px-8 lg:py-8">
+    <div
+      data-testid="model-details-page-skeleton"
+      className="mx-auto max-w-[95rem] px-3 py-4 sm:px-4 sm:py-6 md:px-6 lg:px-8 lg:py-8"
+    >
       <div className="mb-6 flex items-center gap-2">
         <Skeleton className="h-4 w-20" />
         <Skeleton className="h-4 w-4" />

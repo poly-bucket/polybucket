@@ -288,7 +288,7 @@ Do not add a second test for these cases.
 
 ### MDL-05 Model detail page states
 
-**Status:** open. **Layer:** component. Extend the model details page test.
+**Status:** done. Tests: `shows the page skeleton while the model is loading`, `shows the not-found copy and does not mount comments when the model has no name`, `shows the error state and hides download actions when the model request fails`, `records one view for the model id`, `does not record a view when the session key is already set`, `does not mount comments for a federated model`, `does not mount comments when the site hides the comments section`, `mounts comments as read-only when the visitor cannot write`, and `disables reactions for the owner` in `model-details-page.test.tsx`. **Layer:** component. Extend the model details page test.
 
 **Why:** The page records a view, loads the model, and chooses the carousel, the sidebar, and comments. Visitors currently have no component test for the not-found, load-error, or loading states. `recordModelView` must run once per model id. A second effect run must not post a second view in the same session key (`modelViewsService` already tests the key helper, not the page).
 
@@ -333,7 +333,7 @@ Do not add a second test for these cases.
 
 ### SRCH-01 Search page filters
 
-**Status:** open. **Layer:** component and fast end-to-end.
+**Status:** done. Tests: `resets the query and aborts the in-flight search when the dialog closes`, `shows model, user, and collection groups and opens the user profile`, and `shows the empty state when quick search fails` in `search-command.test.tsx`; `links a user to their profile`, `links a collection to its page`, and `shows the empty state when there are no results` in `search-results.test.tsx`; `searches with the type, sort, page, and page size from the query string`, `falls back to all types when the type parameter is unknown`, and `does not search when the query is blank` in `search/page.test.tsx`; `sends the model type and downloads sort on the search request` in `e2e/search-nav.spec.ts`. **Layer:** component and fast end-to-end.
 
 **Why:** `SearchCommand` and `SearchResults` have no component tests. `/search` has no page test. `e2e/search-nav.spec.ts` opens the command palette, shows an empty state, shows one model hit, and renders the results shell. It does not change type, sort, or page, and it does not render user or collection hits.
 
@@ -364,7 +364,7 @@ Do not add a second test for these cases.
 
 ### HOME-01 Dashboard recent models
 
-**Status:** open. **Layer:** component and fast end-to-end.
+**Status:** done. Tests: `shows one skeleton for each recent-model slot while loading`, `shows the empty state when there are no models`, `links each model card to the detail route`, and `shows the error state when the fetch fails` in `recent-models-section.test.tsx`; `follows the first recent model to the detail route` in `e2e/dashboard.spec.ts`. **Layer:** component and fast end-to-end.
 
 **Why:** `/` redirects to `/dashboard`. The dashboard page, `DashboardContent`, and `RecentModelsSection` have no tests. `e2e/profile-dashboard.integrated.spec.ts` only checks that recent models or an empty state appear. It does not open a model from that list.
 
@@ -408,7 +408,7 @@ Do not add a second test for these cases.
 
 ### AUTH-01 Setup wizard resume
 
-**Status:** open. **Layer:** component.
+**Status:** done. Tests: `sends a signed-out visitor to login`, `sends a non-admin to the home page`, `resumes on the email step when admin and storage are already configured`, `moves from storage to email after storage is saved`, and `completes setup once and leaves the setup route` in `setup/page.test.tsx`; `does not finish storage before a successful connection test` and `finishes storage after a successful test and a healthy API` in `StorageSetupStep.test.tsx`; `does not save a blank site name` and `saves a site name and contact email once` in `SiteEssentialsStep.test.tsx`; `continues with the security fields and does not call the API` in `SiteSecurityStep.test.tsx`; `skips the password change once` in `AdminAccountSetupStep.test.tsx`. **Layer:** component.
 
 **Why:** First-time setup writes the admin, storage, email, and site records. `/setup` has no test. Login tests only assert that an admin is sent to `/setup`. `EmailSetupStep` is tested. The other steps and the resume rule are not. `resumeStepFromStatus` skips security (step 1) when storage is already configured. A wrong resume step can mark setup complete before storage exists.
 

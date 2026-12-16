@@ -179,6 +179,36 @@ test.describe("Search and navigation", { tag: "@fast" }, () => {
     await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   });
 
+  test("sends the model type and downloads sort on the search request", async ({ page }) => {
+    // Arrange
+    await setPublicBrowsingOverride(page, true);
+    const seen: Array<{ type: string | null; sortBy: string | null }> = [];
+    await page.route("**/api/polybucket/api/search**", async (route) => {
+      const url = new URL(route.request().url());
+      seen.push({
+        type: url.searchParams.get("type"),
+        sortBy: url.searchParams.get("sortBy"),
+      });
+      const query = url.searchParams.get("query") ?? "hook";
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(emptySearchResponse(query)),
+      });
+    });
+
+    // Act
+    await page.goto("/search?q=hook");
+    await expect(page.getByRole("heading", { name: /Results for/ })).toBeVisible();
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.locator("select").selectOption("downloads");
+
+    // Assert
+    await expect
+      .poll(() => seen.some((entry) => entry.type === "Models" && entry.sortBy === "downloads"))
+      .toBe(true);
+  });
+
   test("opens upload from the authenticated navigation", async ({ context, page }) => {
     // Arrange
     await applyAuthenticatedProfileSession(context);
