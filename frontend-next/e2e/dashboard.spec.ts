@@ -80,6 +80,8 @@ test.describe("Dashboard recent models", { tag: "@fast" }, () => {
 
     // Assert
     await expect(page).toHaveURL(/\/models\/model-a$/, { timeout: 20_000 });
-    await expect(page.getByText("Alpha Hook")).toBeVisible({ timeout: 20_000 });
+    await expect(
+      page.locator('[data-slot="card-title"]').getByText("Alpha Hook", { exact: true })
+    ).toBeVisible({ timeout: 20_000 });
   });
 });
