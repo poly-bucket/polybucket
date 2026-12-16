@@ -71,4 +71,20 @@ public class CreateCommentControllerTests
         result.ShouldBeOfType<UnauthorizedResult>();
         _service.VerifyNoOtherCalls();
     }
+
+    [Fact(DisplayName = "When an admin comments, the service is told the caller is an admin.")]
+    public async Task CreateComment_Admin_PassesAdminFlag()
+    {
+        // Arrange
+        var request = Request();
+        var response = new CommentResponse { Id = Guid.NewGuid(), Content = request.Content };
+        _service.Setup(s => s.CreateAsync(_userId, request.Target, request.Content, null, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CreateCommentResult(response, null));
+
+        // Act
+        var result = await new CreateCommentController(_service.Object).WithUser(_userId, "Admin").CreateComment(request, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<OkObjectResult>();
+    }
 }

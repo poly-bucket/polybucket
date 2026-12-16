@@ -30,4 +30,19 @@ public class GetCommentStatisticsControllerTests
         // Assert
         result.ShouldBeOfType<OkObjectResult>();
     }
+
+    [Fact(DisplayName = "When the target type is invalid, the controller returns BadRequest.")]
+    public async Task GetStatistics_InvalidTarget_ReturnsBadRequest()
+    {
+        // Arrange
+        _service.Setup(s => s.GetAsync("printer", It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GetCommentStatisticsResult(null, "Invalid target type: printer"));
+        var controller = new GetCommentStatisticsController(_service.Object).WithUser(Guid.NewGuid());
+
+        // Act
+        var result = await controller.GetStatistics("printer", Guid.NewGuid(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<BadRequestObjectResult>();
+    }
 }

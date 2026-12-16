@@ -46,4 +46,34 @@ public class DislikeCommentControllerTests
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();
     }
+
+    [Fact(DisplayName = "When the comment does not exist, the controller returns NotFound.")]
+    public async Task Dislike_Missing_ReturnsNotFound()
+    {
+        // Arrange
+        _service.Setup(s => s.ReactAsync(It.IsAny<Guid>(), _userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CommentReactionOutcome.NotFound);
+        var controller = new DislikeCommentController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.DislikeComment(Guid.NewGuid(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<NotFoundResult>();
+    }
+
+    [Fact(DisplayName = "When the caller dislikes their own comment, the controller returns Forbid.")]
+    public async Task Dislike_Forbidden_ReturnsForbid()
+    {
+        // Arrange
+        _service.Setup(s => s.ReactAsync(It.IsAny<Guid>(), _userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CommentReactionOutcome.Forbidden);
+        var controller = new DislikeCommentController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.DislikeComment(Guid.NewGuid(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<ForbidResult>();
+    }
 }

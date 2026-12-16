@@ -1,12 +1,10 @@
 using System.Net;
-using System.Net.Http.Json;
 using Shouldly;
-using Xunit;
 
 namespace PolyBucket.Api.Tests.Features.Comments.DeleteAllCommentsForTarget;
 
 [Collection("TestCollection")]
-public class DeleteAllCommentsForTargetIntegrationTests : BaseIntegrationTest
+public class DeleteAllCommentsForTargetIntegrationTests : CommentsIntegrationTest
 {
     public DeleteAllCommentsForTargetIntegrationTests(TestCollectionFixture testFixture) : base(testFixture)
     {
@@ -20,9 +18,89 @@ public class DeleteAllCommentsForTargetIntegrationTests : BaseIntegrationTest
         var client = Factory.CreateClient();
 
         // Act
-        var response = await client.DeleteAsync($"/api/comments/target/model/{System.Guid.NewGuid()}");
+        var response = await client.DeleteAsync($"/api/comments/target/model/{Guid.NewGuid()}");
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When a user deletes every comment on a target, the response is Forbidden.")]
+    public async Task DeleteAll_User_ReturnsForbidden()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var seeded = await SeedCommentAsync("delete-all-user-owner@test.com");
+        using var client = await ClientFor("delete-all-user@test.com", "User");
+
+        // Act
+        var response = await client.DeleteAsync($"/api/comments/target/model/{seeded.Model.Id}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When a moderator deletes every comment on a target, the response is Forbidden.")]
+    public async Task DeleteAll_Moderator_ReturnsForbidden()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var seeded = await SeedCommentAsync("delete-all-mod-owner@test.com");
+        using var client = await ClientFor("delete-all-mod@test.com", "Moderator");
+
+        // Act
+        var response = await client.DeleteAsync($"/api/comments/target/model/{seeded.Model.Id}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When the target type is unknown, DeleteAllCommentsForTarget returns BadRequest.")]
+    public async Task DeleteAll_UnknownType_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await ClientFor("delete-all-admin-type@test.com", "Admin");
+
+        // Act
+        var response = await client.DeleteAsync($"/api/comments/target/printer/{Guid.NewGuid()}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadBody(response)).GetProperty("message").GetString().ShouldBe("Invalid target type: printer");
+    }
+
+    [Fact(DisplayName = "When an admin deletes comments for a target, comments on another target remain.")]
+    public async Task DeleteAll_Admin_DeletesOnlyThatTarget()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var seeded = await SeedCommentAsync("delete-all-owner@test.com");
+        var otherModel = await ModelFactory.CreateTestModel("Other target", "desc", seeded.Author.Id);
+        var other = await AddCommentAsync(seeded.Author, otherModel.Id, "keep");
+        using var client = await ClientFor("delete-all-admin@test.com", "Admin");
+
+        // Act
+        var response = await client.DeleteAsync($"/api/comments/target/model/{seeded.Model.Id}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await FindCommentAsync(seeded.Comment.Id)).ShouldBeNull();
+        (await FindCommentAsync(other.Id)).ShouldNotBeNull();
+    }
+
+    [Fact(DisplayName = "When an admin deletes comments for a target that has none, the response is Ok.")]
+    public async Task DeleteAll_EmptyTarget_ReturnsOk()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var author = await CreateTestUser("delete-all-empty-owner@test.com", Password);
+        var model = await ModelFactory.CreateTestModel("Empty target", "desc", author.Id);
+        using var client = await ClientFor("delete-all-empty-admin@test.com", "Admin");
+
+        // Act
+        var response = await client.DeleteAsync($"/api/comments/target/model/{model.Id}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

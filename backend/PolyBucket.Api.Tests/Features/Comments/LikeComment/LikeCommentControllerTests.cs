@@ -63,4 +63,19 @@ public class LikeCommentControllerTests
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();
     }
+
+    [Fact(DisplayName = "When the caller likes their own comment, the controller returns Forbid.")]
+    public async Task Like_Forbidden_ReturnsForbid()
+    {
+        // Arrange
+        _service.Setup(s => s.ReactAsync(It.IsAny<Guid>(), _userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CommentReactionOutcome.Forbidden);
+        var controller = new LikeCommentController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.LikeComment(Guid.NewGuid(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<ForbidResult>();
+    }
 }

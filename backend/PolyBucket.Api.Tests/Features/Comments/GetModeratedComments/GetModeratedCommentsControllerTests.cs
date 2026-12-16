@@ -27,4 +27,19 @@ public class GetModeratedCommentsControllerTests
         // Assert
         result.ShouldBeOfType<OkObjectResult>();
     }
+
+    [Fact(DisplayName = "When paging is invalid, the controller returns BadRequest.")]
+    public async Task GetModeratedComments_InvalidPage_ReturnsBadRequest()
+    {
+        // Arrange
+        _service.Setup(s => s.GetAsync(0, 20, It.IsAny<System.Guid?>(), false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GetModeratedCommentsResult(null, "Page must be at least 1 and page size between 1 and 100"));
+        var controller = new GetModeratedCommentsController(_service.Object).WithUser(System.Guid.NewGuid(), "Moderator");
+
+        // Act
+        var result = await controller.GetModeratedComments(0, cancellationToken: CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<BadRequestObjectResult>();
+    }
 }
