@@ -303,6 +303,7 @@ export function TwoFactorAuth() {
             <div className="flex justify-center p-4 bg-white rounded-lg">
               <QRCode value={initData.qrCodeUrl} size={200} level="M" />
             </div>
+            <p className="break-all font-mono text-sm text-white">{initData.secretKey}</p>
             <p className="text-xs text-white/60">
               After scanning, click &quot;Enable 2FA&quot; and enter the 6-digit code.
             </p>

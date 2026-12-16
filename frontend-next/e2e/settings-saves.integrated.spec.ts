@@ -5,7 +5,8 @@
  * - E2E_LOGIN_EMAIL
  * - E2E_LOGIN_PASSWORD
  * The account must already exist. Saving the bio overwrites that field
- * with a unique test string. This spec does not delete the account.
+ * with a unique test string. The privacy test turns the public profile
+ * back on before it ends. This spec does not delete the account.
  */
 import { test, expect } from "@playwright/test";
 import { skipWithoutIntegratedCreds } from "./helpers/skipWithoutIntegratedCreds";
@@ -52,5 +53,40 @@ test.describe("Integrated · Settings saves", { tag: "@integrated" }, () => {
         .getByText("No active sessions found")
         .or(sessions.getByRole("button", { name: "Revoke" }).first())
     ).toBeVisible();
+  });
+
+  test("keeps public profile off after reload and turns it back on", async ({ page }) => {
+    // Arrange
+    await loginAsTestUser(page);
+    await page.goto("/settings/profile?tab=privacy");
+    const publicProfile = page.getByRole("switch", { name: "Public profile" });
+    await expect(publicProfile).toBeVisible();
+    if ((await publicProfile.getAttribute("aria-checked")) !== "true") {
+      await publicProfile.click();
+      await expect(page.getByText("Privacy settings saved")).toBeVisible();
+    }
+
+    try {
+      // Act
+      await publicProfile.click();
+      await expect(
+        page.getByText("Your profile is private. Other people cannot open your profile page.")
+      ).toBeVisible();
+      await page.reload();
+
+      // Assert
+      await expect(page.getByRole("switch", { name: "Public profile" })).toHaveAttribute(
+        "aria-checked",
+        "false"
+      );
+    } finally {
+      await page.goto("/settings/profile?tab=privacy");
+      const toggle = page.getByRole("switch", { name: "Public profile" });
+      await expect(toggle).toBeVisible();
+      if ((await toggle.getAttribute("aria-checked")) !== "true") {
+        await toggle.click();
+        await expect(page.getByText("Privacy settings saved")).toBeVisible();
+      }
+    }
   });
 });

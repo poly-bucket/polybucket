@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { render, screen } from "@/test/test-utils";
 import SecuritySettingsPage from "./page";
@@ -61,5 +61,17 @@ describe("SecuritySettingsPage", () => {
       "newpassword123",
       "newpassword123"
     );
+  });
+
+  it("shows the two-factor section on the Two-factor tab", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    render(<SecuritySettingsPage />);
+
+    // Act
+    await user.click(screen.getByRole("tab", { name: "Two-factor" }));
+
+    // Assert
+    expect(screen.getByTestId("two-factor-auth")).toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -132,6 +132,8 @@ export function ModelDetailsPage() {
   const [downloadingFiles, setDownloadingFiles] = useState<Set<string>>(
     new Set()
   );
+  const [isDownloadingArchive, setIsDownloadingArchive] = useState(false);
+  const archiveDownloadLock = useRef(false);
   const [selectedTabId, setSelectedTabId] = useState<string | null>(null);
   const [siteAccessPolicy, setSiteAccessPolicy] = useState<SiteAccessPolicy | null>(
     null
@@ -330,6 +332,11 @@ export function ModelDetailsPage() {
       rejectDownloadAttempt();
       return;
     }
+    if (archiveDownloadLock.current) {
+      return;
+    }
+    archiveDownloadLock.current = true;
+    setIsDownloadingArchive(true);
     try {
       const client = ApiClientFactory.getApiClient();
       const response = await client.downloadModel_DownloadModel(model.id);
@@ -354,6 +361,9 @@ export function ModelDetailsPage() {
       toast.error(
         "Download failed: " + (err instanceof Error ? err.message : "Unknown error")
       );
+    } finally {
+      archiveDownloadLock.current = false;
+      setIsDownloadingArchive(false);
     }
   }, [model, canDownload, rejectDownloadAttempt]);
 
@@ -409,6 +419,7 @@ export function ModelDetailsPage() {
       const client = ApiClientFactory.getApiClient();
       await client.deleteModel_DeleteModel(model.id);
       toast.success("Model deleted");
+      setShowDeleteConfirm(false);
       router.push("/dashboard");
     } catch (err) {
       toast.error(
@@ -416,7 +427,6 @@ export function ModelDetailsPage() {
       );
     } finally {
       setIsDeleting(false);
-      setShowDeleteConfirm(false);
     }
   }, [model?.id, user?.id, router]);
 
@@ -587,6 +597,7 @@ export function ModelDetailsPage() {
             isFederated={!!model.isFederated}
             isAuthenticated={isAuthenticated}
             canDownload={canDownload}
+            isDownloadingArchive={isDownloadingArchive}
             isDeleting={isDeleting}
             onDownload={handleDownload}
             onDelete={() => setShowDeleteConfirm(true)}

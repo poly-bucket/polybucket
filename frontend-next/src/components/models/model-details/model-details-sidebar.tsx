@@ -84,6 +84,7 @@ interface ModelDetailsSidebarProps {
   isFederated: boolean;
   isAuthenticated: boolean;
   canDownload: boolean;
+  isDownloadingArchive?: boolean;
   isDeleting: boolean;
   onDownload: () => void;
   onDelete: () => void;
@@ -133,6 +134,7 @@ export function ModelDetailsSidebar({
   isFederated,
   isAuthenticated,
   canDownload,
+  isDownloadingArchive = false,
   isDeleting,
   onDownload,
   onDelete,
@@ -304,7 +306,7 @@ export function ModelDetailsSidebar({
               variant="glass"
               className="w-full"
               onClick={onDownload}
-              disabled={!canDownload}
+              disabled={!canDownload || isDownloadingArchive}
             >
               <Download className="h-5 w-5" />
               Download ({formatNumber(downloads)})

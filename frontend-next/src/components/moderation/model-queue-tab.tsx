@@ -66,6 +66,7 @@ export function ModelQueueTab({
   }, [loadQueue]);
 
   const handleApprove = async (model: ModelModerationQueueItem) => {
+    if (pendingId != null) return;
     try {
       setPendingId(model.id);
       await approveModel(model.id);

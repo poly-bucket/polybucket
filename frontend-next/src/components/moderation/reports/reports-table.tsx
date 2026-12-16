@@ -120,7 +120,7 @@ export function ReportsTable({
     if (!selectedReport || !resolution.trim()) return;
     try {
       setResolving(true);
-      await resolveReport(selectedReport.id!, resolution);
+      await resolveReport(selectedReport.id!, resolution.trim());
       setSelectedReport(null);
       setResolution("");
       await fetchReports();

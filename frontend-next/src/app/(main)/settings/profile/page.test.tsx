@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "@/test/test-utils";
 import ProfileSettingsPage from "./page";
 import { fetchUserProfile } from "@/lib/services/userProfileService";
@@ -72,6 +73,21 @@ describe("ProfileSettingsPage", () => {
     await waitFor(() => {
       expect(mockFetchUserProfile).toHaveBeenCalledWith("user-1");
     });
+  });
+
+  it("renders the privacy section on the Privacy tab", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    render(<ProfileSettingsPage />, {
+      mockAuth: { user: mockUser },
+    });
+    await screen.findByPlaceholderText(/tell us about yourself/i);
+
+    // Act
+    await user.click(screen.getByRole("tab", { name: "Privacy" }));
+
+    // Assert
+    expect(screen.getByRole("switch", { name: "Public profile" })).toBeInTheDocument();
   });
 
   it("shows loading state initially", () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { render, screen, waitFor } from "@/test/test-utils";
+import { toast } from "sonner";
 import type { AuthUser } from "@/lib/auth/authSession";
 import { defaultModelMetadataRules } from "@/lib/models/model-metadata";
 import ModelUploadView from "./model-upload-view";
@@ -230,5 +231,52 @@ describe("ModelUploadView submit", () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
     expect(mockPush).toHaveBeenCalledWith("/models/model-42");
     expect(mockUploadModel).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the site cap message and queues only the admitted files", async () => {
+    // Arrange
+    mockGetModelUploadConfig.mockResolvedValue({
+      fileTypes: [
+        {
+          fileExtension: ".stl",
+          displayName: "STL",
+          mimeType: "model/stl",
+          maxFileSizeBytes: 100 * 1024 * 1024,
+          maxPerUpload: null,
+          category: "3D",
+          priority: 1,
+          enabled: true,
+        },
+      ],
+      maxFilesPerUpload: 2,
+      siteMaxFileSizeBytes: 100 * 1024 * 1024,
+    });
+    vi.mocked(toast.warning).mockClear();
+    const user = userEvent.setup({ delay: null });
+    render(<ModelUploadView />, { mockAuth: { user: signedInUser } });
+    await screen.findByRole("button", { name: "Choose files" });
+    const fileInput = document.querySelector('input[type="file"]');
+    if (!(fileInput instanceof HTMLInputElement)) {
+      throw new Error("File input missing");
+    }
+
+    // Act
+    await user.upload(fileInput, [
+      new File(["a"], "alpha.stl", { type: "model/stl" }),
+      new File(["b"], "beta.stl", { type: "model/stl" }),
+      new File(["c"], "gamma.stl", { type: "model/stl" }),
+    ]);
+
+    // Assert
+    await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining("Maximum of 2 files allowed.")
+    );
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining("1 file(s) were not added.")
+    );
+    expect(screen.getByRole("button", { name: "Remove alpha.stl" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove beta.stl" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove gamma.stl" })).not.toBeInTheDocument();
   });
 });

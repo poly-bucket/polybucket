@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { render, screen, waitFor, within } from "@/test/test-utils";
@@ -11,6 +11,7 @@ const mockCreateComment = vi.fn();
 const mockReact = vi.fn();
 const mockRemoveReaction = vi.fn();
 const mockReport = vi.fn();
+const mockDelete = vi.fn();
 const mockToastError = vi.fn();
 
 vi.mock("sonner", () => ({
@@ -24,6 +25,7 @@ vi.mock("@/lib/services/commentsService", async (importOriginal) => ({
   reactToComment: (...args: unknown[]) => mockReact(...args),
   removeCommentReaction: (...args: unknown[]) => mockRemoveReaction(...args),
   reportComment: (...args: unknown[]) => mockReport(...args),
+  deleteComment: (...args: unknown[]) => mockDelete(...args),
 }));
 
 const signedInUser: AuthUser = {
@@ -77,7 +79,12 @@ describe("ModelComments", () => {
     mockReact.mockReset();
     mockRemoveReaction.mockReset();
     mockReport.mockReset();
+    mockDelete.mockReset();
     mockToastError.mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("prompts anonymous visitors to sign in without loading comments", async () => {
@@ -216,5 +223,155 @@ describe("ModelComments", () => {
     expect(screen.getByRole("article", { name: /comment by printer/i })).toBeInTheDocument();
     expect(mockGetComments).toHaveBeenLastCalledWith({ targetId: "model-1", targetType: "Model" }, 2, 20);
     expect(screen.queryByRole("button", { name: /load more comments/i })).not.toBeInTheDocument();
+  });
+
+  it("deletes a top-level comment and its reply and drops the count by one", async () => {
+    // Arrange
+    const reply = comment({
+      id: "r1",
+      content: "Nested reply",
+      authorUsername: "helper",
+      parentCommentId: "c1",
+      canDelete: true,
+    });
+    mockGetComments.mockResolvedValue(
+      page([comment({ canDelete: true, replies: [reply] })], { totalCount: 1 })
+    );
+    mockDelete.mockResolvedValue(undefined);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    render(<ModelComments modelId="model-1" />, { mockAuth: { user: signedInUser } });
+    const parent = await screen.findByRole("article", { name: /comment by printer/i });
+    expect(screen.getByRole("article", { name: /comment by helper/i })).toBeInTheDocument();
+
+    // Act
+    await user.click(within(parent).getByRole("button", { name: /delete/i }));
+
+    // Assert
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+    expect(mockDelete).toHaveBeenCalledWith("c1");
+    await waitFor(() =>
+      expect(screen.queryByRole("article", { name: /comment by printer/i })).not.toBeInTheDocument()
+    );
+    expect(screen.queryByRole("article", { name: /comment by helper/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/comments \(1\)/i)).not.toBeInTheDocument();
+  });
+
+  it("deletes a reply without dropping the top-level count", async () => {
+    // Arrange
+    const reply = comment({
+      id: "r1",
+      content: "Nested reply",
+      authorUsername: "helper",
+      parentCommentId: "c1",
+      canDelete: true,
+    });
+    mockGetComments.mockResolvedValue(
+      page([comment({ canDelete: true, replies: [reply] })], { totalCount: 1 })
+    );
+    mockDelete.mockResolvedValue(undefined);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    render(<ModelComments modelId="model-1" />, { mockAuth: { user: signedInUser } });
+    const replyArticle = await screen.findByRole("article", { name: /comment by helper/i });
+
+    // Act
+    await user.click(within(replyArticle).getByRole("button", { name: /delete/i }));
+
+    // Assert
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+    expect(mockDelete).toHaveBeenCalledWith("r1");
+    await waitFor(() =>
+      expect(screen.queryByRole("article", { name: /comment by helper/i })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole("article", { name: /comment by printer/i })).toBeInTheDocument();
+    expect(screen.getByText(/comments \(1\)/i)).toBeInTheDocument();
+  });
+
+  it("does not delete a comment when the user dismisses confirm", async () => {
+    // Arrange
+    mockGetComments.mockResolvedValue(page([comment({ canDelete: true })]));
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const user = userEvent.setup();
+    render(<ModelComments modelId="model-1" />, { mockAuth: { user: signedInUser } });
+    const article = await screen.findByRole("article", { name: /comment by printer/i });
+
+    // Act
+    await user.click(within(article).getByRole("button", { name: /delete/i }));
+
+    // Assert
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(article).toBeInTheDocument();
+  });
+
+  it("keeps the comment and shows an error when delete fails", async () => {
+    // Arrange
+    mockGetComments.mockResolvedValue(page([comment({ canDelete: true })]));
+    mockDelete.mockRejectedValue(new Error("offline"));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    render(<ModelComments modelId="model-1" />, { mockAuth: { user: signedInUser } });
+    const article = await screen.findByRole("article", { name: /comment by printer/i });
+
+    // Act
+    await user.click(within(article).getByRole("button", { name: /delete/i }));
+
+    // Assert
+    await waitFor(() =>
+      expect(mockToastError).toHaveBeenCalledWith("The comment could not be deleted.")
+    );
+    expect(article).toBeInTheDocument();
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the composer and the action row when comments are read-only", async () => {
+    // Arrange
+    mockGetComments.mockResolvedValue(page([comment({ canDelete: true })]));
+
+    // Act
+    render(<ModelComments modelId="model-1" canWrite={false} />, { mockAuth: { user: signedInUser } });
+    const article = await screen.findByRole("article", { name: /comment by printer/i });
+
+    // Assert
+    expect(screen.queryByRole("textbox", { name: /write a comment/i })).not.toBeInTheDocument();
+    expect(within(article).queryByRole("button", { name: /^like/i })).not.toBeInTheDocument();
+    expect(within(article).queryByRole("button", { name: /delete/i })).not.toBeInTheDocument();
+  });
+
+  it("shows Report and hides Delete when the user cannot delete the comment", async () => {
+    // Arrange
+    mockGetComments.mockResolvedValue(page([comment({ canDelete: false })]));
+
+    // Act
+    render(<ModelComments modelId="model-1" />, { mockAuth: { user: signedInUser } });
+    const article = await screen.findByRole("article", { name: /comment by printer/i });
+
+    // Assert
+    expect(within(article).getByRole("button", { name: /report/i })).toBeInTheDocument();
+    expect(within(article).queryByRole("button", { name: /delete/i })).not.toBeInTheDocument();
+  });
+
+  it("dislikes a comment and shows the server dislike count", async () => {
+    // Arrange
+    mockReact.mockResolvedValue({
+      likes: 2,
+      dislikes: 1,
+      userHasLiked: false,
+      userHasDisliked: true,
+      changed: true,
+    });
+    const user = userEvent.setup();
+    render(<ModelComments modelId="model-1" />, { mockAuth: { user: signedInUser } });
+    const article = await screen.findByRole("article", { name: /comment by printer/i });
+
+    // Act
+    await user.click(within(article).getByRole("button", { name: /^dislike/i }));
+
+    // Assert
+    expect(mockReact).toHaveBeenCalledWith("c1", "dislike");
+    expect(await within(article).findByRole("button", { name: /dislike \(1\)/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
   });
 });
