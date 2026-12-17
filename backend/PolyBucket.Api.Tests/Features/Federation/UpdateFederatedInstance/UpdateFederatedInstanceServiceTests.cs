@@ -43,6 +43,49 @@ public class UpdateFederatedInstanceServiceTests
         badRequest.Value.ShouldBe("Invalid base URL format");
     }
 
+    [Theory(DisplayName = "Update returns 400 and keeps the stored URL when the base URL is not allowed.")]
+    [InlineData("http://peer.example.com")]
+    [InlineData("https://127.0.0.1")]
+    [InlineData("https://192.168.1.20")]
+    [InlineData("https://169.254.169.254")]
+    [InlineData("https://localhost")]
+    [InlineData("https://[::1]")]
+    public async Task Update_DisallowedUrl_ReturnsBadRequest(string baseUrl)
+    {
+        // Arrange
+        var existing = Instance();
+        var repository = Repository(existing);
+        var service = new UpdateFederatedInstanceService(repository.Object, Accessor(Guid.NewGuid()), new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
+
+        // Act
+        var result = await service.UpdateFederatedInstanceAsync(existing.Id, new UpdateFederatedInstanceRequest { BaseUrl = baseUrl });
+
+        // Assert
+        var badRequest = result.Result.ShouldBeOfType<BadRequestObjectResult>();
+        badRequest.Value.ShouldBe("Instance base URL is not allowed");
+        existing.BaseUrl.ShouldBe("https://peer.example.com");
+        repository.Verify(r => r.UpdateFederatedInstanceAsync(It.IsAny<FederatedInstance>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "Update accepts a private HTTPS URL when private peer URLs are allowed.")]
+    public async Task Update_PrivateUrlAllowedByPolicy_UpdatesBaseUrl()
+    {
+        // Arrange
+        var existing = Instance();
+        var repository = Repository(existing);
+        var service = new UpdateFederatedInstanceService(
+            repository.Object,
+            Accessor(Guid.NewGuid()),
+            new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy(allowPrivateHosts: true));
+
+        // Act
+        var result = await service.UpdateFederatedInstanceAsync(existing.Id, new UpdateFederatedInstanceRequest { BaseUrl = "https://192.168.1.20/" });
+
+        // Assert
+        result.Result.ShouldBeOfType<OkObjectResult>();
+        existing.BaseUrl.ShouldBe("https://192.168.1.20");
+    }
+
     [Fact(DisplayName = "Update returns 400 when the sync mode is unknown.")]
     public async Task Update_BadSyncMode_ReturnsBadRequest()
     {

@@ -1,0 +1,136 @@
+# Two-site federation overlay for local Playwright (@federation).
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.federation-e2e.yml up -d
+#
+# Site A (primary): HTTP admin UI http://localhost:12001, HTTPS identity https://host.docker.internal:12443
+# Site B (peer):    HTTP admin UI http://localhost:12003, HTTPS identity https://host.docker.internal:12002
+#
+# Set email public base URLs in each site's admin UI to the HTTPS identity URLs above before running handshake.
+
+services:
+  api:
+    environment:
+      - Federation__AllowPrivatePeerUrls=true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  caddy-site-a:
+    image: caddy:2-alpine
+    container_name: polybucket-caddy-site-a
+    ports:
+      - "12443:443"
+    volumes:
+      - ./dev/federation-e2e/Caddyfile.site-a:/etc/caddy/Caddyfile:ro
+    depends_on:
+      client:
+        condition: service_healthy
+    networks:
+      - polybucket-network
+
+  db-b:
+    image: postgres:latest
+    container_name: polybucket-db-b
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: polybucket_b
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data-b:/var/lib/postgresql
+    networks:
+      - polybucket-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d polybucket_b"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api-b:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      target: development
+    container_name: polybucket-api-b
+    restart: unless-stopped
+    ports:
+      - "11667:11666"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://*:11666
+      - Database__Host=db-b
+      - Database__Port=5432
+      - Database__Name=polybucket_b
+      - Database__Username=postgres
+      - Database__Password=postgres
+      - JWT_SECRET=development-jwt-secret-key-change-in-production-minimum-32-characters-long
+      - FRONTEND_URL=https://host.docker.internal:12002
+      - Admin__Password=Polybucket123
+      - Federation__AllowPrivatePeerUrls=true
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://lgtm:4317
+      - OTEL_SERVICE_NAME=polybucket-api-b
+    depends_on:
+      db-b:
+        condition: service_healthy
+      lgtm:
+        condition: service_healthy
+      silo:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app/backend
+      - ./PolyBucket.sln:/app/PolyBucket.sln
+      - /app/backend/bin
+      - /app/backend/obj
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - polybucket-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11666/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  client-b:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend-next
+      target: development
+    container_name: polybucket-client-b
+    ports:
+      - "12003:3000"
+    depends_on:
+      api-b:
+        condition: service_healthy
+    volumes:
+      - ./frontend-next:/app
+      - /app/node_modules
+      - /app/.next
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:11667
+      - POLYBUCKET_API_URL=http://api-b:11666
+      - SESSION_SECRET=development-session-secret-min-32-chars!!
+      - IMPERSONATION_ENABLED=true
+    networks:
+      - polybucket-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  caddy-site-b:
+    image: caddy:2-alpine
+    container_name: polybucket-caddy-site-b
+    ports:
+      - "12002:443"
+    volumes:
+      - ./dev/federation-e2e/Caddyfile.site-b:/etc/caddy/Caddyfile:ro
+    depends_on:
+      client-b:
+        condition: service_healthy
+    networks:
+      - polybucket-network
+
+volumes:
+  postgres-data-b:

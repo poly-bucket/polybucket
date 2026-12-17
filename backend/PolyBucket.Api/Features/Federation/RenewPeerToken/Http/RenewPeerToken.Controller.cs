@@ -14,6 +14,9 @@ namespace PolyBucket.Api.Features.Federation.RenewPeerToken.Http;
 [Tags("Federation")]
 public class RenewPeerTokenController(IRenewPeerTokenService service) : ControllerBase
 {
+    /// <summary>
+    /// Accept a renewed peer token from a connected federated instance
+    /// </summary>
     [HttpPost("renew")]
     [ProducesResponseType(typeof(RenewPeerTokenResponse), 200)]
     [ProducesResponseType(400)]

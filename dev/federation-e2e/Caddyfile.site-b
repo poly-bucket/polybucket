@@ -1,0 +1,8 @@
+{
+	local_certs
+}
+
+:443 {
+	tls internal
+	reverse_proxy client-b:3000
+}

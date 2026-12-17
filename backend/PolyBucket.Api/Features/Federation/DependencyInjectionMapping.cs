@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace PolyBucket.Api.Features.Federation;
@@ -14,13 +15,16 @@ public static class FederationDependencyInjectionMapping
         services.AddTransient<Services.IFederationWellKnownClient, Services.FederationWellKnownClient>();
         services.AddHostedService<Services.FederationSyncWorker>();
         services.AddScoped<Services.IFederationTokenRenewalService, Services.FederationTokenRenewalService>();
-        services.AddSingleton<Services.FederationRemoteUrlPolicy>();
+        services.AddSingleton(provider => new Services.FederationRemoteUrlPolicy(
+            provider.GetRequiredService<IConfiguration>().GetValue(Services.FederationRemoteUrlPolicy.AllowPrivatePeerUrlsConfigKey, false)));
+        services.AddSingleton<Services.FederationOutboundConnector>();
         services.AddTransient<Services.FederationOutboundUrlValidationHandler>();
         services.AddHttpClient(Services.FederationWellKnownClient.HttpClientName)
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            .ConfigurePrimaryHttpMessageHandler(provider => new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
-                UseCookies = false
+                UseCookies = false,
+                ConnectCallback = provider.GetRequiredService<Services.FederationOutboundConnector>().ConnectAsync
             })
             .AddHttpMessageHandler<Services.FederationOutboundUrlValidationHandler>();
 
@@ -55,6 +59,8 @@ public static class FederationDependencyInjectionMapping
             RegenerateFederationInviteCode.Repository.IRegenerateFederationInviteCodeRepository, RegenerateFederationInviteCode.Repository.RegenerateFederationInviteCodeRepository>(services);
         Register<StartHandshake.Domain.IStartHandshakeService, StartHandshake.Domain.StartHandshakeService,
             StartHandshake.Repository.IStartHandshakeRepository, StartHandshake.Repository.StartHandshakeRepository>(services);
+        Register<GetCatalogModel.Domain.IGetCatalogModelService, GetCatalogModel.Domain.GetCatalogModelService,
+            GetCatalogModel.Repository.IGetCatalogModelRepository, GetCatalogModel.Repository.GetCatalogModelRepository>(services);
         Register<GetCatalogModelFile.Domain.IGetCatalogModelFileService, GetCatalogModelFile.Domain.GetCatalogModelFileService,
             GetCatalogModelFile.Repository.IGetCatalogModelFileRepository, GetCatalogModelFile.Repository.GetCatalogModelFileRepository>(services);
         Register<SyncFederatedInstance.Domain.IFederationCatalogSyncService, SyncFederatedInstance.Domain.FederationCatalogSyncService,

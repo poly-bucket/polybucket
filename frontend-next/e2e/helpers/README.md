@@ -53,5 +53,48 @@ Use `applyAuthenticatedProfileSession` when the test must not call the real logi
 | `e2e/helpers/uploadWizard.ts` | Upload wizard actions shared by both upload specs. `publishDisposableModel` signs in, publishes `cube.stl`, and returns the model id, title, URL, and author username. |
 | `e2e/helpers/siteAccess.ts` | `fetchSiteAccessPolicy` reads comment and collection access from the BFF after login. |
 | `e2e/helpers/collections.ts` | `createDisposableCollection` opens `/collections/create`, submits a unique collection, and returns its id and name. Optional visibility and password create an unlisted collection. |
+| `e2e/helpers/federationTwoSite.ts` | Env defaults and admin UI steps for the two-site `@federation` spec. |
 
 `loginAndOpenUpload` signs in and opens `/models/upload`. Call it only from integrated specs. `publishDisposableModel` is integrated-only as well.
+
+## Federation two-site (`@federation`)
+
+Local only (not run in GitHub Actions). Exercises handshake, catalog sync, and import across two PolyBucket stacks.
+
+1. From the repo root, start both sites with TLS for peer APIs:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.federation-e2e.yml up -d
+   ```
+
+2. Complete first-time setup in each site if prompted (`http://localhost:12001` for site A, `http://localhost:12003` for site B).
+
+3. Export admin credentials (Development bootstrap defaults):
+
+   ```bash
+   export E2E_ADMIN_EMAIL=admin@polybucket.app
+   export E2E_ADMIN_PASSWORD=Polybucket123
+   ```
+
+4. Optional overrides:
+
+   | Variable | Default |
+   | -------- | ------- |
+   | `FED_E2E_SITE_A_BASE_URL` | `http://localhost:12001` |
+   | `FED_E2E_SITE_B_HTTP_URL` | `http://localhost:12003` |
+   | `FED_E2E_SITE_A_PUBLIC_URL` | `https://host.docker.internal:12443` |
+   | `FED_E2E_SITE_B_PUBLIC_URL` | `https://host.docker.internal:12002` |
+   | `FED_E2E_SKIP_PEER_PREP` | unset — site B is prepared automatically in `beforeAll` |
+   | `FED_E2E_SITE_B_INVITE_CODE` | required when `FED_E2E_SKIP_PEER_PREP=1` |
+
+5. Run Playwright against site A (reuse the running `client` container or point `POLYBUCKET_API_URL` at `http://localhost:11666`):
+
+   ```bash
+   cd frontend-next
+   PLAYWRIGHT_PORT=12001 POLYBUCKET_API_URL=http://localhost:11666 \
+     npx playwright test --grep "@federation"
+   ```
+
+Peer URLs use HTTPS with `Federation__AllowPrivatePeerUrls=true` on both APIs (see `docker-compose.federation-e2e.yml`). Caddy terminates TLS on host ports `12443` (site A identity) and `12002` (site B identity).
+
+Single-site federation admin smoke stays in `federation-smoke.spec.ts` (`@integrated` only).

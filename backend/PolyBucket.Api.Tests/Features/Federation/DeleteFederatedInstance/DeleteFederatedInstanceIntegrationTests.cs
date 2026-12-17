@@ -160,4 +160,65 @@ public class DeleteFederatedInstanceIntegrationTests : FederationIntegrationTest
         (await DbContext.Models.AnyAsync(m => m.Id == localModelId)).ShouldBeFalse();
         (await DbContext.Users.AnyAsync(u => u.Id == shadowUserId)).ShouldBeFalse();
     }
+
+    [Fact(DisplayName = "When a shadow account also owns a copy from another peer, DELETE keeps the account and that copy.")]
+    public async Task Delete_SharedShadowAccount_KeepsAccountAndOtherPeerCopy()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await EnableFederationAsync();
+        var deletedPeer = await SeedInstanceAsync(name: "Deleted Peer");
+        var otherPeer = await SeedInstanceAsync(name: "Other Peer", baseUrl: "https://other.example.com");
+        var shadowUserId = Guid.NewGuid();
+        var deletedCopyId = Guid.NewGuid();
+        var keptCopyId = Guid.NewGuid();
+
+        DbContext.Users.Add(new User
+        {
+            Id = shadowUserId,
+            Username = "maker@shared.example.com",
+            Email = "federated-shared@test.com",
+            IsFederated = true,
+            CanLogin = false,
+            CreatedAt = DateTime.UtcNow
+        });
+        foreach (var (modelId, peer) in new[] { (deletedCopyId, deletedPeer), (keptCopyId, otherPeer) })
+        {
+            var remoteModelId = Guid.NewGuid();
+            DbContext.Models.Add(new Model
+            {
+                Id = modelId,
+                Name = "Imported",
+                IsFederated = true,
+                IsPublic = true,
+                AuthorId = shadowUserId,
+                RemoteInstanceId = peer.Id.ToString(),
+                RemoteModelId = remoteModelId.ToString(),
+                CreatedAt = DateTime.UtcNow
+            });
+            DbContext.FederatedModels.Add(new FederatedModel
+            {
+                Id = Guid.NewGuid(),
+                FederatedInstanceId = peer.Id,
+                Direction = FederationDirection.Incoming,
+                RemoteModelId = remoteModelId,
+                LocalModelId = modelId,
+                SyncStatus = ModelSyncStatus.Synced
+            });
+        }
+
+        await DbContext.SaveChangesAsync();
+        using var client = await AdminClient("delete-shared@test.com");
+
+        // Act
+        var response = await client.DeleteAsync($"/api/federation/instances/{deletedPeer.Id}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        DbContext.ChangeTracker.Clear();
+        (await DbContext.Models.AnyAsync(m => m.Id == deletedCopyId)).ShouldBeFalse();
+        (await DbContext.Models.AnyAsync(m => m.Id == keptCopyId)).ShouldBeTrue();
+        (await DbContext.Users.AnyAsync(u => u.Id == shadowUserId)).ShouldBeTrue();
+        (await DbContext.FederatedInstances.AnyAsync(i => i.Id == otherPeer.Id)).ShouldBeTrue();
+    }
 }

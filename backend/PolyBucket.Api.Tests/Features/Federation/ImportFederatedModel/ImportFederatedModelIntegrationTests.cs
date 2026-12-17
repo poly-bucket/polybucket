@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using PolyBucket.Api.Features.Federation.ImportFederatedModel.Http;
 using PolyBucket.Database.Entities.Federation;
 using Shouldly;
 
@@ -118,7 +119,7 @@ public class ImportFederatedModelIntegrationTests : FederationIntegrationTest
         await SetModelImportEnabledAsync(true);
         var instance = await SeedInstanceAsync(theirToken: await EncryptTokenAsync("peer-jwt"));
         using var outbound = UseOutbound((_, _) =>
-            Task.FromResult(Json(HttpStatusCode.OK, "{\"totalModels\":0,\"models\":[]}")));
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
         using var client = await AdminClient("import-missing-remote@test.com");
 
         // Act
@@ -129,8 +130,8 @@ public class ImportFederatedModelIntegrationTests : FederationIntegrationTest
         (await response.Content.ReadAsStringAsync()).ShouldContain("was not found");
     }
 
-    [Fact(DisplayName = "When the catalog and file download succeed, POST import stores the model, and a second import returns Bad Request.")]
-    public async Task Import_Success_ThenDuplicate_Returns400()
+    [Fact(DisplayName = "When the catalog and file download succeed, POST import stores the model, and a second import returns the same local copy.")]
+    public async Task Import_Success_ThenDuplicate_ReturnsExistingCopy()
     {
         // Arrange
         await ResetStateAsync();
@@ -147,9 +148,9 @@ public class ImportFederatedModelIntegrationTests : FederationIntegrationTest
                 return Task.FromResult(Bytes(Encoding.UTF8.GetBytes("solid")));
             }
 
-            if (path.Contains("/federation/catalog", StringComparison.Ordinal))
+            if (path.EndsWith($"/federation/catalog/models/{remoteModelId}", StringComparison.Ordinal))
             {
-                return Task.FromResult(Json(HttpStatusCode.OK, CatalogJson(remoteModelId, "Imported Gear", fileId.ToString(), "gear.stl")));
+                return Task.FromResult(Json(HttpStatusCode.OK, CatalogModelJson(remoteModelId, "Imported Gear", fileId.ToString(), "gear.stl")));
             }
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
@@ -162,9 +163,13 @@ public class ImportFederatedModelIntegrationTests : FederationIntegrationTest
 
         // Assert
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        duplicate.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        duplicate.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var createdBody = await ReadAsync<ImportFederatedModelResponse>(created);
+        var duplicateBody = await ReadAsync<ImportFederatedModelResponse>(duplicate);
+        duplicateBody.Id.ShouldBe(createdBody.Id);
         DbContext.ChangeTracker.Clear();
         var stored = await DbContext.Models.SingleAsync(model => model.RemoteModelId == remoteModelId.ToString());
+        stored.Id.ShouldBe(createdBody.Id);
         stored.IsFederated.ShouldBeTrue();
         stored.Name.ShouldBe("Imported Gear");
     }

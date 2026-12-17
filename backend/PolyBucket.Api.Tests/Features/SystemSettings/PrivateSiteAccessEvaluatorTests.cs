@@ -45,6 +45,7 @@ public class PrivateSiteAccessEvaluatorTests
     [InlineData("/api/federation/handshake/exchange-token")]
     [InlineData("/api/federation/catalog")]
     [InlineData("/api/federation/catalog/changes")]
+    [InlineData("/api/federation/catalog/models/11111111-1111-1111-1111-111111111111")]
     public void ShouldAllowRequest_AnonymousAllowlisted_ReturnsTrue(string path)
     {
         // Act

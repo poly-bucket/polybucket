@@ -700,16 +700,24 @@ function StagedCatalogTab({
     importingAllRef.current = true;
     setImportingAll(true);
     try {
+      let imported = 0;
+      let failed = 0;
       for (const item of pending) {
-        await importFederatedModel({
-          instanceId: activeInstanceId,
-          remoteModelId: item.remoteModelId!,
-        });
+        try {
+          await importFederatedModel({
+            instanceId: activeInstanceId,
+            remoteModelId: item.remoteModelId!,
+          });
+          imported++;
+        } catch {
+          failed++;
+        }
       }
-      toast.success(`Imported ${pending.length} staged model${pending.length === 1 ? "" : "s"}`);
-      await loadCatalog(activeInstanceId);
-    } catch {
-      toast.error("Import all failed for one or more staged models");
+      if (failed === 0) {
+        toast.success(`Imported ${imported} staged model${imported === 1 ? "" : "s"}`);
+      } else {
+        toast.error(`Imported ${imported} of ${pending.length} staged models, ${failed} failed`);
+      }
       await loadCatalog(activeInstanceId);
     } finally {
       importingAllRef.current = false;

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -30,9 +31,6 @@ public class FederationImportService(
     ISiteUploadCompressionPolicy compressionPolicy,
     IModelModerationEnqueueService moderationEnqueueService) : IFederationImportService
 {
-    private const int CatalogPageSize = 50;
-    private const int MaxCatalogPages = 1000;
-
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -78,7 +76,19 @@ public class FederationImportService(
 
         if (existingModel != null)
         {
-            throw new InvalidOperationException($"Model {remoteModelId} from instance {instanceId} has already been imported");
+            var existingStaged = await context.FederatedModels.FirstOrDefaultAsync(
+                m => m.FederatedInstanceId == instance.Id
+                    && m.Direction == FederationDirection.Incoming
+                    && m.RemoteModelId == parsedRemoteModelId
+                    && m.LocalModelId == null,
+                cancellationToken);
+            if (existingStaged != null)
+            {
+                existingStaged.LocalModelId = existingModel.Id;
+                await context.SaveChangesAsync(cancellationToken);
+            }
+
+            return existingModel;
         }
 
         var bearerToken = await tokenService.DecryptTokenAsync(instance.TheirToken);
@@ -312,7 +322,6 @@ public class FederationImportService(
             localModel.NSFW = catalogModel.IsNSFW;
             localModel.ThumbnailUrl = thumbnailObjectKey;
             localModel.FileUrl = primaryFileUrl;
-            localModel.IsPublic = true;
             localModel.LastFederationSync = now;
             localModel.UpdatedAt = now;
             localModel.UpdatedById = actorUserId;
@@ -343,8 +352,6 @@ public class FederationImportService(
                     }
                 }
             }
-
-            return localModel;
         }
         catch (Exception ex)
         {
@@ -358,6 +365,10 @@ public class FederationImportService(
             await context.SaveChangesAsync(CancellationToken.None);
             throw;
         }
+
+        await moderationEnqueueService.ApplyModerationStateForNewModelAsync(localModel, localModel.AuthorId, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+        return localModel;
     }
 
     private async Task EnsureModelImportEnabledAsync(CancellationToken cancellationToken)
@@ -394,41 +405,24 @@ public class FederationImportService(
         var httpClient = httpClientFactory.CreateClient(FederationWellKnownClient.HttpClientName);
         httpClient.Timeout = TimeSpan.FromSeconds(30);
         var remoteBase = baseUrl.TrimEnd('/');
-        var fetched = 0;
 
-        for (var page = 1; page <= MaxCatalogPages; page++)
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"{remoteBase}/federation/catalog/models/{Uri.EscapeDataString(remoteModelId)}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            using var request = new HttpRequestMessage(
-                HttpMethod.Get,
-                $"{remoteBase}/federation/catalog?page={page}&pageSize={CatalogPageSize}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
-
-            using var response = await httpClient.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new InvalidOperationException($"Failed to fetch peer catalog: HTTP {(int)response.StatusCode}");
-            }
-
-            var catalog = await response.Content.ReadFromJsonAsync<CatalogResponse>(JsonOptions, cancellationToken);
-            if (catalog == null || catalog.Models.Count == 0)
-            {
-                return null;
-            }
-
-            var match = catalog.Models.FirstOrDefault(m => string.Equals(m.Id, remoteModelId, StringComparison.OrdinalIgnoreCase));
-            if (match != null)
-            {
-                return match;
-            }
-
-            fetched += catalog.Models.Count;
-            if (fetched >= catalog.TotalModels || catalog.Models.Count < CatalogPageSize)
-            {
-                return null;
-            }
+            return null;
         }
 
-        return null;
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException($"Failed to fetch peer model: HTTP {(int)response.StatusCode}");
+        }
+
+        return await response.Content.ReadFromJsonAsync<CatalogModelDto>(JsonOptions, cancellationToken);
     }
 
     private async Task<(List<ModelFile> Files, string? ThumbnailObjectKey, string? PrimaryFileUrl, long TotalBytes)> CopyRemoteFilesAsync(

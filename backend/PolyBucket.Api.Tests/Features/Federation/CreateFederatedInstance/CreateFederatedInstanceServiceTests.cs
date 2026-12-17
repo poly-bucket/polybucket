@@ -51,6 +51,41 @@ public class CreateFederatedInstanceServiceTests
         result.ErrorMessage.ShouldBe("Invalid base URL format");
     }
 
+    [Theory(DisplayName = "Create returns a validation error when the base URL is not allowed.")]
+    [InlineData("http://peer.example.com")]
+    [InlineData("https://127.0.0.1")]
+    [InlineData("https://10.0.0.8")]
+    [InlineData("https://169.254.169.254")]
+    [InlineData("https://localhost")]
+    [InlineData("https://[::1]")]
+    public async Task Create_DisallowedUrl_ReturnsValidationError(string baseUrl)
+    {
+        // Arrange
+        var service = CreateService(out var repository);
+
+        // Act
+        var result = await service.CreateAsync(Command("Peer", baseUrl, Guid.NewGuid()));
+
+        // Assert
+        result.Outcome.ShouldBe(CreateFederatedInstanceOutcome.ValidationError);
+        result.ErrorMessage.ShouldBe("Instance base URL is not allowed");
+        repository.Verify(r => r.AddAsync(It.IsAny<FederatedInstance>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "Create accepts a private HTTPS URL when private peer URLs are allowed.")]
+    public async Task Create_PrivateUrlAllowedByPolicy_StoresInstance()
+    {
+        // Arrange
+        var service = CreateService(out var repository, new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy(allowPrivateHosts: true));
+
+        // Act
+        var result = await service.CreateAsync(Command("Peer", "https://10.0.0.8", Guid.NewGuid()));
+
+        // Assert
+        result.Outcome.ShouldBe(CreateFederatedInstanceOutcome.Created);
+        repository.Verify(r => r.AddAsync(It.IsAny<FederatedInstance>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact(DisplayName = "Create returns unauthorized when the user id is empty.")]
     public async Task Create_EmptyUser_ReturnsUnauthorized()
     {
@@ -90,12 +125,16 @@ public class CreateFederatedInstanceServiceTests
         result.Response.BaseUrl.ShouldBe("https://peer.example.com");
     }
 
-    private static CreateFederatedInstanceService CreateService(out Mock<ICreateFederatedInstanceRepository> repository)
+    private static CreateFederatedInstanceService CreateService(
+        out Mock<ICreateFederatedInstanceRepository> repository,
+        PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy? policy = null)
     {
         repository = new Mock<ICreateFederatedInstanceRepository>();
         repository.Setup(r => r.AddAsync(It.IsAny<FederatedInstance>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((FederatedInstance instance, CancellationToken _) => instance);
-        return new CreateFederatedInstanceService(repository.Object, new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
+        return new CreateFederatedInstanceService(
+            repository.Object,
+            policy ?? new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
     }
 
     private static CreateFederatedInstanceCommand Command(string name, string baseUrl, Guid? userId, bool? isEnabled = true) =>

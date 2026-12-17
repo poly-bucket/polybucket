@@ -119,10 +119,57 @@ public class StartHandshakeServiceTests
         peer.TheirTokenExpiry.ShouldBeNull();
     }
 
+    [Theory(DisplayName = "Start returns 400 and stores no peer when the remote URL is internal.")]
+    [InlineData("https://127.0.0.1")]
+    [InlineData("https://10.0.0.8")]
+    [InlineData("https://192.168.1.20")]
+    [InlineData("https://169.254.169.254")]
+    [InlineData("https://localhost")]
+    [InlineData("https://[::1]")]
+    public async Task Start_InternalRemoteUrl_ReturnsBadRequestAndStoresNoPeer(string remoteUrl)
+    {
+        // Arrange
+        var handler = new StubHandler(new ExchangeTokenResponse());
+        var (service, context, _) = CreateService(handler);
+
+        // Act
+        var result = await service.StartAsync(new StartHandshakeRequest
+        {
+            RemoteUrl = remoteUrl,
+            RemoteInviteCode = "invite-code-123"
+        });
+
+        // Assert
+        var badRequest = result.Result.ShouldBeOfType<BadRequestObjectResult>();
+        badRequest.Value.ShouldBe("Remote URL is not allowed");
+        handler.CapturedExchangeRequest.ShouldBeNull();
+        (await context.FederatedInstances.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact(DisplayName = "Start returns 400 when the remote URL uses HTTP.")]
+    public async Task Start_HttpRemoteUrl_ReturnsBadRequest()
+    {
+        // Arrange
+        var handler = new StubHandler(new ExchangeTokenResponse());
+        var (service, context, _) = CreateService(handler);
+
+        // Act
+        var result = await service.StartAsync(new StartHandshakeRequest
+        {
+            RemoteUrl = "http://site-b.example.com",
+            RemoteInviteCode = "invite-code-123"
+        });
+
+        // Assert
+        var badRequest = result.Result.ShouldBeOfType<BadRequestObjectResult>();
+        badRequest.Value.ShouldBe("Remote URL must be a valid HTTPS URL");
+        (await context.FederatedInstances.CountAsync()).ShouldBe(0);
+    }
+
     private static (
         StartHandshakeService Service,
         PolyBucketDbContext Context,
-        FederationTokenService TokenService) CreateService(StubHandler handler)
+        FederationTokenService TokenService) CreateService(StubHandler handler, FederationRemoteUrlPolicy? urlPolicy = null)
     {
         var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
@@ -152,7 +199,7 @@ public class StartHandshakeServiceTests
             repository,
             identity.Object,
             wellKnown.Object,
-            new FederationRemoteUrlPolicy(),
+            urlPolicy ?? new FederationRemoteUrlPolicy(),
             tokenService,
             httpClientFactory);
 

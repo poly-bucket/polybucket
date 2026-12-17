@@ -1,0 +1,101 @@
+/**
+ * Two-site federation flow (handshake → sync → import).
+ *
+ * Requires docker compose with docker-compose.federation-e2e.yml and:
+ * - E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD (bootstrap admin on both sites; default Dev: admin@polybucket.app / Polybucket123)
+ *
+ * By default prepares site B in beforeAll (publish a public model). Set FED_E2E_SKIP_PEER_PREP=1 and
+ * FED_E2E_SITE_B_INVITE_CODE when site B is already configured.
+ *
+ * Run against site A with POLYBUCKET_API_URL / dev server pointed at site A (http://localhost:12001):
+ *   npx playwright test --grep "@federation"
+ */
+import { expect, test } from "@playwright/test";
+import { loginAsAdmin } from "./helpers/integratedCredentials";
+import {
+  getSiteBInviteCode,
+  getSiteBPublicHttpsUrl,
+  hasFederationTwoSiteEnv,
+  prepareImporterSite,
+  preparePeerSite,
+  shouldAutoPreparePeerSite,
+} from "./helpers/federationTwoSite";
+
+const VISIBLE_TIMEOUT = 90_000;
+
+let peerInviteCode = "";
+
+test.describe(
+  "Integrated · Federation two-site",
+  { tag: ["@integrated", "@federation"] },
+  () => {
+    test.beforeAll(async ({ browser }) => {
+      if (!hasFederationTwoSiteEnv()) {
+        return;
+      }
+      if (shouldAutoPreparePeerSite()) {
+        peerInviteCode = await preparePeerSite(browser);
+      } else {
+        peerInviteCode = getSiteBInviteCode() ?? "";
+      }
+    });
+
+    test("handshakes, syncs staged catalog, and imports a model from the peer", async ({
+      page,
+    }) => {
+      test.skip(!hasFederationTwoSiteEnv(), "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD");
+      test.skip(
+        !peerInviteCode && !getSiteBInviteCode(),
+        "Peer invite code missing; run peer prep or set FED_E2E_SITE_B_INVITE_CODE"
+      );
+
+      const inviteCode = peerInviteCode || getSiteBInviteCode()!;
+
+      // Arrange
+      const loggedIn = await loginAsAdmin(page);
+      expect(loggedIn).toBe(true);
+      await prepareImporterSite(page);
+
+      // Act — handshake
+      await page.goto("/admin/federation");
+      await page.getByRole("tab", { name: "Handshakes" }).click();
+      await page.getByRole("button", { name: "Initiate Handshake" }).click();
+      await page.getByLabel("Remote instance URL").fill(getSiteBPublicHttpsUrl());
+      await page.getByLabel("Remote invite code").fill(inviteCode);
+      await page.getByRole("button", { name: "Initiate", exact: true }).click();
+
+      // Assert
+      await expect(page.getByText("Handshake initiated")).toBeVisible({
+        timeout: VISIBLE_TIMEOUT,
+      });
+      await page.getByRole("tab", { name: "Instances" }).click();
+      await expect(page.getByText("Active").first()).toBeVisible({ timeout: VISIBLE_TIMEOUT });
+
+      // Act — sync
+      await page.getByRole("button", { name: /^Sync / }).first().click();
+
+      // Assert
+      await expect(page.getByText(/Synced \d+ models/)).toBeVisible({ timeout: VISIBLE_TIMEOUT });
+
+      // Act — import
+      await page.getByRole("tab", { name: "Catalog" }).click();
+      const importButton = page.getByRole("button", { name: "Import", exact: true }).first();
+      await expect(importButton).toBeEnabled({ timeout: VISIBLE_TIMEOUT });
+      await importButton.click();
+
+      // Assert
+      await expect(page.getByText(/Imported "/)).toBeVisible({ timeout: VISIBLE_TIMEOUT });
+      await expect(page.getByRole("link").filter({ hasText: /fed-peer-model-/ }).first()).toBeVisible({
+        timeout: VISIBLE_TIMEOUT,
+      });
+
+      // Teardown — delete peer
+      await page.getByRole("tab", { name: "Instances" }).click();
+      await page.getByRole("button", { name: /^Delete / }).first().click();
+      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      await expect(page.getByText("No federated instances")).toBeVisible({
+        timeout: VISIBLE_TIMEOUT,
+      });
+    });
+  }
+);

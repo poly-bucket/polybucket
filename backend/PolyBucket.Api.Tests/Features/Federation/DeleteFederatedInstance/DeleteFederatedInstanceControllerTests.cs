@@ -23,4 +23,20 @@ public class DeleteFederatedInstanceControllerTests
         var result = await controller.DeleteFederatedInstance(Guid.NewGuid());
         result.ShouldBeOfType<NotFoundObjectResult>();
     }
+
+    [Fact(DisplayName = "Delete returns No Content when the service deletes the instance.")]
+    public async Task Delete_WhenDeleted_ReturnsNoContent()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        _service.Setup(s => s.DeleteAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(DeleteFederatedInstanceOutcome.Deleted);
+        var controller = new DeleteFederatedInstanceController(_service.Object).WithUser(Guid.NewGuid());
+
+        // Act
+        var result = await controller.DeleteFederatedInstance(id);
+
+        // Assert
+        result.ShouldBeOfType<NoContentResult>();
+        _service.Verify(s => s.DeleteAsync(id, It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

@@ -73,7 +73,7 @@ public class ImportFederatedModelServiceTests
         // Arrange
         var repository = new Mock<IImportFederatedModelRepository>();
         repository.Setup(r => r.ImportModelAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("already been imported"));
+            .ThrowsAsync(new InvalidOperationException("Remote model was not found in peer catalog"));
         var service = new ImportFederatedModelService(repository.Object);
 
         // Act
@@ -81,7 +81,40 @@ public class ImportFederatedModelServiceTests
 
         // Assert
         var badRequest = result.Result.ShouldBeOfType<BadRequestObjectResult>();
-        badRequest.Value.ShouldBe("already been imported");
+        badRequest.Value.ShouldBe("Remote model was not found in peer catalog");
+    }
+
+    [Fact(DisplayName = "Import returns 201 with the same local copy when the repository returns the existing model again.")]
+    public async Task Import_AlreadyImported_ReturnsCreatedWithExistingCopy()
+    {
+        // Arrange
+        var model = new Model
+        {
+            Id = Guid.NewGuid(),
+            Name = "Gear",
+            RemoteInstanceId = Guid.NewGuid().ToString(),
+            RemoteModelId = Guid.NewGuid().ToString(),
+            IsFederated = true,
+            CreatedAt = DateTime.UtcNow
+        };
+        var repository = new Mock<IImportFederatedModelRepository>();
+        repository.Setup(r => r.ImportModelAsync(model.RemoteInstanceId!, model.RemoteModelId!, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(model);
+        var service = new ImportFederatedModelService(repository.Object);
+        var request = new ImportFederatedModelRequest
+        {
+            InstanceId = model.RemoteInstanceId!,
+            RemoteModelId = model.RemoteModelId!
+        };
+
+        // Act
+        var first = await service.ImportFederatedModelAsync(request);
+        var second = await service.ImportFederatedModelAsync(request);
+
+        // Assert
+        var firstBody = first.Result.ShouldBeOfType<CreatedAtActionResult>().Value.ShouldBeOfType<ImportFederatedModelResponse>();
+        var secondBody = second.Result.ShouldBeOfType<CreatedAtActionResult>().Value.ShouldBeOfType<ImportFederatedModelResponse>();
+        secondBody.Id.ShouldBe(firstBody.Id);
     }
 
     [Fact(DisplayName = "Import returns 500 when the import throws an unexpected error.")]

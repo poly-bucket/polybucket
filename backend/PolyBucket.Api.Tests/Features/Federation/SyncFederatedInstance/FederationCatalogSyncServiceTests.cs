@@ -345,6 +345,81 @@ public class FederationCatalogSyncServiceTests
             Times.Never);
     }
 
+    [Fact(DisplayName = "An incremental sync leaves a local copy public and synced when the peer made the model private and the feed lists no change for it.")]
+    public async Task Sync_IncrementalPeerMadeModelPrivate_DoesNotHideLocalCopy()
+    {
+        // Arrange
+        // Pins WP-13: a peer that makes a model private does not appear as a deleted entry, so the copy stays until an admin removes it.
+        var tokenService = CreateTokenService(LocalSecret);
+        var encryptedPeerToken = await tokenService.EncryptTokenAsync("peer-jwt");
+        var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        using var context = new PolyBucketDbContext(options);
+
+        var instance = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer B",
+            BaseUrl = "https://peer-b.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = encryptedPeerToken,
+            LastSyncAt = DateTime.UtcNow.AddDays(-1),
+            AutoImportNewModels = false
+        };
+        context.FederatedInstances.Add(instance);
+
+        var remoteId = Guid.NewGuid();
+        var localModelId = Guid.NewGuid();
+        context.Models.Add(new Model { Id = localModelId, Name = "Gear", IsFederated = true, IsPublic = true, AuthorId = Guid.NewGuid() });
+        var staged = new FederatedModel
+        {
+            Id = Guid.NewGuid(),
+            FederatedInstanceId = instance.Id,
+            Direction = FederationDirection.Incoming,
+            RemoteModelId = remoteId,
+            LocalModelId = localModelId,
+            MetadataHash = "previous-hash",
+            SyncStatus = ModelSyncStatus.Synced,
+            IsVisible = true
+        };
+        context.FederatedModels.Add(staged);
+        await context.SaveChangesAsync();
+
+        var handler = new EmptyChangesHandler();
+        var importService = new Mock<IFederationImportService>();
+        var advancedPolicy = new Mock<ISiteModelAdvancedPolicy>();
+        advancedPolicy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SiteModelAdvancedPolicySnapshot.FailClosed with { EnableModelImport = true });
+
+        var service = new FederationCatalogSyncService(
+            new SyncFederatedInstanceRepository(context),
+            tokenService,
+            importService.Object,
+            advancedPolicy.Object,
+            CreatePassthroughModeration().Object,
+            new SingleClientFactory(new HttpClient(handler)));
+
+        // Act
+        var result = await service.SyncInstanceAsync(instance.Id, Guid.Empty);
+
+        // Assert
+        var ok = result.Result.ShouldBeOfType<OkObjectResult>();
+        var body = ok.Value.ShouldBeOfType<SyncFederatedInstanceResponse>();
+        body.DeletedCount.ShouldBe(0);
+        body.FailedCount.ShouldBe(0);
+        handler.ChangesRequestCount.ShouldBe(1);
+        var local = await context.Models.SingleAsync(m => m.Id == localModelId);
+        local.IsPublic.ShouldBeTrue();
+        var reloadedStaged = await context.FederatedModels.SingleAsync(m => m.Id == staged.Id);
+        reloadedStaged.SyncStatus.ShouldBe(ModelSyncStatus.Synced);
+        reloadedStaged.IsVisible.ShouldBeTrue();
+        importService.Verify(
+            i => i.RefreshImportedModelAsync(It.IsAny<FederatedInstance>(), It.IsAny<FederatedModel>(), It.IsAny<CatalogModelDto>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
     private static Mock<IModelModerationEnqueueService> CreatePassthroughModeration()
     {
         var moderation = new Mock<IModelModerationEnqueueService>();
@@ -428,6 +503,39 @@ public class FederationCatalogSyncServiceTests
         {
             name.ShouldBe(FederationWellKnownClient.HttpClientName);
             return client;
+        }
+    }
+
+    private sealed class EmptyChangesHandler : HttpMessageHandler
+    {
+        public int ChangesRequestCount { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.Contains("/catalog/changes", StringComparison.Ordinal))
+            {
+                ChangesRequestCount++;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new CatalogChangesResponse
+                    {
+                        DeletedModels = 0,
+                        Models = new List<CatalogChangeDto>()
+                    })
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new CatalogResponse
+                {
+                    TotalModels = 0,
+                    Page = 1,
+                    PageSize = 50,
+                    Models = new List<CatalogModelDto>()
+                })
+            });
         }
     }
 

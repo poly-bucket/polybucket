@@ -92,6 +92,41 @@ public class FederationWellKnownClientTests
         result.ErrorMessage.ShouldBe("Not a PolyBucket instance");
     }
 
+    [Theory(DisplayName = "Fetch rejects an internal or non-HTTPS URL before it sends a request.")]
+    [InlineData("https://127.0.0.1")]
+    [InlineData("https://10.0.0.8")]
+    [InlineData("https://localhost")]
+    [InlineData("http://remote.example")]
+    public async Task Fetch_DisallowedUrl_ReturnsInvalidWithoutRequest(string url)
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, """{"software":"PolyBucket","federationEnabled":true}""", "application/json");
+        var client = new FederationWellKnownClient(new SingleClientFactory(new HttpClient(handler)), new FederationRemoteUrlPolicy());
+
+        // Act
+        var result = await client.FetchAsync(url);
+
+        // Assert
+        result.IsValid.ShouldBeFalse();
+        result.ErrorMessage.ShouldBe("URL is not allowed");
+    }
+
+    [Fact(DisplayName = "Fetch accepts a private HTTPS URL when private peer URLs are allowed.")]
+    public async Task Fetch_PrivateUrlAllowedByPolicy_ReturnsValid()
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, """{"software":"PolyBucket","federationEnabled":true}""", "application/json");
+        var client = new FederationWellKnownClient(
+            new SingleClientFactory(new HttpClient(handler)),
+            new FederationRemoteUrlPolicy(allowPrivateHosts: true));
+
+        // Act
+        var result = await client.FetchAsync("https://10.0.0.8");
+
+        // Assert
+        result.IsValid.ShouldBeTrue();
+    }
+
     private static FederationWellKnownClient CreateClient(HttpStatusCode status, string body, string mediaType)
     {
         var handler = new StubHandler(status, body, mediaType);

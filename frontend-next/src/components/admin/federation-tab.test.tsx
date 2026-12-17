@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { act, fireEvent, render, screen, waitFor } from "@/test/test-utils";
+import { toast } from "sonner";
 import { FederationTab } from "./federation-tab";
 
 const mockGetFederatedInstances = vi.fn();
@@ -9,6 +10,9 @@ const mockDeleteFederatedInstance = vi.fn();
 const mockGetFederationHealth = vi.fn();
 const mockGetStagedFederatedModels = vi.fn();
 const mockImportFederatedModel = vi.fn();
+const mockSyncFederatedInstance = vi.fn();
+const mockStartFederationHandshake = vi.fn();
+const mockUpdateFederatedInstance = vi.fn();
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -33,11 +37,11 @@ vi.mock("./federation-instance-section", async () => {
 vi.mock("@/lib/services/adminService", () => ({
   getFederatedInstances: (...args: unknown[]) => mockGetFederatedInstances(...args),
   createFederatedInstance: (...args: unknown[]) => mockCreateFederatedInstance(...args),
-  updateFederatedInstance: vi.fn(),
+  updateFederatedInstance: (...args: unknown[]) => mockUpdateFederatedInstance(...args),
   deleteFederatedInstance: (...args: unknown[]) => mockDeleteFederatedInstance(...args),
   getFederationHealth: (...args: unknown[]) => mockGetFederationHealth(...args),
-  startFederationHandshake: vi.fn(),
-  syncFederatedInstance: vi.fn(),
+  startFederationHandshake: (...args: unknown[]) => mockStartFederationHandshake(...args),
+  syncFederatedInstance: (...args: unknown[]) => mockSyncFederatedInstance(...args),
   getStagedFederatedModels: (...args: unknown[]) => mockGetStagedFederatedModels(...args),
   importFederatedModel: (...args: unknown[]) => mockImportFederatedModel(...args),
 }));
@@ -60,8 +64,14 @@ describe("FederationTab", () => {
     mockGetFederationHealth.mockReset();
     mockGetStagedFederatedModels.mockReset();
     mockImportFederatedModel.mockReset();
+    mockSyncFederatedInstance.mockReset();
+    mockStartFederationHandshake.mockReset();
+    mockUpdateFederatedInstance.mockReset();
+    vi.mocked(toast.success).mockClear();
+    vi.mocked(toast.error).mockClear();
     mockGetFederatedInstances.mockResolvedValue([]);
     mockCreateFederatedInstance.mockResolvedValue(undefined);
+    mockUpdateFederatedInstance.mockResolvedValue(undefined);
     mockDeleteFederatedInstance.mockResolvedValue(undefined);
     mockGetFederationHealth.mockResolvedValue({ isReachable: true, responseTimeMs: 12 });
     mockGetStagedFederatedModels.mockResolvedValue([]);
@@ -103,6 +113,133 @@ describe("FederationTab", () => {
     // Assert
     expect(screen.getByRole("button", { name: "Add", exact: true })).toBeDisabled();
     expect(mockCreateFederatedInstance).toHaveBeenCalledTimes(1);
+  });
+
+  it("prefills the edit dialog from the selected instance", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    const editablePeer = {
+      ...peer,
+      description: "Remote hub",
+      syncMode: "Automatic",
+      syncInterval: "Weekly",
+      autoImportNewModels: true,
+    };
+    mockGetFederatedInstances.mockResolvedValue([editablePeer]);
+    render(<FederationTab />);
+    const edit = await screen.findByRole("button", { name: "Edit Peer" });
+    await waitFor(() => expect(edit).toBeEnabled());
+
+    // Act
+    await user.click(edit);
+
+    // Assert
+    expect(await screen.findByRole("heading", { name: "Edit Instance" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Peer");
+    expect(screen.getByLabelText("Base URL")).toHaveValue("https://peer.example.com");
+    expect(screen.getByLabelText("Description")).toHaveValue("Remote hub");
+    expect(screen.getByLabelText("Auto-import new models")).toBeChecked();
+    expect(screen.getByLabelText("Enabled")).toBeChecked();
+  });
+
+  it("saves instance edits with sync schedule and auto-import", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederatedInstances.mockResolvedValue([
+      {
+        ...peer,
+        syncMode: "Automatic",
+        syncInterval: "Daily",
+        autoImportNewModels: false,
+      },
+    ]);
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("button", { name: "Edit Peer" }));
+    await screen.findByRole("heading", { name: "Edit Instance" });
+
+    // Act
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Peer Updated");
+    await user.click(screen.getByLabelText("Auto-import new models"));
+    await user.click(screen.getByRole("button", { name: "Save", exact: true }));
+
+    // Assert
+    await waitFor(() => expect(mockUpdateFederatedInstance).toHaveBeenCalledTimes(1));
+    expect(mockUpdateFederatedInstance).toHaveBeenCalledWith(
+      "inst-1",
+      expect.objectContaining({
+        name: "Peer Updated",
+        baseUrl: "https://peer.example.com",
+        syncMode: "Automatic",
+        syncInterval: "Daily",
+        autoImportNewModels: true,
+      })
+    );
+  });
+
+  it("maps the default sync interval to an empty string on save", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederatedInstances.mockResolvedValue([
+      { ...peer, syncMode: "Automatic", syncInterval: "Default" },
+    ]);
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("button", { name: "Edit Peer" }));
+    await screen.findByRole("heading", { name: "Edit Instance" });
+
+    // Act
+    await user.click(screen.getByRole("button", { name: "Save", exact: true }));
+
+    // Assert
+    await waitFor(() => expect(mockUpdateFederatedInstance).toHaveBeenCalledTimes(1));
+    expect(mockUpdateFederatedInstance).toHaveBeenCalledWith(
+      "inst-1",
+      expect.objectContaining({ syncMode: "Automatic", syncInterval: "" })
+    );
+  });
+
+  it("hides the sync interval field when sync mode is manual", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederatedInstances.mockResolvedValue([peer]);
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("button", { name: "Edit Peer" }));
+
+    // Assert
+    await screen.findByRole("heading", { name: "Edit Instance" });
+    expect(screen.queryByRole("combobox", { name: "Sync Interval" })).not.toBeInTheDocument();
+  });
+
+  it("shows the sync interval field when sync mode is automatic", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederatedInstances.mockResolvedValue([
+      { ...peer, syncMode: "Automatic", syncInterval: "Weekly" },
+    ]);
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("button", { name: "Edit Peer" }));
+
+    // Assert
+    await screen.findByRole("heading", { name: "Edit Instance" });
+    expect(screen.getByRole("combobox", { name: "Sync Interval" })).toBeInTheDocument();
+  });
+
+  it("closes the edit dialog without saving when cancel is clicked", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederatedInstances.mockResolvedValue([peer]);
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("button", { name: "Edit Peer" }));
+    await screen.findByRole("heading", { name: "Edit Instance" });
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Ignored");
+
+    // Act
+    await user.click(screen.getByRole("button", { name: "Cancel", exact: true }));
+
+    // Assert
+    expect(screen.queryByRole("heading", { name: "Edit Instance" })).not.toBeInTheDocument();
+    expect(mockUpdateFederatedInstance).not.toHaveBeenCalled();
   });
 
   it("deletes an instance after confirm", async () => {
@@ -172,12 +309,16 @@ describe("FederationTab", () => {
 
   it("shows Sync then Import guidance in the staged catalog empty state", async () => {
     // Arrange
+    const user = userEvent.setup();
     mockGetFederatedInstances.mockResolvedValue([peer]);
     mockGetStagedFederatedModels.mockResolvedValue([]);
     render(<FederationTab />);
 
     // Act
-    await screen.findByRole("tab", { name: "Catalog" }).then((tab) => tab.click());
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
+    await waitFor(() =>
+      expect(mockGetStagedFederatedModels).toHaveBeenCalledWith("inst-1")
+    );
 
     // Assert
     expect(
@@ -189,6 +330,7 @@ describe("FederationTab", () => {
 
   it("links imported staged rows to the local model page", async () => {
     // Arrange
+    const user = userEvent.setup();
     mockGetFederatedInstances.mockResolvedValue([peer]);
     mockGetStagedFederatedModels.mockResolvedValue([
       {
@@ -207,7 +349,10 @@ describe("FederationTab", () => {
     render(<FederationTab />);
 
     // Act
-    await screen.findByRole("tab", { name: "Catalog" }).then((tab) => tab.click());
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
+    await waitFor(() =>
+      expect(mockGetStagedFederatedModels).toHaveBeenCalledWith("inst-1")
+    );
 
     // Assert
     const link = await screen.findByRole("link", { name: "Imported Widget" });
@@ -266,6 +411,247 @@ describe("FederationTab", () => {
     await act(async () => {
       resolveImport({});
     });
+  });
+
+  it("syncs an active peer and reports discovered and imported counts", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederatedInstances.mockResolvedValue([peer]);
+    mockSyncFederatedInstance.mockResolvedValue({
+      instanceId: "inst-1",
+      discoveredCount: 3,
+      importedCount: 1,
+      updatedCount: 0,
+      deletedCount: 0,
+      failedCount: 0,
+      lastSyncAt: "2026-12-17T00:00:00Z",
+    });
+    render(<FederationTab />);
+    const sync = await screen.findByRole("button", { name: "Sync Peer" });
+    await waitFor(() => expect(sync).toBeEnabled());
+
+    // Act
+    await user.click(sync);
+
+    // Assert
+    await waitFor(() => expect(mockSyncFederatedInstance).toHaveBeenCalledWith("inst-1"));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Synced 3 models (1 imported, 0 updated, 0 deleted)"
+      )
+    );
+  });
+
+  it("includes the failed count in the sync message when a model fails", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederatedInstances.mockResolvedValue([peer]);
+    mockSyncFederatedInstance.mockResolvedValue({
+      instanceId: "inst-1",
+      discoveredCount: 2,
+      importedCount: 0,
+      updatedCount: 0,
+      deletedCount: 0,
+      failedCount: 2,
+      lastSyncAt: "2026-12-17T00:00:00Z",
+    });
+    render(<FederationTab />);
+    const sync = await screen.findByRole("button", { name: "Sync Peer" });
+    await waitFor(() => expect(sync).toBeEnabled());
+
+    // Act
+    await user.click(sync);
+
+    // Assert
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Synced 2 models (0 imported, 0 updated, 0 deleted, 2 failed)"
+      )
+    );
+  });
+
+  it("shows an error toast when the catalog sync request fails", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederatedInstances.mockResolvedValue([peer]);
+    mockSyncFederatedInstance.mockRejectedValue(new Error("boom"));
+    render(<FederationTab />);
+    const sync = await screen.findByRole("button", { name: "Sync Peer" });
+    await waitFor(() => expect(sync).toBeEnabled());
+
+    // Act
+    await user.click(sync);
+
+    // Assert
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Catalog sync failed"));
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("disables sync for a peer that is not active", async () => {
+    // Arrange
+    mockGetFederatedInstances.mockResolvedValue([{ ...peer, status: "pending" }]);
+    render(<FederationTab />);
+
+    // Act
+    const sync = await screen.findByRole("button", { name: "Sync Peer" });
+
+    // Assert
+    expect(sync).toBeDisabled();
+    expect(mockSyncFederatedInstance).not.toHaveBeenCalled();
+  });
+
+  it("starts a handshake with the remote URL and invite code", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockStartFederationHandshake.mockResolvedValue({ instanceId: "inst-2", status: "Active" });
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("tab", { name: "Handshakes" }));
+    const open = await screen.findByRole("button", { name: "Initiate Handshake" });
+    await waitFor(() => expect(open).toBeEnabled());
+
+    // Act
+    await user.click(open);
+    await user.type(screen.getByLabelText("Remote instance URL"), "  https://remote.example.com  ");
+    await user.type(screen.getByLabelText("Remote invite code"), " invite-1 ");
+    await user.click(screen.getByRole("button", { name: "Initiate", exact: true }));
+
+    // Assert
+    await waitFor(() => expect(mockStartFederationHandshake).toHaveBeenCalledTimes(1));
+    expect(mockStartFederationHandshake).toHaveBeenCalledWith({
+      remoteUrl: "https://remote.example.com",
+      remoteName: undefined,
+      remoteInviteCode: "invite-1",
+    });
+  });
+
+  it("keeps Initiate disabled until the remote URL and invite code are filled", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("tab", { name: "Handshakes" }));
+    const open = await screen.findByRole("button", { name: "Initiate Handshake" });
+    await waitFor(() => expect(open).toBeEnabled());
+
+    // Act
+    await user.click(open);
+    await user.type(screen.getByLabelText("Remote instance URL"), "https://remote.example.com");
+
+    // Assert
+    expect(screen.getByRole("button", { name: "Initiate", exact: true })).toBeDisabled();
+    expect(mockStartFederationHandshake).not.toHaveBeenCalled();
+  });
+
+  it("continues Import all after one model fails and reports the failure count", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederatedInstances.mockResolvedValue([peer]);
+    mockGetStagedFederatedModels.mockResolvedValue([
+      {
+        id: "staged-a",
+        federatedInstanceId: "inst-1",
+        remoteModelId: "remote-a",
+        localModelId: null,
+        remoteModelName: "A",
+        remoteAuthorName: "Ada",
+        remoteFileSize: 100,
+        syncStatus: "Staged",
+        isVisible: true,
+        hasLocalCache: false,
+      },
+      {
+        id: "staged-b",
+        federatedInstanceId: "inst-1",
+        remoteModelId: "remote-b",
+        localModelId: null,
+        remoteModelName: "B",
+        remoteAuthorName: "Ada",
+        remoteFileSize: 200,
+        syncStatus: "Staged",
+        isVisible: true,
+        hasLocalCache: false,
+      },
+    ]);
+    mockImportFederatedModel
+      .mockRejectedValueOnce(new Error("download failed"))
+      .mockResolvedValueOnce({});
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
+    const importAll = await screen.findByRole("button", { name: "Import all" });
+    await waitFor(() => expect(importAll).toBeEnabled());
+
+    // Act
+    await user.click(importAll);
+
+    // Assert
+    await waitFor(() => expect(mockImportFederatedModel).toHaveBeenCalledTimes(2));
+    expect(mockImportFederatedModel).toHaveBeenNthCalledWith(1, {
+      instanceId: "inst-1",
+      remoteModelId: "remote-a",
+    });
+    expect(mockImportFederatedModel).toHaveBeenNthCalledWith(2, {
+      instanceId: "inst-1",
+      remoteModelId: "remote-b",
+    });
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Imported 1 of 2 staged models, 1 failed")
+    );
+  });
+
+  it("skips deleted and already imported rows during Import all", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederatedInstances.mockResolvedValue([peer]);
+    mockGetStagedFederatedModels.mockResolvedValue([
+      {
+        id: "staged-pending",
+        federatedInstanceId: "inst-1",
+        remoteModelId: "remote-pending",
+        localModelId: null,
+        remoteModelName: "Pending",
+        remoteFileSize: 100,
+        syncStatus: "Staged",
+        isVisible: true,
+        hasLocalCache: false,
+      },
+      {
+        id: "staged-imported",
+        federatedInstanceId: "inst-1",
+        remoteModelId: "remote-imported",
+        localModelId: "local-1",
+        remoteModelName: "Imported",
+        remoteFileSize: 100,
+        syncStatus: "Synced",
+        isVisible: true,
+        hasLocalCache: true,
+      },
+      {
+        id: "staged-deleted",
+        federatedInstanceId: "inst-1",
+        remoteModelId: "remote-deleted",
+        localModelId: null,
+        remoteModelName: "Deleted",
+        remoteFileSize: 100,
+        syncStatus: "Deleted",
+        isVisible: true,
+        hasLocalCache: false,
+      },
+    ]);
+    mockImportFederatedModel.mockResolvedValue({});
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
+    const importAll = await screen.findByRole("button", { name: "Import all" });
+    await waitFor(() => expect(importAll).toBeEnabled());
+
+    // Act
+    await user.click(importAll);
+
+    // Assert
+    await waitFor(() => expect(mockImportFederatedModel).toHaveBeenCalledTimes(1));
+    expect(mockImportFederatedModel).toHaveBeenCalledWith({
+      instanceId: "inst-1",
+      remoteModelId: "remote-pending",
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Imported 1 staged model"));
   });
 
   it("runs a health check once during the cooldown", async () => {

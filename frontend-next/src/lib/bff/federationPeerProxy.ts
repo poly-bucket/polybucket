@@ -13,6 +13,9 @@ const ALLOWED_PEER_GET_PATHS = new Map<string, string>([
   ["federation/catalog/changes", "federation/catalog/changes"],
 ]);
 
+const CATALOG_MODEL_PATH_PATTERN =
+  /^federation\/catalog\/models\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 const CATALOG_MODEL_FILE_PATH_PATTERN =
   /^federation\/catalog\/models\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/files\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -30,7 +33,10 @@ function resolveAllowedGetApiSuffix(publicPath: string): string | null {
   if (mapped) {
     return mapped;
   }
-  if (CATALOG_MODEL_FILE_PATH_PATTERN.test(publicPath)) {
+  if (
+    CATALOG_MODEL_PATH_PATTERN.test(publicPath) ||
+    CATALOG_MODEL_FILE_PATH_PATTERN.test(publicPath)
+  ) {
     return publicPath;
   }
   return null;

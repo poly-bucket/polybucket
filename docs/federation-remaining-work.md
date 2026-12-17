@@ -58,6 +58,14 @@ A sync with import left off stores staged models only. Those rows appear in **Ad
 | WP-06 | Publish deletions on the changes feed | Done | agent | None |
 | WP-07 | Reject private-network peer URLs | Done | agent | None |
 | WP-08 | Sync from the changes feed | Done | agent | WP-02, WP-06 |
+| WP-09 | Test peer token renewal endpoint | Done | agent, 2026-12-17 | WP-03 |
+| WP-10 | Finish delete peer tests | Done | agent, 2026-12-17 | WP-04 |
+| WP-11 | Moderate a local copy again on refresh | Done | agent, 2026-12-17 | WP-01 |
+| WP-12 | Harden the peer URL policy | Done | agent, 2026-12-17 | WP-07 |
+| WP-13 | Keep a copy when the peer makes a model private | Done (behavior pinned) | agent, 2026-12-17 | WP-08 |
+| WP-14 | Fetch one model from the peer (`single_model_endpoint`) | Done | agent, 2026-12-17 | WP-01 |
+| WP-15 | Federation frontend and smoke tests | Done | agent, 2026-12-17 | WP-05, WP-14 |
+| WP-16 | Update this document | Done | agent, 2026-12-17 | WP-09 to WP-14 |
 
 ## Rules for every package
 
@@ -98,6 +106,8 @@ The dashboard can show a local copy. The copy is thin. Categories and tags stay 
 - With moderation off, the copy is present on `GET /api/models`.
 - A second import of the same remote id still returns the existing copy.
 - Tests cover category attach, the moderation gate, and a failed download that deletes uploaded keys.
+
+Note (2026-12-17): `FederationImportService.ImportModelAsync` no longer throws when the copy exists. It returns the existing local copy and makes no call to the peer. When a staged row has no `LocalModelId`, it links the row to the copy. `POST /api/federation/models/import` returns `201` with the same local model id on a second call.
 
 ## WP-02 Show a returned model again
 
@@ -301,6 +311,155 @@ WP-02 owns this service until WP-02 is `Done`. Start WP-08 only after that.
 - A failed changes call still completes a full pull.
 - Tests cover the first sync, the second sync, and the fallback.
 
+## WP-09 Test peer token renewal endpoint
+
+Status: Done
+
+`POST /api/federation/token/renew` accepts a new token from a peer. The code existed. It had no tests.
+
+### Owned files
+
+- `backend/PolyBucket.Api.Tests/Features/Federation/RenewPeerToken/`
+- `frontend-next/src/lib/bff/federationPeerProxy.test.ts`
+- `frontend-next/src/app/federation/token/renew/route.ts` and `route.test.ts`
+
+### Done when
+
+- Controller tests cover the forward of the request and the `Authorization` header, and the `400`, `401`, and `404` results.
+- Service tests cover a blank token, an invalid peer, an unreadable token, a missing peer row, a stored encrypted token, and the request expiry that overrides the token expiry.
+- Integration tests cover federation off, no bearer, a disabled or pending peer, a wrong audience, a blank token, an unreadable token, and a valid renewal.
+- The BFF test covers the forward of body and `Authorization`, the pass-through of `400`, `401`, and `404`, and the `404` on GET.
+
+## WP-10 Finish delete peer tests
+
+Status: Done
+
+WP-04 had one controller test and the integration tests. These tests are added:
+
+- Controller: `204` when the service deletes the peer.
+- Service: not found skips the repository delete. An existing peer calls it once.
+- Repository: each storage key is deleted once. A failed storage delete does not stop the database delete. An orphan shadow account is removed. A shadow account that owns a copy from another peer stays. A shadow account that can log in stays. A missing peer makes no storage call.
+- Integration: a shadow account shared with another peer stays, with that other copy.
+
+## WP-11 Moderate a local copy again on refresh
+
+Status: Done
+
+`RefreshImportedModelAsync` used to set `IsPublic = true`. That skipped moderation when the peer changed a model.
+
+Now refresh calls `ApplyModerationStateForNewModelAsync` after the files and metadata are saved. A site with review required sets the copy to pending and hides it. A site with review off approves it and keeps it public. A failed download does not call moderation.
+
+Sync calls refresh only when the metadata hash changes. So a changed hash or changed metadata always enqueues moderation. A same-hash return keeps the WP-02 rule.
+
+## WP-12 Harden the peer URL policy
+
+Status: Done
+
+- `FederationRemoteUrlPolicy` now also rejects `0.0.0.0/8`, `100.64.0.0/10`, `192.0.0.0/24`, `198.18.0.0/15`, multicast and reserved IPv4, IPv6 unspecified, multicast, link-local, and unique-local addresses, IPv4-mapped IPv6 addresses that map to a blocked IPv4 address, and the host names `localhost`, `*.localhost`, `*.local`, `*.internal`, and `*.localdomain`.
+- `FederationOutboundConnector` resolves the host name when the connection opens. It rejects the connection when any resolved address is blocked. It connects to the checked addresses. This closes the gap between the URL check and a DNS answer that changed.
+- The `federation-outbound` client uses `SocketsHttpHandler` with this connector. The URL check in `FederationOutboundUrlValidationHandler` stays.
+- Dev bypass: set `Federation__AllowPrivatePeerUrls=true` (config key `Federation:AllowPrivatePeerUrls`). The default is `false`. The API reads it at start. HTTPS stays required. See [Environment variables](wiki/Environment%20Variables/env-vars.md).
+
+Tests: `FederationRemoteUrlPolicyTests`, `FederationOutboundUrlValidationHandlerTests`, `FederationOutboundConnectorTests`, and the create, update, handshake, and well-known client tests.
+
+## WP-13 Keep a copy when the peer makes a model private
+
+Status: Done (behavior pinned, no code change)
+
+Decision: this site does not hide or remove a local copy when the peer makes the model private. There is no reconcile step and no unpublished state.
+
+What the code does today:
+
+- An incremental sync (`LastSyncAt` is set and the changes feed answers) hides only copies that the feed lists as `deleted`. A model that became private is not listed, so its copy stays public and the staged row stays `Synced`. `FederationCatalogSyncServiceTests` pins this.
+- A full catalog pull (the first sync, or a fallback after a changes feed error) still hides copies that the peer catalog no longer lists. See WP-02. This is unchanged.
+
+## WP-14 Fetch one model from the peer
+
+Status: Done
+
+Import used to read every catalog page (50 models per page, up to 1000 pages) to find one model. This was slow on a large peer.
+
+The peer now has `GET /api/federation/catalog/models/{id}`. The public path is `GET /federation/catalog/models/{id}`. The Next.js app proxies it.
+
+### Peer side
+
+- Feature folder: `backend/PolyBucket.Api/Features/Federation/GetCatalogModel/` (`Http`, `Domain`, `Repository`).
+- The caller sends a peer token in the `Authorization` header. The endpoint returns `401` when the token is not valid.
+- The endpoint returns one `CatalogModelDto`. This is the same shape as one item of `GET /federation/catalog`.
+- The endpoint returns `404` when the model is private, is a local copy (`IsFederated`), or does not exist.
+- `CatalogModelProjection` (in `GetCatalog/Repository/`) builds the DTO. `GetCatalogRepository` and `GetCatalogModelRepository` both use it, so the list and the single item always match.
+- The path is under `/api/federation/catalog`. The private-site allowlist already covers it.
+
+### Import side
+
+- `FederationImportService.FindRemoteCatalogModelAsync` calls the single-model endpoint with the peer token. It makes one request.
+- A `404` means the model is not on the peer. Import then fails with `Remote model {id} was not found in peer catalog`.
+- Any other failed status fails import with `Failed to fetch peer model: HTTP {status}`.
+- There is no fall back to the full catalog. This is a locked decision. Import uses only `GET /federation/catalog/models/{id}`. The code does not page `GET /federation/catalog` to find one model.
+- A peer that runs an older build and has no single-model endpoint answers `404`. Import from that peer fails with `Remote model {id} was not found in peer catalog` until the peer is upgraded. The `404` for an old peer and the `404` for a missing model look the same.
+- The sync service is not changed. It still reads the changes feed or the full catalog (WP-08).
+
+### Upgrade requirement
+
+Federated site admins must upgrade their PolyBucket instance on both sides of a federation link to a version that has `GET /federation/catalog/models/{id}` (WP-14).
+
+- The site that imports needs the new import code. The peer that is read needs the new endpoint.
+- If one side runs an older version, import and auto import (`AutoImportNewModels`) from the peer fail with `404` until that side is upgraded.
+- Sync alone does not use the single-model endpoint. Staged models still appear in **Admin → Federation → Catalog** on an older peer.
+- No setting turns on a fall back. The only fix is to upgrade the older site.
+
+### BFF
+
+- `federationPeerProxy.ts` allows `federation/catalog/models/{uuid}` for GET. The id must be a UUID.
+- The route file is `frontend-next/src/app/federation/catalog/models/[modelId]/route.ts`.
+- The admin client in `adminService.ts` does not change. Only a peer calls this endpoint.
+- `frontend-next/src/lib/api/client.ts` is generated. Run the NSwag generator to add the new operation. No code reads it today.
+
+### Tests
+
+- `GetCatalogModelControllerTests`, `GetCatalogModelServiceTests`, and `GetCatalogModelIntegrationTests`.
+- `FederationImportServiceTests` covers the single request (path and bearer token), the `404` case, and a failed status.
+- `ImportFederatedModelIntegrationTests` stubs the single-model path.
+- `federationPeerProxy.test.ts` covers the allowed UUID path, the `404` pass-through, and a path that is not a UUID.
+
+## WP-15 Federation frontend and smoke tests
+
+Status: Done
+
+- `federation-tab.test.tsx`: sync, handshake, Import all, staged catalog UX, health check, and **instance edit dialog** (prefill, save payload, default sync interval, conditional interval field, cancel).
+- `federation-tab.tsx`: Import all continues after one failure (`Imported X of Y staged models, Z failed`).
+- `adminService.test.ts`: federation client functions (list, update, sync, staged catalog, import, handshake start, invite code, delete, health).
+- `frontend-next/e2e/federation-smoke.spec.ts`: single-site integrated smoke (`@integrated`); RBAC and tabs; read-only.
+- `frontend-next/e2e/federation-two-site.integrated.spec.ts`: handshake, sync, import, and peer teardown (`@integrated` + `@federation`). **Local/manual only** — see `docker-compose.federation-e2e.yml` and `frontend-next/e2e/helpers/README.md`.
+- `docker-compose.federation-e2e.yml`: site B stack, `Federation__AllowPrivatePeerUrls`, and Caddy HTTPS on ports `12443` / `12002`.
+
+GitHub Actions runs Playwright fast lane only (`--grep-invert "@integrated"`). Federation API tests run in the existing `test-api` job.
+
+## WP-16 Update this document
+
+Status: Done
+
+This pass updated the status table and the WP-01 note. It added the WP-09 to WP-14 sections, the WP-15 section, the admin note for WP-13, and the upgrade note for WP-14.
+
+Compatibility and upgrade note: import needs `GET /federation/catalog/models/{id}` on the peer. Federated site admins must upgrade their PolyBucket instance on both sides of a federation link to a version that has this endpoint. An older peer answers `404`, and import or auto import from that peer fails until the peer is upgraded. There is no catalog paging fall back (see WP-14).
+
+Environment variable for the private peer URL bypass: the name is `Federation__AllowPrivatePeerUrls` (see WP-12 and [Environment variables](wiki/Environment%20Variables/env-vars.md)). There is no variable named `FEDERATION_ALLOW_PRIVATE_PEERS`.
+
+Locked decisions that these sections follow:
+
+- Import is idempotent (WP-01 note). A second import of one remote id returns the existing copy.
+- A changed hash on refresh sends the copy through moderation again (WP-11).
+- A model that the peer makes private is not hidden here (WP-13). There is no automatic hide.
+- Import reads one model only from `GET /federation/catalog/models/{id}`. There is no full catalog fall back. Both sides of a link must run a version that has this endpoint (WP-14).
+
+### Admin note for WP-13
+
+The site admin owns a local copy after import. The site does not remove it when the peer makes the model private, and the site does not tell the admin. The admin must act on a copy that should no longer be shown.
+
+Today the only removal path is to delete the peer in Admin → Federation. This removes every local copy from that peer (WP-04). The model page blocks delete for a local copy, and no per-model removal exists. A later package can add one.
+
+The admin must also know that a full catalog pull can hide a copy that the peer no longer lists, and a later sync can show it again (WP-02). Do not rely on sync to enforce the peer privacy.
+
 ## Leave these unused
 
 `FederationSettings` is a second configuration row. The running site reads federation enablement, instance name, contact, and invite code from `SystemSetup`. These `FederationSettings` columns have no reader on the request path:
@@ -327,6 +486,6 @@ Also leave these unused:
 
 1. Peer A publishes public models that are not local copies.
 2. Peer B sync writes one staged row per catalog model.
-3. Import on B writes files and one local copy, owned by the shadow account.
+3. Import on B fetches the one model from `GET /federation/catalog/models/{id}` (WP-14), writes files and one local copy, owned by the shadow account. This step fails with `404` when the peer runs a version without that endpoint.
 4. Recent Models on B reads local copies that are public and allowed by moderation.
 5. Peer A does not list B's local copies. A copy is not shared onward.

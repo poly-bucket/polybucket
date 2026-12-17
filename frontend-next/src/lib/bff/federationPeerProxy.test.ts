@@ -43,6 +43,75 @@ describe("proxyFederationPeerPost", () => {
     );
   });
 
+  it("forwards token renew requests with the body and Authorization header", async () => {
+    // Arrange
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ status: "accepted" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    );
+    const body = JSON.stringify({ token: "new-peer-jwt", tokenExpiry: "2027-03-01T00:00:00Z" });
+    const request = new NextRequest("http://localhost/federation/token/renew", {
+      method: "POST",
+      body,
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer peer-jwt-token",
+      },
+    });
+
+    // Act
+    const response = await proxyFederationPeerPost(request, "federation/token/renew");
+
+    // Assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "accepted" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://api:11666/api/federation/token/renew",
+      expect.objectContaining({ method: "POST" })
+    );
+    const init = fetchMock.mock.calls[0][1];
+    const passedHeaders = init.headers as Headers;
+    expect(passedHeaders.get("authorization")).toBe("Bearer peer-jwt-token");
+    expect(passedHeaders.get("content-type")).toBe("application/json");
+    expect((init.body as ArrayBuffer).byteLength).toBe(new TextEncoder().encode(body).byteLength);
+  });
+
+  it.each([400, 401, 404])("passes the upstream %i status of token renew to the caller", async (status) => {
+    // Arrange
+    fetchMock.mockResolvedValue(
+      new Response("upstream message", {
+        status,
+        headers: { "content-type": "text/plain" },
+      })
+    );
+    const request = new NextRequest("http://localhost/federation/token/renew", {
+      method: "POST",
+      body: JSON.stringify({ token: "new-peer-jwt" }),
+      headers: { "content-type": "application/json" },
+    });
+
+    // Act
+    const response = await proxyFederationPeerPost(request, "federation/token/renew");
+
+    // Assert
+    expect(response.status).toBe(status);
+    expect(await response.text()).toBe("upstream message");
+  });
+
+  it("rejects token renew over GET because the path is POST only", async () => {
+    // Arrange
+    const request = new NextRequest("http://localhost/federation/token/renew", { method: "GET" });
+
+    // Act
+    const response = await proxyFederationPeerGet(request, "federation/token/renew");
+
+    // Assert
+    expect(response.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("rejects paths outside the allowlist", async () => {
     // Arrange
     const request = new NextRequest("http://localhost/federation/catalog", { method: "POST" });
@@ -135,6 +204,67 @@ describe("proxyFederationPeerGet", () => {
       `http://api:11666/api/${publicPath}`,
       expect.objectContaining({ method: "GET" })
     );
+  });
+
+  it("forwards single catalog model requests matching a UUID path", async () => {
+    // Arrange
+    const modelId = "11111111-1111-1111-1111-111111111111";
+    const publicPath = `federation/catalog/models/${modelId}`;
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ id: modelId, name: "Gear" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    );
+    const request = new NextRequest(`http://localhost/${publicPath}`, {
+      method: "GET",
+      headers: { authorization: "Bearer peer-jwt-token" },
+    });
+
+    // Act
+    const response = await proxyFederationPeerGet(request, publicPath);
+
+    // Assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: modelId, name: "Gear" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://api:11666/api/${publicPath}`,
+      expect.objectContaining({ method: "GET" })
+    );
+    const passedHeaders = fetchMock.mock.calls[0][1].headers as Headers;
+    expect(passedHeaders.get("authorization")).toBe("Bearer peer-jwt-token");
+  });
+
+  it("passes the upstream 404 of a single catalog model to the caller", async () => {
+    // Arrange
+    const publicPath = "federation/catalog/models/11111111-1111-1111-1111-111111111111";
+    fetchMock.mockResolvedValue(
+      new Response("Model not found", {
+        status: 404,
+        headers: { "content-type": "text/plain" },
+      })
+    );
+    const request = new NextRequest(`http://localhost/${publicPath}`, { method: "GET" });
+
+    // Act
+    const response = await proxyFederationPeerGet(request, publicPath);
+
+    // Assert
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("Model not found");
+  });
+
+  it("rejects catalog model paths whose id is not a UUID", async () => {
+    // Arrange
+    const publicPath = "federation/catalog/models/not-a-guid";
+    const request = new NextRequest(`http://localhost/${publicPath}`, { method: "GET" });
+
+    // Act
+    const response = await proxyFederationPeerGet(request, publicPath);
+
+    // Assert
+    expect(response.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("rejects GET paths outside the catalog allowlist", async () => {

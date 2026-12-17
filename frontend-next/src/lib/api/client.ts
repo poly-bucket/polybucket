@@ -14,6 +14,8 @@ export interface IApiClient {
     updateUserSettings_UpdateUserSettings(request: UpdateUserSettingsRequest,  cancelToken?: CancelToken): Promise<void>;
     getUserSettings_GetUserSettings( cancelToken?: CancelToken): Promise<GetUserSettingsResult>;
     updateUserProfile_UpdateUserProfile(request: UpdateUserProfileRequest,  cancelToken?: CancelToken): Promise<void>;
+    updateUserAsAdmin_UpdateUserAsAdmin(userId: string, request: UpdateUserAsAdminRequest,  cancelToken?: CancelToken): Promise<UpdateUserAsAdminResponseDto>;
+    getAdminUser_GetAdminUser(userId: string,  cancelToken?: CancelToken): Promise<GetAdminUserResponseDto>;
     unfollowUser_UnfollowUser(userId: string,  cancelToken?: CancelToken): Promise<void>;
     followUser_FollowUser(userId: string,  cancelToken?: CancelToken): Promise<void>;
     unbanUser_UnbanUser(userId: string,  cancelToken?: CancelToken): Promise<void>;
@@ -21,8 +23,8 @@ export interface IApiClient {
     markEmailVerified_MarkEmailVerified(userId: string,  cancelToken?: CancelToken): Promise<MarkEmailVerifiedResponse>;
     getUsers_GetUsers(page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, roleFilter: string | null | undefined, statusFilter: string | null | undefined, sortBy: string | null | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<GetUsersResult>;
     createUser_CreateUser(command: CreateUserCommand,  cancelToken?: CancelToken): Promise<CreateUserResponseDto>;
-    getUserProfile_GetUserProfileById(id: string,  cancelToken?: CancelToken): Promise<GetUserProfileResponse>;
-    getUserProfile_GetUserProfileByUsername(username: string,  cancelToken?: CancelToken): Promise<GetUserProfileResponse>;
+    getUserProfile_GetUserProfileById(id: string,  cancelToken?: CancelToken): Promise<PrivateProfileResponse>;
+    getUserProfile_GetUserProfileByUsername(username: string,  cancelToken?: CancelToken): Promise<PrivateProfileResponse>;
     getUserPrinters_GetUserPrinters(userId: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, sortBy: string | null | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<GetUserPrintersResult>;
     getUserPrinters_GetUserPrintersByUsername(username: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, sortBy: string | null | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<GetUserPrintersResult>;
     getUserModels_GetUserPublicModels(username: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined,  cancelToken?: CancelToken): Promise<GetUserModelsResult>;
@@ -37,11 +39,13 @@ export interface IApiClient {
     getUserById_GetUserById(id: string,  cancelToken?: CancelToken): Promise<GetUserByIdResult>;
     getPublicUserCollections_GetPublicUserCollections(userId: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, sortBy: string | null | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<GetPublicUserCollectionsResult>;
     getPublicUserCollections_GetPublicUserCollectionsByUsername(username: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, sortBy: string | null | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<GetPublicUserCollectionsResult>;
+    getLikeHistory_GetLikeHistory(userId: string, days: number | undefined,  cancelToken?: CancelToken): Promise<GetLikeHistoryResult>;
+    getFollowingHistory_GetFollowingHistory(userId: string, days: number | undefined,  cancelToken?: CancelToken): Promise<GetFollowingHistoryResult>;
     getFollowerHistory_GetFollowerHistory(userId: string, days: number | undefined,  cancelToken?: CancelToken): Promise<GetFollowerHistoryResult>;
     getBannedUsers_GetBannedUsers(page: number | undefined, pageSize: number | undefined,  cancelToken?: CancelToken): Promise<BannedUsersListResponse>;
     generatePasswordResetLink_GeneratePasswordResetLink(userId: string,  cancelToken?: CancelToken): Promise<GeneratePasswordResetLinkResponse>;
     banUser_BanUser(userId: string, request: BanUserRequest,  cancelToken?: CancelToken): Promise<void>;
-    setActiveTheme_SetActiveTheme(themeId: number,  cancelToken?: CancelToken): Promise<SetActiveThemeResponse>;
+    setActiveTheme_SetActiveTheme(themeId: string,  cancelToken?: CancelToken): Promise<SetActiveThemeResponse>;
     getThemes_GetThemes( cancelToken?: CancelToken): Promise<ThemeListResponse>;
     createTheme_CreateTheme(request: CreateThemeRequest,  cancelToken?: CancelToken): Promise<CreateThemeResponse>;
     getActiveTheme_GetActiveTheme( cancelToken?: CancelToken): Promise<ThemeDto2>;
@@ -70,6 +74,7 @@ export interface IApiClient {
     testFontAwesomeLicense_TestFontAwesomeLicense(request: TestFontAwesomeLicenseRequestDto,  cancelToken?: CancelToken): Promise<TestFontAwesomeLicenseResponseDto>;
     syncAllowedFileTypes_SyncAllowedFileTypes( cancelToken?: CancelToken): Promise<SyncAllowedFileTypesResponse>;
     skipEmailSetup_SkipEmailSetup( cancelToken?: CancelToken): Promise<SkipEmailSetupResponse>;
+    setFileTypeUploadLimits_SetFileTypeUploadLimits(command: SetFileTypeUploadLimitsCommand,  cancelToken?: CancelToken): Promise<SetFileTypeUploadLimitsResponse>;
     setActiveExtensibleTheme_SetActiveTheme(themeId: string,  cancelToken?: CancelToken): Promise<any>;
     resetExtensibleTheme_ResetToDefault( cancelToken?: CancelToken): Promise<ThemeApplicationResult>;
     getStorageProviders_GetStorageProviders( cancelToken?: CancelToken): Promise<StorageProvidersResponseDto>;
@@ -83,11 +88,10 @@ export interface IApiClient {
     completeFirstTimeSetup_CompleteSetup( cancelToken?: CancelToken): Promise<CompleteFirstTimeSetupResponse>;
     checkFirstTimeSetup_GetSetupStatus( cancelToken?: CancelToken): Promise<CheckFirstTimeSetupResponse>;
     bulkUpdateFileSettings_BulkUpdateFileSettings(command: BulkUpdateFileSettingsCommand,  cancelToken?: CancelToken): Promise<BulkUpdateFileSettingsResponse>;
-    setFileTypeUploadLimits_SetFileTypeUploadLimits(command: SetFileTypeUploadLimitsCommand,  cancelToken?: CancelToken): Promise<SetFileTypeUploadLimitsResponse>;
     applyStorageSetup_ApplyStorageSetup( cancelToken?: CancelToken): Promise<ApplyStorageSetupResponse>;
-    searchModels_SearchModels(query: string | undefined, page: number | undefined, pageSize: number | undefined, category: string | null | undefined, sortBy: string | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<SearchResponse>;
-    search_Search(query: string | undefined, page: number | undefined, pageSize: number | undefined, type: SearchType | undefined, category: string | null | undefined, sortBy: string | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<SearchResponse>;
-    submitReport_SubmitReport(request: SubmitReportRequest,  cancelToken?: CancelToken): Promise<any>;
+    searchModels_SearchModels(query: string | null | undefined, page: number | undefined, pageSize: number | undefined, category: string | null | undefined, sortBy: string | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<SearchResponse>;
+    search_Search(query: string | null | undefined, page: number | undefined, pageSize: number | undefined, type: SearchType | undefined, category: string | null | undefined, sortBy: string | undefined, sortDescending: boolean | undefined,  cancelToken?: CancelToken): Promise<SearchResponse>;
+    submitReport_SubmitReport(request: SubmitReportRequest,  cancelToken?: CancelToken): Promise<void>;
     getAllReports_GetAllReports(page: number | undefined, pageSize: number | undefined, isResolved: boolean | null | undefined, type: ReportType | null | undefined,  cancelToken?: CancelToken): Promise<ReportsResponse>;
     resolveReport_ResolveReport(reportId: string, request: ResolveReportRequest,  cancelToken?: CancelToken): Promise<any>;
     getUnresolvedReports_GetUnresolvedReports( cancelToken?: CancelToken): Promise<any>;
@@ -95,7 +99,7 @@ export interface IApiClient {
     getTopReportedModels_GetTopReportedModels(limit: number | undefined,  cancelToken?: CancelToken): Promise<TopReportedModelsResponseDto>;
     getTopReportedComments_GetTopReportedComments(limit: number | undefined,  cancelToken?: CancelToken): Promise<TopReportedCommentsResponseDto>;
     getReportTrends_GetReportTrends(period: string | undefined, days: number | undefined,  cancelToken?: CancelToken): Promise<any>;
-    getReportsForTarget_GetReportsForTarget(targetId: string, type: ReportType | undefined,  cancelToken?: CancelToken): Promise<any>;
+    getReportsForTarget_GetReportsForTarget(targetId: string, type: ReportType | null | undefined,  cancelToken?: CancelToken): Promise<void>;
     getReportsAnalytics_GetReportsAnalytics(fromDate: Date | null | undefined, toDate: Date | null | undefined,  cancelToken?: CancelToken): Promise<ReportsAnalyticsResponseDto>;
     getReport_GetReport(reportId: string,  cancelToken?: CancelToken): Promise<any>;
     getModeratorReportActivity_GetModeratorActivity(fromDate: Date | null | undefined, toDate: Date | null | undefined,  cancelToken?: CancelToken): Promise<any>;
@@ -134,7 +138,7 @@ export interface IApiClient {
     applyTheme_ApplyTheme(pluginId: string,  cancelToken?: CancelToken): Promise<ThemeApplicationResult2>;
     markNotificationRead_MarkRead(notificationId: string,  cancelToken?: CancelToken): Promise<void>;
     markAllNotificationsRead_MarkAllRead( cancelToken?: CancelToken): Promise<MarkAllNotificationsReadResponse>;
-    getUnreadNotificationCount_GetUnreadCount( cancelToken?: CancelToken): Promise<UnreadNotificationCountResponse>;
+    getUnreadNotificationCount_GetUnreadCount(type: NotificationType | null | undefined,  cancelToken?: CancelToken): Promise<UnreadNotificationCountResponse>;
     getNotifications_GetNotifications(page: number | undefined, pageSize: number | undefined, unreadOnly: boolean | undefined,  cancelToken?: CancelToken): Promise<GetNotificationsResponse>;
     updateModelVersion_UpdateModelVersion(modelId: string, versionId: string, request: UpdateModelVersionRequest,  cancelToken?: CancelToken): Promise<UpdateModelVersionResponse>;
     deleteModelVersion_DeleteModelVersion(modelId: string, versionId: string,  cancelToken?: CancelToken): Promise<void>;
@@ -151,6 +155,7 @@ export interface IApiClient {
     recordModelView_RecordModelView(id: string,  cancelToken?: CancelToken): Promise<RecordModelViewResponseDto>;
     getModelVersions_GetModelVersions(id: string,  cancelToken?: CancelToken): Promise<GetModelVersionsResponse>;
     createModelVersion_CreateModelVersion(id: string, name: string | null | undefined, notes: string | null | undefined, thumbnailFileId: string | null | undefined, files: FileParameter[] | null | undefined,  cancelToken?: CancelToken): Promise<CreateModelVersionResponse>;
+    getModelThumbnail_GetModelThumbnail(modelId: string, fileName: string,  cancelToken?: CancelToken): Promise<void>;
     getModels_GetModels(page: number | undefined, take: number | undefined, sortBy: string | null | undefined,  cancelToken?: CancelToken): Promise<GetModelsResponse>;
     createModel_CreateModel(name: string | undefined, description: string | null | undefined, files: FileParameter[] | undefined, thumbnailFileId: string | null | undefined, privacy: string | null | undefined, license: string | null | undefined, aiGenerated: boolean | undefined, workInProgress: boolean | undefined, nSFW: boolean | undefined, remix: boolean | undefined, remixUrl: string | null | undefined,  cancelToken?: CancelToken): Promise<CreateModelResponse>;
     getModelPreview_GetModelPreview(modelId: string, size: string,  cancelToken?: CancelToken): Promise<GetModelPreviewResponse>;
@@ -164,9 +169,12 @@ export interface IApiClient {
     updateModerationSettings_UpdateModerationSettings(settings: ModerationSettingsDto,  cancelToken?: CancelToken): Promise<ModerationSettingsDto>;
     getModerationSettings_GetModerationSettings( cancelToken?: CancelToken): Promise<GetModerationSettingsResponseDto>;
     rejectModel_RejectModel(id: string, request: RejectModelRequestDto | undefined,  cancelToken?: CancelToken): Promise<void>;
+    getRejectedModels_GetRejectedModels(page: number | undefined, pageSize: number | undefined,  cancelToken?: CancelToken): Promise<RejectedModelsResponse>;
     getModelsAwaitingModeration_GetModelsAwaitingModeration(page: number | undefined, pageSize: number | undefined,  cancelToken?: CancelToken): Promise<ModelsAwaitingModerationResponse>;
+    getModelModerationStatus_GetModelModerationStatus(id: string,  cancelToken?: CancelToken): Promise<GetModelModerationStatusResponseDto>;
     getModelForModeration_GetModelForModeration(id: string,  cancelToken?: CancelToken): Promise<ModeratorEditModelResponseDto>;
     editModeratorModel_EditModel(id: string, request: ModeratorEditModelRequestDto,  cancelToken?: CancelToken): Promise<ModeratorEditModelResponseDto>;
+    getApprovedModels_GetApprovedModels(page: number | undefined, pageSize: number | undefined,  cancelToken?: CancelToken): Promise<ApprovedModelsResponse>;
     approveModel_ApproveModel(id: string,  cancelToken?: CancelToken): Promise<void>;
     streamModelFile_StreamModelFile(modelId: string, fileName: string, recordDownload: boolean | undefined,  cancelToken?: CancelToken): Promise<FileResponse>;
     streamFileById_StreamFile(fileId: string,  cancelToken?: CancelToken): Promise<FileResponse>;
@@ -226,6 +234,8 @@ export interface IApiClient {
     getTwoFactorAuthStatus_GetStatus( cancelToken?: CancelToken): Promise<GetTwoFactorAuthStatusResponse>;
     enableTwoFactorAuth_Enable(command: EnableTwoFactorAuthCommand,  cancelToken?: CancelToken): Promise<EnableTwoFactorAuthResponse>;
     disableTwoFactorAuth_Disable(command: DisableTwoFactorAuthCommand,  cancelToken?: CancelToken): Promise<DisableTwoFactorAuthResponse>;
+    stopImpersonation_StopImpersonation( cancelToken?: CancelToken): Promise<StopImpersonationResponseDto>;
+    startImpersonation_StartImpersonation(request: StartImpersonationRequest,  cancelToken?: CancelToken): Promise<StartImpersonationResponseDto>;
     skipPasswordChange_SkipPasswordChange( cancelToken?: CancelToken): Promise<SkipPasswordChangeResponse>;
     revokeSession_RevokeSession(sessionId: string,  cancelToken?: CancelToken): Promise<RevokeSessionResponse>;
     revokeAllSessions_RevokeAll( cancelToken?: CancelToken): Promise<RevokeAllSessionsResponse>;
@@ -243,6 +253,7 @@ export interface IApiClient {
     me_GetCurrentUser( cancelToken?: CancelToken): Promise<MeResponse>;
     logout_Logout(command: LogoutCommand,  cancelToken?: CancelToken): Promise<void>;
     login_Login(command: LoginCommand,  cancelToken?: CancelToken): Promise<LoginCommandResponse>;
+    getSiteAccess_GetSiteAccess( cancelToken?: CancelToken): Promise<GetSiteAccessResponse>;
     getRegistrationStatus_GetRegistrationStatus( cancelToken?: CancelToken): Promise<GetRegistrationStatusResponse>;
     getActiveSessions_GetActiveSessions( cancelToken?: CancelToken): Promise<GetActiveSessionsResponse>;
     forgotPassword_ForgotPassword(command: ForgotPasswordCommand,  cancelToken?: CancelToken): Promise<void>;
@@ -267,7 +278,6 @@ export interface IApiClient {
     createRole_CreateRole(request: CreateRoleRequest,  cancelToken?: CancelToken): Promise<RoleDto>;
     canUserModerateUser_CanUserModerateUser(moderatorId: string, targetUserId: string,  cancelToken?: CancelToken): Promise<ModerationCheckResponseDto>;
     assignUserRole_AssignUserRole(userId: string, request: AssignUserRoleRequest,  cancelToken?: CancelToken): Promise<void>;
-    getSiteAccess_GetSiteAccess( cancelToken?: CancelToken): Promise<GetSiteAccessResponse>;
     installMarketplacePlugin_InstallFromMarketplace(pluginId: string,  cancelToken?: CancelToken): Promise<PluginInstallationResult>;
     getMarketplacePlugins_GetMarketplacePlugins(page: number | undefined, pageSize: number | undefined, category: string | null | undefined, search: string | null | undefined, target: string | null | undefined,  cancelToken?: CancelToken): Promise<MarketplacePluginsResponse>;
     getMarketplacePluginInstallationStatus_GetPluginInstallationStatus(pluginId: string,  cancelToken?: CancelToken): Promise<GetMarketplacePluginInstallationStatusResponse>;
@@ -276,12 +286,20 @@ export interface IApiClient {
     updateFederatedInstance_UpdateFederatedInstance(id: string, request: UpdateFederatedInstanceRequest,  cancelToken?: CancelToken): Promise<UpdateFederatedInstanceResponse>;
     getFederatedInstance_GetFederatedInstance(id: string,  cancelToken?: CancelToken): Promise<FederatedInstanceDetailDto>;
     deleteFederatedInstance_DeleteFederatedInstance(id: string,  cancelToken?: CancelToken): Promise<void>;
+    syncFederatedInstance_SyncFederatedInstance(id: string,  cancelToken?: CancelToken): Promise<SyncFederatedInstanceResponse>;
+    startHandshake_Start(request: StartHandshakeRequest,  cancelToken?: CancelToken): Promise<StartHandshakeResponse>;
+    renewPeerToken_Renew(request: RenewPeerTokenRequest,  cancelToken?: CancelToken): Promise<RenewPeerTokenResponse>;
+    regenerateFederationInviteCode_Regenerate( cancelToken?: CancelToken): Promise<RegenerateFederationInviteCodeResponse>;
     initiateHandshake_InitiateHandshake(request: InitiateHandshakeRequest,  cancelToken?: CancelToken): Promise<InitiateHandshakeResponse>;
     importFederatedModel_ImportFederatedModel(request: ImportFederatedModelRequest,  cancelToken?: CancelToken): Promise<ImportFederatedModelResponse>;
+    getStagedFederatedModels_GetStagedFederatedModels(id: string,  cancelToken?: CancelToken): Promise<StagedFederatedModelDto[]>;
+    getFederationIdentity_GetIdentity( cancelToken?: CancelToken): Promise<FederationIdentityResponse>;
     getFederationHealth_GetFederationHealth(instanceId: string,  cancelToken?: CancelToken): Promise<FederationHealthResponse>;
     getFederatedModels_GetFederatedModels(instanceId: string | null | undefined, page: number | undefined, pageSize: number | undefined,  cancelToken?: CancelToken): Promise<FederatedModelDto[]>;
     getFederatedInstances_GetFederatedInstances( cancelToken?: CancelToken): Promise<FederatedInstanceDto[]>;
     createFederatedInstance_CreateFederatedInstance(request: CreateFederatedInstanceRequest,  cancelToken?: CancelToken): Promise<CreateFederatedInstanceResponse>;
+    getCatalogModelFile_GetCatalogModelFile(modelId: string, fileId: string,  cancelToken?: CancelToken): Promise<FileResponse>;
+    getCatalogModel_GetCatalogModel(id: string,  cancelToken?: CancelToken): Promise<CatalogModelDto>;
     getCatalogChanges_GetChanges(since: Date | undefined,  cancelToken?: CancelToken): Promise<CatalogChangesResponse>;
     getCatalog_GetCatalog(page: number | undefined, pageSize: number | undefined, since: Date | null | undefined,  cancelToken?: CancelToken): Promise<CatalogResponse>;
     exchangeToken_ExchangeToken(request: ExchangeTokenRequest,  cancelToken?: CancelToken): Promise<ExchangeTokenResponse>;
@@ -492,6 +510,168 @@ export class ApiClient implements IApiClient {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
         return Promise.resolve<void>(null as any);
+    }
+
+    updateUserAsAdmin_UpdateUserAsAdmin(userId: string, request: UpdateUserAsAdminRequest, cancelToken?: CancelToken): Promise<UpdateUserAsAdminResponseDto> {
+        let url_ = this.baseUrl + "/api/admin/users/{userId}";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: AxiosRequestConfig = {
+            data: content_,
+            method: "PUT",
+            url: url_,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processUpdateUserAsAdmin_UpdateUserAsAdmin(_response);
+        });
+    }
+
+    protected processUpdateUserAsAdmin_UpdateUserAsAdmin(response: AxiosResponse): Promise<UpdateUserAsAdminResponseDto> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = UpdateUserAsAdminResponseDto.fromJS(resultData200);
+            return Promise.resolve<UpdateUserAsAdminResponseDto>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status === 409) {
+            const _responseText = response.data;
+            let result409: any = null;
+            let resultData409  = _responseText;
+            result409 = ProblemDetails.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<UpdateUserAsAdminResponseDto>(null as any);
+    }
+
+    getAdminUser_GetAdminUser(userId: string, cancelToken?: CancelToken): Promise<GetAdminUserResponseDto> {
+        let url_ = this.baseUrl + "/api/admin/users/{userId}";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetAdminUser_GetAdminUser(_response);
+        });
+    }
+
+    protected processGetAdminUser_GetAdminUser(response: AxiosResponse): Promise<GetAdminUserResponseDto> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = GetAdminUserResponseDto.fromJS(resultData200);
+            return Promise.resolve<GetAdminUserResponseDto>(result200);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<GetAdminUserResponseDto>(null as any);
     }
 
     unfollowUser_UnfollowUser(userId: string, cancelToken?: CancelToken): Promise<void> {
@@ -971,7 +1151,7 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<CreateUserResponseDto>(null as any);
     }
 
-    getUserProfile_GetUserProfileById(id: string, cancelToken?: CancelToken): Promise<GetUserProfileResponse> {
+    getUserProfile_GetUserProfileById(id: string, cancelToken?: CancelToken): Promise<PrivateProfileResponse> {
         let url_ = this.baseUrl + "/api/users/profile/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -998,7 +1178,7 @@ export class ApiClient implements IApiClient {
         });
     }
 
-    protected processGetUserProfile_GetUserProfileById(response: AxiosResponse): Promise<GetUserProfileResponse> {
+    protected processGetUserProfile_GetUserProfileById(response: AxiosResponse): Promise<PrivateProfileResponse> {
         const status = response.status;
         let _headers: any = {};
         if (response.headers && typeof response.headers === "object") {
@@ -1012,8 +1192,8 @@ export class ApiClient implements IApiClient {
             const _responseText = response.data;
             let result200: any = null;
             let resultData200  = _responseText;
-            result200 = GetUserProfileResponse.fromJS(resultData200);
-            return Promise.resolve<GetUserProfileResponse>(result200);
+            result200 = PrivateProfileResponse.fromJS(resultData200);
+            return Promise.resolve<PrivateProfileResponse>(result200);
 
         } else if (status === 404) {
             const _responseText = response.data;
@@ -1030,10 +1210,10 @@ export class ApiClient implements IApiClient {
             const _responseText = response.data;
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
-        return Promise.resolve<GetUserProfileResponse>(null as any);
+        return Promise.resolve<PrivateProfileResponse>(null as any);
     }
 
-    getUserProfile_GetUserProfileByUsername(username: string, cancelToken?: CancelToken): Promise<GetUserProfileResponse> {
+    getUserProfile_GetUserProfileByUsername(username: string, cancelToken?: CancelToken): Promise<PrivateProfileResponse> {
         let url_ = this.baseUrl + "/api/users/profile/by-username/{username}";
         if (username === undefined || username === null)
             throw new globalThis.Error("The parameter 'username' must be defined.");
@@ -1060,7 +1240,7 @@ export class ApiClient implements IApiClient {
         });
     }
 
-    protected processGetUserProfile_GetUserProfileByUsername(response: AxiosResponse): Promise<GetUserProfileResponse> {
+    protected processGetUserProfile_GetUserProfileByUsername(response: AxiosResponse): Promise<PrivateProfileResponse> {
         const status = response.status;
         let _headers: any = {};
         if (response.headers && typeof response.headers === "object") {
@@ -1074,8 +1254,8 @@ export class ApiClient implements IApiClient {
             const _responseText = response.data;
             let result200: any = null;
             let resultData200  = _responseText;
-            result200 = GetUserProfileResponse.fromJS(resultData200);
-            return Promise.resolve<GetUserProfileResponse>(result200);
+            result200 = PrivateProfileResponse.fromJS(resultData200);
+            return Promise.resolve<PrivateProfileResponse>(result200);
 
         } else if (status === 404) {
             const _responseText = response.data;
@@ -1092,7 +1272,7 @@ export class ApiClient implements IApiClient {
             const _responseText = response.data;
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
-        return Promise.resolve<GetUserProfileResponse>(null as any);
+        return Promise.resolve<PrivateProfileResponse>(null as any);
     }
 
     getUserPrinters_GetUserPrinters(userId: string, page: number | undefined, pageSize: number | undefined, searchQuery: string | null | undefined, sortBy: string | null | undefined, sortDescending: boolean | undefined, cancelToken?: CancelToken): Promise<GetUserPrintersResult> {
@@ -2180,6 +2360,172 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<GetPublicUserCollectionsResult>(null as any);
     }
 
+    getLikeHistory_GetLikeHistory(userId: string, days: number | undefined, cancelToken?: CancelToken): Promise<GetLikeHistoryResult> {
+        let url_ = this.baseUrl + "/api/users/{userId}/likes/history?";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (days === null)
+            throw new globalThis.Error("The parameter 'days' cannot be null.");
+        else if (days !== undefined)
+            url_ += "days=" + encodeURIComponent("" + days) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetLikeHistory_GetLikeHistory(_response);
+        });
+    }
+
+    protected processGetLikeHistory_GetLikeHistory(response: AxiosResponse): Promise<GetLikeHistoryResult> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = GetLikeHistoryResult.fromJS(resultData200);
+            return Promise.resolve<GetLikeHistoryResult>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<GetLikeHistoryResult>(null as any);
+    }
+
+    getFollowingHistory_GetFollowingHistory(userId: string, days: number | undefined, cancelToken?: CancelToken): Promise<GetFollowingHistoryResult> {
+        let url_ = this.baseUrl + "/api/users/{userId}/following/history?";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (days === null)
+            throw new globalThis.Error("The parameter 'days' cannot be null.");
+        else if (days !== undefined)
+            url_ += "days=" + encodeURIComponent("" + days) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetFollowingHistory_GetFollowingHistory(_response);
+        });
+    }
+
+    protected processGetFollowingHistory_GetFollowingHistory(response: AxiosResponse): Promise<GetFollowingHistoryResult> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = GetFollowingHistoryResult.fromJS(resultData200);
+            return Promise.resolve<GetFollowingHistoryResult>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<GetFollowingHistoryResult>(null as any);
+    }
+
     getFollowerHistory_GetFollowerHistory(userId: string, days: number | undefined, cancelToken?: CancelToken): Promise<GetFollowerHistoryResult> {
         let url_ = this.baseUrl + "/api/users/{userId}/followers/history?";
         if (userId === undefined || userId === null)
@@ -2463,7 +2809,7 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<void>(null as any);
     }
 
-    setActiveTheme_SetActiveTheme(themeId: number, cancelToken?: CancelToken): Promise<SetActiveThemeResponse> {
+    setActiveTheme_SetActiveTheme(themeId: string, cancelToken?: CancelToken): Promise<SetActiveThemeResponse> {
         let url_ = this.baseUrl + "/api/theme-management/themes/{themeId}/activate";
         if (themeId === undefined || themeId === null)
             throw new globalThis.Error("The parameter 'themeId' must be defined.");
@@ -4304,6 +4650,79 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<SkipEmailSetupResponse>(null as any);
     }
 
+    setFileTypeUploadLimits_SetFileTypeUploadLimits(command: SetFileTypeUploadLimitsCommand, cancelToken?: CancelToken): Promise<SetFileTypeUploadLimitsResponse> {
+        let url_ = this.baseUrl + "/api/system-settings/file-settings/upload-limits";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(command);
+
+        let options_: AxiosRequestConfig = {
+            data: content_,
+            method: "POST",
+            url: url_,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processSetFileTypeUploadLimits_SetFileTypeUploadLimits(_response);
+        });
+    }
+
+    protected processSetFileTypeUploadLimits_SetFileTypeUploadLimits(response: AxiosResponse): Promise<SetFileTypeUploadLimitsResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = SetFileTypeUploadLimitsResponse.fromJS(resultData200);
+            return Promise.resolve<SetFileTypeUploadLimitsResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<SetFileTypeUploadLimitsResponse>(null as any);
+    }
+
     setActiveExtensibleTheme_SetActiveTheme(themeId: string, cancelToken?: CancelToken): Promise<any> {
         let url_ = this.baseUrl + "/api/system-settings/extensible-theme/active/{themeId}";
         if (themeId === undefined || themeId === null)
@@ -5018,79 +5437,6 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<BulkUpdateFileSettingsResponse>(null as any);
     }
 
-    setFileTypeUploadLimits_SetFileTypeUploadLimits(command: SetFileTypeUploadLimitsCommand, cancelToken?: CancelToken): Promise<SetFileTypeUploadLimitsResponse> {
-        let url_ = this.baseUrl + "/api/system-settings/file-settings/upload-limits";
-        url_ = url_.replace(/[?&]$/, "");
-
-        const content_ = JSON.stringify(command);
-
-        let options_: AxiosRequestConfig = {
-            data: content_,
-            method: "POST",
-            url: url_,
-            headers: {
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            },
-            cancelToken
-        };
-
-        return this.instance.request(options_).catch((_error: any) => {
-            if (isAxiosError(_error) && _error.response) {
-                return _error.response;
-            } else {
-                throw _error;
-            }
-        }).then((_response: AxiosResponse) => {
-            return this.processSetFileTypeUploadLimits_SetFileTypeUploadLimits(_response);
-        });
-    }
-
-    protected processSetFileTypeUploadLimits_SetFileTypeUploadLimits(response: AxiosResponse): Promise<SetFileTypeUploadLimitsResponse> {
-        const status = response.status;
-        let _headers: any = {};
-        if (response.headers && typeof response.headers === "object") {
-            for (const k in response.headers) {
-                if (response.headers.hasOwnProperty(k)) {
-                    _headers[k] = response.headers[k];
-                }
-            }
-        }
-        if (status === 200) {
-            const _responseText = response.data;
-            let result200: any = null;
-            let resultData200  = _responseText;
-            result200 = SetFileTypeUploadLimitsResponse.fromJS(resultData200);
-            return Promise.resolve<SetFileTypeUploadLimitsResponse>(result200);
-
-        } else if (status === 400) {
-            const _responseText = response.data;
-            let result400: any = null;
-            let resultData400  = _responseText;
-            result400 = ProblemDetails.fromJS(resultData400);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
-
-        } else if (status === 401) {
-            const _responseText = response.data;
-            let result401: any = null;
-            let resultData401  = _responseText;
-            result401 = ProblemDetails.fromJS(resultData401);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
-
-        } else if (status === 403) {
-            const _responseText = response.data;
-            let result403: any = null;
-            let resultData403  = _responseText;
-            result403 = ProblemDetails.fromJS(resultData403);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
-
-        } else if (status !== 200 && status !== 204) {
-            const _responseText = response.data;
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-        }
-        return Promise.resolve<SetFileTypeUploadLimitsResponse>(null as any);
-    }
-
     applyStorageSetup_ApplyStorageSetup( cancelToken?: CancelToken): Promise<ApplyStorageSetupResponse> {
         let url_ = this.baseUrl + "/api/SystemSetup/apply-storage";
         url_ = url_.replace(/[?&]$/, "");
@@ -5146,11 +5492,9 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<ApplyStorageSetupResponse>(null as any);
     }
 
-    searchModels_SearchModels(query: string | undefined, page: number | undefined, pageSize: number | undefined, category: string | null | undefined, sortBy: string | undefined, sortDescending: boolean | undefined, cancelToken?: CancelToken): Promise<SearchResponse> {
+    searchModels_SearchModels(query: string | null | undefined, page: number | undefined, pageSize: number | undefined, category: string | null | undefined, sortBy: string | undefined, sortDescending: boolean | undefined, cancelToken?: CancelToken): Promise<SearchResponse> {
         let url_ = this.baseUrl + "/api/search/models?";
-        if (query === null)
-            throw new globalThis.Error("The parameter 'query' cannot be null.");
-        else if (query !== undefined)
+        if (query !== undefined && query !== null)
             url_ += "query=" + encodeURIComponent("" + query) + "&";
         if (page === null)
             throw new globalThis.Error("The parameter 'page' cannot be null.");
@@ -5227,11 +5571,9 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<SearchResponse>(null as any);
     }
 
-    search_Search(query: string | undefined, page: number | undefined, pageSize: number | undefined, type: SearchType | undefined, category: string | null | undefined, sortBy: string | undefined, sortDescending: boolean | undefined, cancelToken?: CancelToken): Promise<SearchResponse> {
+    search_Search(query: string | null | undefined, page: number | undefined, pageSize: number | undefined, type: SearchType | undefined, category: string | null | undefined, sortBy: string | undefined, sortDescending: boolean | undefined, cancelToken?: CancelToken): Promise<SearchResponse> {
         let url_ = this.baseUrl + "/api/search?";
-        if (query === null)
-            throw new globalThis.Error("The parameter 'query' cannot be null.");
-        else if (query !== undefined)
+        if (query !== undefined && query !== null)
             url_ += "query=" + encodeURIComponent("" + query) + "&";
         if (page === null)
             throw new globalThis.Error("The parameter 'page' cannot be null.");
@@ -5312,7 +5654,7 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<SearchResponse>(null as any);
     }
 
-    submitReport_SubmitReport(request: SubmitReportRequest, cancelToken?: CancelToken): Promise<any> {
+    submitReport_SubmitReport(request: SubmitReportRequest, cancelToken?: CancelToken): Promise<void> {
         let url_ = this.baseUrl + "/api/reports";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -5324,7 +5666,6 @@ export class ApiClient implements IApiClient {
             url: url_,
             headers: {
                 "Content-Type": "application/json",
-                "Accept": "application/json"
             },
             cancelToken
         };
@@ -5340,7 +5681,7 @@ export class ApiClient implements IApiClient {
         });
     }
 
-    protected processSubmitReport_SubmitReport(response: AxiosResponse): Promise<any> {
+    protected processSubmitReport_SubmitReport(response: AxiosResponse): Promise<void> {
         const status = response.status;
         let _headers: any = {};
         if (response.headers && typeof response.headers === "object") {
@@ -5352,17 +5693,27 @@ export class ApiClient implements IApiClient {
         }
         if (status === 200) {
             const _responseText = response.data;
-            let result200: any = null;
-            let resultData200  = _responseText;
-                result200 = resultData200 !== undefined ? resultData200 : null as any;
-    
-            return Promise.resolve<any>(result200);
+            return Promise.resolve<void>(null as any);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
 
         } else if (status !== 200 && status !== 204) {
             const _responseText = response.data;
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
-        return Promise.resolve<any>(null as any);
+        return Promise.resolve<void>(null as any);
     }
 
     getAllReports_GetAllReports(page: number | undefined, pageSize: number | undefined, isResolved: boolean | null | undefined, type: ReportType | null | undefined, cancelToken?: CancelToken): Promise<ReportsResponse> {
@@ -5778,14 +6129,12 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<any>(null as any);
     }
 
-    getReportsForTarget_GetReportsForTarget(targetId: string, type: ReportType | undefined, cancelToken?: CancelToken): Promise<any> {
+    getReportsForTarget_GetReportsForTarget(targetId: string, type: ReportType | null | undefined, cancelToken?: CancelToken): Promise<void> {
         let url_ = this.baseUrl + "/api/reports/target/{targetId}?";
         if (targetId === undefined || targetId === null)
             throw new globalThis.Error("The parameter 'targetId' must be defined.");
         url_ = url_.replace("{targetId}", encodeURIComponent("" + targetId));
-        if (type === null)
-            throw new globalThis.Error("The parameter 'type' cannot be null.");
-        else if (type !== undefined)
+        if (type !== undefined && type !== null)
             url_ += "type=" + encodeURIComponent("" + type) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -5793,7 +6142,6 @@ export class ApiClient implements IApiClient {
             method: "GET",
             url: url_,
             headers: {
-                "Accept": "application/json"
             },
             cancelToken
         };
@@ -5809,7 +6157,7 @@ export class ApiClient implements IApiClient {
         });
     }
 
-    protected processGetReportsForTarget_GetReportsForTarget(response: AxiosResponse): Promise<any> {
+    protected processGetReportsForTarget_GetReportsForTarget(response: AxiosResponse): Promise<void> {
         const status = response.status;
         let _headers: any = {};
         if (response.headers && typeof response.headers === "object") {
@@ -5821,17 +6169,20 @@ export class ApiClient implements IApiClient {
         }
         if (status === 200) {
             const _responseText = response.data;
-            let result200: any = null;
-            let resultData200  = _responseText;
-                result200 = resultData200 !== undefined ? resultData200 : null as any;
-    
-            return Promise.resolve<any>(result200);
+            return Promise.resolve<void>(null as any);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
 
         } else if (status !== 200 && status !== 204) {
             const _responseText = response.data;
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
-        return Promise.resolve<any>(null as any);
+        return Promise.resolve<void>(null as any);
     }
 
     getReportsAnalytics_GetReportsAnalytics(fromDate: Date | null | undefined, toDate: Date | null | undefined, cancelToken?: CancelToken): Promise<ReportsAnalyticsResponseDto> {
@@ -8033,8 +8384,10 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<MarkAllNotificationsReadResponse>(null as any);
     }
 
-    getUnreadNotificationCount_GetUnreadCount( cancelToken?: CancelToken): Promise<UnreadNotificationCountResponse> {
-        let url_ = this.baseUrl + "/api/notifications/unread-count";
+    getUnreadNotificationCount_GetUnreadCount(type: NotificationType | null | undefined, cancelToken?: CancelToken): Promise<UnreadNotificationCountResponse> {
+        let url_ = this.baseUrl + "/api/notifications/unread-count?";
+        if (type !== undefined && type !== null)
+            url_ += "type=" + encodeURIComponent("" + type) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: AxiosRequestConfig = {
@@ -8073,6 +8426,13 @@ export class ApiClient implements IApiClient {
             let resultData200  = _responseText;
             result200 = UnreadNotificationCountResponse.fromJS(resultData200);
             return Promise.resolve<UnreadNotificationCountResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
 
         } else if (status === 401) {
             const _responseText = response.data;
@@ -8227,6 +8587,13 @@ export class ApiClient implements IApiClient {
             result401 = ProblemDetails.fromJS(resultData401);
             return throwException("A server side error occurred.", status, _responseText, _headers, result401);
 
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
         } else if (status === 404) {
             const _responseText = response.data;
             let result404: any = null;
@@ -8297,6 +8664,13 @@ export class ApiClient implements IApiClient {
             let resultData401  = _responseText;
             result401 = ProblemDetails.fromJS(resultData401);
             return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
 
         } else if (status === 404) {
             const _responseText = response.data;
@@ -8493,6 +8867,13 @@ export class ApiClient implements IApiClient {
             result401 = ProblemDetails.fromJS(resultData401);
             return throwException("A server side error occurred.", status, _responseText, _headers, result401);
 
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
         } else if (status === 404) {
             const _responseText = response.data;
             let result404: any = null;
@@ -8551,6 +8932,13 @@ export class ApiClient implements IApiClient {
             result200 = ModelReactionResponse.fromJS(resultData200);
             return Promise.resolve<ModelReactionResponse>(result200);
 
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
         } else if (status !== 200 && status !== 204) {
             const _responseText = response.data;
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
@@ -8601,6 +8989,13 @@ export class ApiClient implements IApiClient {
             let resultData200  = _responseText;
             result200 = ModelReactionResponse.fromJS(resultData200);
             return Promise.resolve<ModelReactionResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
 
         } else if (status !== 200 && status !== 204) {
             const _responseText = response.data;
@@ -8731,6 +9126,13 @@ export class ApiClient implements IApiClient {
             result200 = ModelReactionResponse.fromJS(resultData200);
             return Promise.resolve<ModelReactionResponse>(result200);
 
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
         } else if (status !== 200 && status !== 204) {
             const _responseText = response.data;
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
@@ -8781,6 +9183,13 @@ export class ApiClient implements IApiClient {
             let resultData200  = _responseText;
             result200 = ModelReactionResponse.fromJS(resultData200);
             return Promise.resolve<ModelReactionResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
 
         } else if (status !== 200 && status !== 204) {
             const _responseText = response.data;
@@ -9137,6 +9546,13 @@ export class ApiClient implements IApiClient {
             result401 = ProblemDetails.fromJS(resultData401);
             return throwException("A server side error occurred.", status, _responseText, _headers, result401);
 
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
         } else if (status === 404) {
             const _responseText = response.data;
             let result404: any = null;
@@ -9149,6 +9565,70 @@ export class ApiClient implements IApiClient {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
         return Promise.resolve<CreateModelVersionResponse>(null as any);
+    }
+
+    getModelThumbnail_GetModelThumbnail(modelId: string, fileName: string, cancelToken?: CancelToken): Promise<void> {
+        let url_ = this.baseUrl + "/api/models/{modelId}/thumbnail/{fileName}";
+        if (modelId === undefined || modelId === null)
+            throw new globalThis.Error("The parameter 'modelId' must be defined.");
+        url_ = url_.replace("{modelId}", encodeURIComponent("" + modelId));
+        if (fileName === undefined || fileName === null)
+            throw new globalThis.Error("The parameter 'fileName' must be defined.");
+        url_ = url_.replace("{fileName}", encodeURIComponent("" + fileName));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetModelThumbnail_GetModelThumbnail(_response);
+        });
+    }
+
+    protected processGetModelThumbnail_GetModelThumbnail(response: AxiosResponse): Promise<void> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            return Promise.resolve<void>(null as any);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<void>(null as any);
     }
 
     getModels_GetModels(page: number | undefined, take: number | undefined, sortBy: string | null | undefined, cancelToken?: CancelToken): Promise<GetModelsResponse> {
@@ -10048,6 +10528,13 @@ export class ApiClient implements IApiClient {
             const _responseText = response.data;
             return Promise.resolve<void>(null as any);
 
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
         } else if (status === 403) {
             const _responseText = response.data;
             let result403: any = null;
@@ -10074,6 +10561,76 @@ export class ApiClient implements IApiClient {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
         return Promise.resolve<void>(null as any);
+    }
+
+    getRejectedModels_GetRejectedModels(page: number | undefined, pageSize: number | undefined, cancelToken?: CancelToken): Promise<RejectedModelsResponse> {
+        let url_ = this.baseUrl + "/api/moderation/models/rejected?";
+        if (page === null)
+            throw new globalThis.Error("The parameter 'page' cannot be null.");
+        else if (page !== undefined)
+            url_ += "page=" + encodeURIComponent("" + page) + "&";
+        if (pageSize === null)
+            throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
+        else if (pageSize !== undefined)
+            url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetRejectedModels_GetRejectedModels(_response);
+        });
+    }
+
+    protected processGetRejectedModels_GetRejectedModels(response: AxiosResponse): Promise<RejectedModelsResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = RejectedModelsResponse.fromJS(resultData200);
+            return Promise.resolve<RejectedModelsResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<RejectedModelsResponse>(null as any);
     }
 
     getModelsAwaitingModeration_GetModelsAwaitingModeration(page: number | undefined, pageSize: number | undefined, cancelToken?: CancelToken): Promise<ModelsAwaitingModerationResponse> {
@@ -10144,6 +10701,78 @@ export class ApiClient implements IApiClient {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
         return Promise.resolve<ModelsAwaitingModerationResponse>(null as any);
+    }
+
+    getModelModerationStatus_GetModelModerationStatus(id: string, cancelToken?: CancelToken): Promise<GetModelModerationStatusResponseDto> {
+        let url_ = this.baseUrl + "/api/models/{id}/moderation-status";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetModelModerationStatus_GetModelModerationStatus(_response);
+        });
+    }
+
+    protected processGetModelModerationStatus_GetModelModerationStatus(response: AxiosResponse): Promise<GetModelModerationStatusResponseDto> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = GetModelModerationStatusResponseDto.fromJS(resultData200);
+            return Promise.resolve<GetModelModerationStatusResponseDto>(result200);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<GetModelModerationStatusResponseDto>(null as any);
     }
 
     getModelForModeration_GetModelForModeration(id: string, cancelToken?: CancelToken): Promise<ModeratorEditModelResponseDto> {
@@ -10273,6 +10902,76 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<ModeratorEditModelResponseDto>(null as any);
     }
 
+    getApprovedModels_GetApprovedModels(page: number | undefined, pageSize: number | undefined, cancelToken?: CancelToken): Promise<ApprovedModelsResponse> {
+        let url_ = this.baseUrl + "/api/moderation/models/approved?";
+        if (page === null)
+            throw new globalThis.Error("The parameter 'page' cannot be null.");
+        else if (page !== undefined)
+            url_ += "page=" + encodeURIComponent("" + page) + "&";
+        if (pageSize === null)
+            throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
+        else if (pageSize !== undefined)
+            url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetApprovedModels_GetApprovedModels(_response);
+        });
+    }
+
+    protected processGetApprovedModels_GetApprovedModels(response: AxiosResponse): Promise<ApprovedModelsResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = ApprovedModelsResponse.fromJS(resultData200);
+            return Promise.resolve<ApprovedModelsResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<ApprovedModelsResponse>(null as any);
+    }
+
     approveModel_ApproveModel(id: string, cancelToken?: CancelToken): Promise<void> {
         let url_ = this.baseUrl + "/api/moderation/models/{id}/approve";
         if (id === undefined || id === null)
@@ -10397,6 +11096,13 @@ export class ApiClient implements IApiClient {
                 fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[1] : undefined;
             }
             return Promise.resolve({ fileName: fileName, status: status, data: new Blob([response.data], { type: response.headers["content-type"] }), headers: _headers });
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
         } else if (status === 403) {
             const _responseText = response.data;
             let result403: any = null;
@@ -10471,6 +11177,13 @@ export class ApiClient implements IApiClient {
                 fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[1] : undefined;
             }
             return Promise.resolve({ fileName: fileName, status: status, data: new Blob([response.data], { type: response.headers["content-type"] }), headers: _headers });
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
         } else if (status === 403) {
             const _responseText = response.data;
             let result403: any = null;
@@ -11499,6 +12212,13 @@ export class ApiClient implements IApiClient {
             result200 = CommentResponse.fromJS(resultData200);
             return Promise.resolve<CommentResponse>(result200);
 
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
         } else if (status === 401) {
             const _responseText = response.data;
             let result401: any = null;
@@ -11706,6 +12426,13 @@ export class ApiClient implements IApiClient {
             let resultData401  = _responseText;
             result401 = ProblemDetails.fromJS(resultData401);
             return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
 
         } else if (status !== 200 && status !== 204) {
             const _responseText = response.data;
@@ -12650,6 +13377,13 @@ export class ApiClient implements IApiClient {
             let resultData200  = _responseText;
             result200 = GetCollectionByIdResponseDto.fromJS(resultData200);
             return Promise.resolve<GetCollectionByIdResponseDto>(result200);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
 
         } else if (status === 404) {
             const _responseText = response.data;
@@ -14225,6 +14959,155 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<DisableTwoFactorAuthResponse>(null as any);
     }
 
+    stopImpersonation_StopImpersonation( cancelToken?: CancelToken): Promise<StopImpersonationResponseDto> {
+        let url_ = this.baseUrl + "/api/auth/impersonation/stop";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "POST",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processStopImpersonation_StopImpersonation(_response);
+        });
+    }
+
+    protected processStopImpersonation_StopImpersonation(response: AxiosResponse): Promise<StopImpersonationResponseDto> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = StopImpersonationResponseDto.fromJS(resultData200);
+            return Promise.resolve<StopImpersonationResponseDto>(result200);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<StopImpersonationResponseDto>(null as any);
+    }
+
+    startImpersonation_StartImpersonation(request: StartImpersonationRequest, cancelToken?: CancelToken): Promise<StartImpersonationResponseDto> {
+        let url_ = this.baseUrl + "/api/auth/impersonation";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: AxiosRequestConfig = {
+            data: content_,
+            method: "POST",
+            url: url_,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processStartImpersonation_StartImpersonation(_response);
+        });
+    }
+
+    protected processStartImpersonation_StartImpersonation(response: AxiosResponse): Promise<StartImpersonationResponseDto> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = StartImpersonationResponseDto.fromJS(resultData200);
+            return Promise.resolve<StartImpersonationResponseDto>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<StartImpersonationResponseDto>(null as any);
+    }
+
     skipPasswordChange_SkipPasswordChange( cancelToken?: CancelToken): Promise<SkipPasswordChangeResponse> {
         let url_ = this.baseUrl + "/api/ChangePassword/skip";
         url_ = url_.replace(/[?&]$/, "");
@@ -14316,6 +15199,13 @@ export class ApiClient implements IApiClient {
             let resultData200  = _responseText;
             result200 = RevokeSessionResponse.fromJS(resultData200);
             return Promise.resolve<RevokeSessionResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
 
         } else if (status === 401) {
             const _responseText = response.data;
@@ -15300,6 +16190,54 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<LoginCommandResponse>(null as any);
     }
 
+    getSiteAccess_GetSiteAccess( cancelToken?: CancelToken): Promise<GetSiteAccessResponse> {
+        let url_ = this.baseUrl + "/api/auth/site-access";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetSiteAccess_GetSiteAccess(_response);
+        });
+    }
+
+    protected processGetSiteAccess_GetSiteAccess(response: AxiosResponse): Promise<GetSiteAccessResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = GetSiteAccessResponse.fromJS(resultData200);
+            return Promise.resolve<GetSiteAccessResponse>(result200);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<GetSiteAccessResponse>(null as any);
+    }
+
     getRegistrationStatus_GetRegistrationStatus( cancelToken?: CancelToken): Promise<GetRegistrationStatusResponse> {
         let url_ = this.baseUrl + "/api/auth/registration-status";
         url_ = url_.replace(/[?&]$/, "");
@@ -15707,6 +16645,13 @@ export class ApiClient implements IApiClient {
             result200 = ModerationAuditResponseDto.fromJS(resultData200);
             return Promise.resolve<ModerationAuditResponseDto>(result200);
 
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
         } else if (status === 401) {
             const _responseText = response.data;
             let result401: any = null;
@@ -15720,6 +16665,10 @@ export class ApiClient implements IApiClient {
             let resultData403  = _responseText;
             result403 = ProblemDetails.fromJS(resultData403);
             return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 500) {
+            const _responseText = response.data;
+            return throwException("A server side error occurred.", status, _responseText, _headers);
 
         } else if (status !== 200 && status !== 204) {
             const _responseText = response.data;
@@ -16834,54 +17783,6 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<void>(null as any);
     }
 
-    getSiteAccess_GetSiteAccess( cancelToken?: CancelToken): Promise<GetSiteAccessResponse> {
-        let url_ = this.baseUrl + "/api/auth/site-access";
-        url_ = url_.replace(/[?&]$/, "");
-
-        let options_: AxiosRequestConfig = {
-            method: "GET",
-            url: url_,
-            headers: {
-                "Accept": "application/json"
-            },
-            cancelToken
-        };
-
-        return this.instance.request(options_).catch((_error: any) => {
-            if (isAxiosError(_error) && _error.response) {
-                return _error.response;
-            } else {
-                throw _error;
-            }
-        }).then((_response: AxiosResponse) => {
-            return this.processGetSiteAccess_GetSiteAccess(_response);
-        });
-    }
-
-    protected processGetSiteAccess_GetSiteAccess(response: AxiosResponse): Promise<GetSiteAccessResponse> {
-        const status = response.status;
-        let _headers: any = {};
-        if (response.headers && typeof response.headers === "object") {
-            for (const k in response.headers) {
-                if (response.headers.hasOwnProperty(k)) {
-                    _headers[k] = response.headers[k];
-                }
-            }
-        }
-        if (status === 200) {
-            const _responseText = response.data;
-            let result200: any = null;
-            let resultData200  = _responseText;
-            result200 = GetSiteAccessResponse.fromJS(resultData200);
-            return Promise.resolve<GetSiteAccessResponse>(result200);
-
-        } else if (status !== 200 && status !== 204) {
-            const _responseText = response.data;
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-        }
-        return Promise.resolve<GetSiteAccessResponse>(null as any);
-    }
-
     installMarketplacePlugin_InstallFromMarketplace(pluginId: string, cancelToken?: CancelToken): Promise<PluginInstallationResult> {
         let url_ = this.baseUrl + "/api/plugins/marketplace/{pluginId}/install";
         if (pluginId === undefined || pluginId === null)
@@ -17438,6 +18339,318 @@ export class ApiClient implements IApiClient {
         return Promise.resolve<void>(null as any);
     }
 
+    syncFederatedInstance_SyncFederatedInstance(id: string, cancelToken?: CancelToken): Promise<SyncFederatedInstanceResponse> {
+        let url_ = this.baseUrl + "/api/federation/instances/{id}/sync";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "POST",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processSyncFederatedInstance_SyncFederatedInstance(_response);
+        });
+    }
+
+    protected processSyncFederatedInstance_SyncFederatedInstance(response: AxiosResponse): Promise<SyncFederatedInstanceResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = SyncFederatedInstanceResponse.fromJS(resultData200);
+            return Promise.resolve<SyncFederatedInstanceResponse>(result200);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status === 409) {
+            const _responseText = response.data;
+            let result409: any = null;
+            let resultData409  = _responseText;
+            result409 = ProblemDetails.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+
+        } else if (status === 422) {
+            const _responseText = response.data;
+            let result422: any = null;
+            let resultData422  = _responseText;
+            result422 = ProblemDetails.fromJS(resultData422);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result422);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<SyncFederatedInstanceResponse>(null as any);
+    }
+
+    startHandshake_Start(request: StartHandshakeRequest, cancelToken?: CancelToken): Promise<StartHandshakeResponse> {
+        let url_ = this.baseUrl + "/api/federation/handshake/start";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: AxiosRequestConfig = {
+            data: content_,
+            method: "POST",
+            url: url_,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processStartHandshake_Start(_response);
+        });
+    }
+
+    protected processStartHandshake_Start(response: AxiosResponse): Promise<StartHandshakeResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = StartHandshakeResponse.fromJS(resultData200);
+            return Promise.resolve<StartHandshakeResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 422) {
+            const _responseText = response.data;
+            let result422: any = null;
+            let resultData422  = _responseText;
+            result422 = ProblemDetails.fromJS(resultData422);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result422);
+
+        } else if (status === 503) {
+            const _responseText = response.data;
+            return throwException("A server side error occurred.", status, _responseText, _headers);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<StartHandshakeResponse>(null as any);
+    }
+
+    renewPeerToken_Renew(request: RenewPeerTokenRequest, cancelToken?: CancelToken): Promise<RenewPeerTokenResponse> {
+        let url_ = this.baseUrl + "/api/federation/token/renew";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: AxiosRequestConfig = {
+            data: content_,
+            method: "POST",
+            url: url_,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processRenewPeerToken_Renew(_response);
+        });
+    }
+
+    protected processRenewPeerToken_Renew(response: AxiosResponse): Promise<RenewPeerTokenResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = RenewPeerTokenResponse.fromJS(resultData200);
+            return Promise.resolve<RenewPeerTokenResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<RenewPeerTokenResponse>(null as any);
+    }
+
+    regenerateFederationInviteCode_Regenerate( cancelToken?: CancelToken): Promise<RegenerateFederationInviteCodeResponse> {
+        let url_ = this.baseUrl + "/api/federation/invite-code/regenerate";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "POST",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processRegenerateFederationInviteCode_Regenerate(_response);
+        });
+    }
+
+    protected processRegenerateFederationInviteCode_Regenerate(response: AxiosResponse): Promise<RegenerateFederationInviteCodeResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = RegenerateFederationInviteCodeResponse.fromJS(resultData200);
+            return Promise.resolve<RegenerateFederationInviteCodeResponse>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<RegenerateFederationInviteCodeResponse>(null as any);
+    }
+
     initiateHandshake_InitiateHandshake(request: InitiateHandshakeRequest, cancelToken?: CancelToken): Promise<InitiateHandshakeResponse> {
         let url_ = this.baseUrl + "/api/federation/handshake/initiate";
         url_ = url_.replace(/[?&]$/, "");
@@ -17593,6 +18806,144 @@ export class ApiClient implements IApiClient {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
         return Promise.resolve<ImportFederatedModelResponse>(null as any);
+    }
+
+    getStagedFederatedModels_GetStagedFederatedModels(id: string, cancelToken?: CancelToken): Promise<StagedFederatedModelDto[]> {
+        let url_ = this.baseUrl + "/api/federation/instances/{id}/catalog";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetStagedFederatedModels_GetStagedFederatedModels(_response);
+        });
+    }
+
+    protected processGetStagedFederatedModels_GetStagedFederatedModels(response: AxiosResponse): Promise<StagedFederatedModelDto[]> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            if (Array.isArray(resultData200)) {
+                result200 = [] as any;
+                for (let item of resultData200)
+                    result200!.push(StagedFederatedModelDto.fromJS(item));
+            }
+            else {
+                result200 = null as any;
+            }
+            return Promise.resolve<StagedFederatedModelDto[]>(result200);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<StagedFederatedModelDto[]>(null as any);
+    }
+
+    getFederationIdentity_GetIdentity( cancelToken?: CancelToken): Promise<FederationIdentityResponse> {
+        let url_ = this.baseUrl + "/api/federation/identity";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetFederationIdentity_GetIdentity(_response);
+        });
+    }
+
+    protected processGetFederationIdentity_GetIdentity(response: AxiosResponse): Promise<FederationIdentityResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = FederationIdentityResponse.fromJS(resultData200);
+            return Promise.resolve<FederationIdentityResponse>(result200);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 503) {
+            const _responseText = response.data;
+            return throwException("A server side error occurred.", status, _responseText, _headers);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<FederationIdentityResponse>(null as any);
     }
 
     getFederationHealth_GetFederationHealth(instanceId: string, cancelToken?: CancelToken): Promise<FederationHealthResponse> {
@@ -17886,6 +19237,144 @@ export class ApiClient implements IApiClient {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
         return Promise.resolve<CreateFederatedInstanceResponse>(null as any);
+    }
+
+    getCatalogModelFile_GetCatalogModelFile(modelId: string, fileId: string, cancelToken?: CancelToken): Promise<FileResponse> {
+        let url_ = this.baseUrl + "/api/federation/catalog/models/{modelId}/files/{fileId}";
+        if (modelId === undefined || modelId === null)
+            throw new globalThis.Error("The parameter 'modelId' must be defined.");
+        url_ = url_.replace("{modelId}", encodeURIComponent("" + modelId));
+        if (fileId === undefined || fileId === null)
+            throw new globalThis.Error("The parameter 'fileId' must be defined.");
+        url_ = url_.replace("{fileId}", encodeURIComponent("" + fileId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            responseType: "blob",
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/octet-stream"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetCatalogModelFile_GetCatalogModelFile(_response);
+        });
+    }
+
+    protected processGetCatalogModelFile_GetCatalogModelFile(response: AxiosResponse): Promise<FileResponse> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200 || status === 206) {
+            const contentDisposition = response.headers ? response.headers["content-disposition"] : undefined;
+            let fileNameMatch = contentDisposition ? /filename\*=(?:(\\?['"])(.*?)\1|(?:[^\s]+'.*?')?([^;\n]*))/g.exec(contentDisposition) : undefined;
+            let fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[3] || fileNameMatch[2] : undefined;
+            if (fileName) {
+                fileName = decodeURIComponent(fileName);
+            } else {
+                fileNameMatch = contentDisposition ? /filename="?([^"]*?)"?(;|$)/g.exec(contentDisposition) : undefined;
+                fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[1] : undefined;
+            }
+            return Promise.resolve({ fileName: fileName, status: status, data: new Blob([response.data], { type: response.headers["content-type"] }), headers: _headers });
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<FileResponse>(null as any);
+    }
+
+    getCatalogModel_GetCatalogModel(id: string, cancelToken?: CancelToken): Promise<CatalogModelDto> {
+        let url_ = this.baseUrl + "/api/federation/catalog/models/{id}";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetCatalogModel_GetCatalogModel(_response);
+        });
+    }
+
+    protected processGetCatalogModel_GetCatalogModel(response: AxiosResponse): Promise<CatalogModelDto> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = CatalogModelDto.fromJS(resultData200);
+            return Promise.resolve<CatalogModelDto>(result200);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 404) {
+            const _responseText = response.data;
+            let result404: any = null;
+            let resultData404  = _responseText;
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<CatalogModelDto>(null as any);
     }
 
     getCatalogChanges_GetChanges(since: Date | undefined, cancelToken?: CancelToken): Promise<CatalogChangesResponse> {
@@ -18334,6 +19823,237 @@ export interface IUpdateUserProfileRequest {
     showStatistics?: boolean;
 }
 
+export class UpdateUserAsAdminResponseDto implements IUpdateUserAsAdminResponseDto {
+    id?: string;
+    email?: string;
+    pendingEmail?: string | undefined;
+    emailVerifiedAt?: Date | undefined;
+    username?: string;
+    firstName?: string | undefined;
+    lastName?: string | undefined;
+    bio?: string | undefined;
+    country?: string | undefined;
+    websiteUrl?: string | undefined;
+    twitterUrl?: string | undefined;
+    instagramUrl?: string | undefined;
+    youTubeUrl?: string | undefined;
+    isProfilePublic?: boolean;
+    showEmail?: boolean;
+    showLastLogin?: boolean;
+    showStatistics?: boolean;
+    primaryRoleId?: string | undefined;
+    roleIds?: string[];
+    isBanned?: boolean;
+    isFederated?: boolean;
+
+    constructor(data?: IUpdateUserAsAdminResponseDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.email = _data["email"];
+            this.pendingEmail = _data["pendingEmail"];
+            this.emailVerifiedAt = _data["emailVerifiedAt"] ? new Date(_data["emailVerifiedAt"].toString()) : undefined as any;
+            this.username = _data["username"];
+            this.firstName = _data["firstName"];
+            this.lastName = _data["lastName"];
+            this.bio = _data["bio"];
+            this.country = _data["country"];
+            this.websiteUrl = _data["websiteUrl"];
+            this.twitterUrl = _data["twitterUrl"];
+            this.instagramUrl = _data["instagramUrl"];
+            this.youTubeUrl = _data["youTubeUrl"];
+            this.isProfilePublic = _data["isProfilePublic"];
+            this.showEmail = _data["showEmail"];
+            this.showLastLogin = _data["showLastLogin"];
+            this.showStatistics = _data["showStatistics"];
+            this.primaryRoleId = _data["primaryRoleId"];
+            if (Array.isArray(_data["roleIds"])) {
+                this.roleIds = [] as any;
+                for (let item of _data["roleIds"])
+                    this.roleIds!.push(item);
+            }
+            this.isBanned = _data["isBanned"];
+            this.isFederated = _data["isFederated"];
+        }
+    }
+
+    static fromJS(data: any): UpdateUserAsAdminResponseDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateUserAsAdminResponseDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["email"] = this.email;
+        data["pendingEmail"] = this.pendingEmail;
+        data["emailVerifiedAt"] = this.emailVerifiedAt ? this.emailVerifiedAt.toISOString() : undefined as any;
+        data["username"] = this.username;
+        data["firstName"] = this.firstName;
+        data["lastName"] = this.lastName;
+        data["bio"] = this.bio;
+        data["country"] = this.country;
+        data["websiteUrl"] = this.websiteUrl;
+        data["twitterUrl"] = this.twitterUrl;
+        data["instagramUrl"] = this.instagramUrl;
+        data["youTubeUrl"] = this.youTubeUrl;
+        data["isProfilePublic"] = this.isProfilePublic;
+        data["showEmail"] = this.showEmail;
+        data["showLastLogin"] = this.showLastLogin;
+        data["showStatistics"] = this.showStatistics;
+        data["primaryRoleId"] = this.primaryRoleId;
+        if (Array.isArray(this.roleIds)) {
+            data["roleIds"] = [];
+            for (let item of this.roleIds)
+                data["roleIds"].push(item);
+        }
+        data["isBanned"] = this.isBanned;
+        data["isFederated"] = this.isFederated;
+        return data;
+    }
+}
+
+export interface IUpdateUserAsAdminResponseDto {
+    id?: string;
+    email?: string;
+    pendingEmail?: string | undefined;
+    emailVerifiedAt?: Date | undefined;
+    username?: string;
+    firstName?: string | undefined;
+    lastName?: string | undefined;
+    bio?: string | undefined;
+    country?: string | undefined;
+    websiteUrl?: string | undefined;
+    twitterUrl?: string | undefined;
+    instagramUrl?: string | undefined;
+    youTubeUrl?: string | undefined;
+    isProfilePublic?: boolean;
+    showEmail?: boolean;
+    showLastLogin?: boolean;
+    showStatistics?: boolean;
+    primaryRoleId?: string | undefined;
+    roleIds?: string[];
+    isBanned?: boolean;
+    isFederated?: boolean;
+}
+
+export class UpdateUserAsAdminRequest implements IUpdateUserAsAdminRequest {
+    email!: string;
+    username!: string;
+    firstName?: string | undefined;
+    lastName?: string | undefined;
+    bio?: string | undefined;
+    country?: string | undefined;
+    websiteUrl?: string | undefined;
+    twitterUrl?: string | undefined;
+    instagramUrl?: string | undefined;
+    youTubeUrl?: string | undefined;
+    isProfilePublic?: boolean;
+    showEmail?: boolean;
+    showLastLogin?: boolean;
+    showStatistics?: boolean;
+    primaryRoleId!: string;
+    roleIds!: string[];
+
+    constructor(data?: IUpdateUserAsAdminRequest) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+        if (!data) {
+            this.roleIds = [];
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.email = _data["email"];
+            this.username = _data["username"];
+            this.firstName = _data["firstName"];
+            this.lastName = _data["lastName"];
+            this.bio = _data["bio"];
+            this.country = _data["country"];
+            this.websiteUrl = _data["websiteUrl"];
+            this.twitterUrl = _data["twitterUrl"];
+            this.instagramUrl = _data["instagramUrl"];
+            this.youTubeUrl = _data["youTubeUrl"];
+            this.isProfilePublic = _data["isProfilePublic"];
+            this.showEmail = _data["showEmail"];
+            this.showLastLogin = _data["showLastLogin"];
+            this.showStatistics = _data["showStatistics"];
+            this.primaryRoleId = _data["primaryRoleId"];
+            if (Array.isArray(_data["roleIds"])) {
+                this.roleIds = [] as any;
+                for (let item of _data["roleIds"])
+                    this.roleIds!.push(item);
+            }
+        }
+    }
+
+    static fromJS(data: any): UpdateUserAsAdminRequest {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateUserAsAdminRequest();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["email"] = this.email;
+        data["username"] = this.username;
+        data["firstName"] = this.firstName;
+        data["lastName"] = this.lastName;
+        data["bio"] = this.bio;
+        data["country"] = this.country;
+        data["websiteUrl"] = this.websiteUrl;
+        data["twitterUrl"] = this.twitterUrl;
+        data["instagramUrl"] = this.instagramUrl;
+        data["youTubeUrl"] = this.youTubeUrl;
+        data["isProfilePublic"] = this.isProfilePublic;
+        data["showEmail"] = this.showEmail;
+        data["showLastLogin"] = this.showLastLogin;
+        data["showStatistics"] = this.showStatistics;
+        data["primaryRoleId"] = this.primaryRoleId;
+        if (Array.isArray(this.roleIds)) {
+            data["roleIds"] = [];
+            for (let item of this.roleIds)
+                data["roleIds"].push(item);
+        }
+        return data;
+    }
+}
+
+export interface IUpdateUserAsAdminRequest {
+    email: string;
+    username: string;
+    firstName?: string | undefined;
+    lastName?: string | undefined;
+    bio?: string | undefined;
+    country?: string | undefined;
+    websiteUrl?: string | undefined;
+    twitterUrl?: string | undefined;
+    instagramUrl?: string | undefined;
+    youTubeUrl?: string | undefined;
+    isProfilePublic?: boolean;
+    showEmail?: boolean;
+    showLastLogin?: boolean;
+    showStatistics?: boolean;
+    primaryRoleId: string;
+    roleIds: string[];
+}
+
 export class RegenerateAvatarResponse implements IRegenerateAvatarResponse {
     avatar?: string;
     userId?: string;
@@ -18565,11 +20285,11 @@ export class UserSettings extends BaseEntity implements IUserSettings {
             this.cardSize = _data["cardSize"];
             this.cardSpacing = _data["cardSpacing"];
             this.gridColumns = _data["gridColumns"];
-            this.hideCollectionsSidebarOnMobile = _data["hideCollectionsSidebarOnMobile"];
             this.notifyOnMentions = _data["notifyOnMentions"];
             this.notifyOnFollows = _data["notifyOnFollows"];
             this.notifyOnLikes = _data["notifyOnLikes"];
             this.notifyOnComments = _data["notifyOnComments"];
+            this.hideCollectionsSidebarOnMobile = _data["hideCollectionsSidebarOnMobile"];
             if (_data["customSettings"]) {
                 this.customSettings = {} as any;
                 for (let key in _data["customSettings"]) {
@@ -18602,11 +20322,11 @@ export class UserSettings extends BaseEntity implements IUserSettings {
         data["cardSize"] = this.cardSize;
         data["cardSpacing"] = this.cardSpacing;
         data["gridColumns"] = this.gridColumns;
-        data["hideCollectionsSidebarOnMobile"] = this.hideCollectionsSidebarOnMobile;
         data["notifyOnMentions"] = this.notifyOnMentions;
         data["notifyOnFollows"] = this.notifyOnFollows;
         data["notifyOnLikes"] = this.notifyOnLikes;
         data["notifyOnComments"] = this.notifyOnComments;
+        data["hideCollectionsSidebarOnMobile"] = this.hideCollectionsSidebarOnMobile;
         if (this.customSettings) {
             data["customSettings"] = {};
             for (let key in this.customSettings) {
@@ -18706,6 +20426,7 @@ export class User extends Auditable implements IUser {
     passwordHash?: string;
     roleId?: string | undefined;
     role?: Role | undefined;
+    userRoles?: UserRole[];
     country?: string | undefined;
     isBanned?: boolean;
     bannedAt?: Date | undefined;
@@ -18758,6 +20479,11 @@ export class User extends Auditable implements IUser {
             this.passwordHash = _data["passwordHash"];
             this.roleId = _data["roleId"];
             this.role = _data["role"] ? Role.fromJS(_data["role"]) : undefined as any;
+            if (Array.isArray(_data["userRoles"])) {
+                this.userRoles = [] as any;
+                for (let item of _data["userRoles"])
+                    this.userRoles!.push(UserRole.fromJS(item));
+            }
             this.country = _data["country"];
             this.isBanned = _data["isBanned"];
             this.bannedAt = _data["bannedAt"] ? new Date(_data["bannedAt"].toString()) : undefined as any;
@@ -18826,6 +20552,11 @@ export class User extends Auditable implements IUser {
         data["passwordHash"] = this.passwordHash;
         data["roleId"] = this.roleId;
         data["role"] = this.role ? this.role.toJSON() : undefined as any;
+        if (Array.isArray(this.userRoles)) {
+            data["userRoles"] = [];
+            for (let item of this.userRoles)
+                data["userRoles"].push(item ? item.toJSON() : undefined as any);
+        }
         data["country"] = this.country;
         data["isBanned"] = this.isBanned;
         data["bannedAt"] = this.bannedAt ? this.bannedAt.toISOString() : undefined as any;
@@ -18888,6 +20619,7 @@ export interface IUser extends IAuditable {
     passwordHash?: string;
     roleId?: string | undefined;
     role?: Role | undefined;
+    userRoles?: UserRole[];
     country?: string | undefined;
     isBanned?: boolean;
     bannedAt?: Date | undefined;
@@ -18938,6 +20670,7 @@ export class Role extends BaseEntity implements IRole {
     parentRole?: Role | undefined;
     childRoles?: Role[];
     users?: User[];
+    userRoles?: UserRole[];
     rolePermissions?: RolePermission[];
 
     constructor(data?: IRole) {
@@ -18966,6 +20699,11 @@ export class Role extends BaseEntity implements IRole {
                 this.users = [] as any;
                 for (let item of _data["users"])
                     this.users!.push(User.fromJS(item));
+            }
+            if (Array.isArray(_data["userRoles"])) {
+                this.userRoles = [] as any;
+                for (let item of _data["userRoles"])
+                    this.userRoles!.push(UserRole.fromJS(item));
             }
             if (Array.isArray(_data["rolePermissions"])) {
                 this.rolePermissions = [] as any;
@@ -19004,6 +20742,11 @@ export class Role extends BaseEntity implements IRole {
             for (let item of this.users)
                 data["users"].push(item ? item.toJSON() : undefined as any);
         }
+        if (Array.isArray(this.userRoles)) {
+            data["userRoles"] = [];
+            for (let item of this.userRoles)
+                data["userRoles"].push(item ? item.toJSON() : undefined as any);
+        }
         if (Array.isArray(this.rolePermissions)) {
             data["rolePermissions"] = [];
             for (let item of this.rolePermissions)
@@ -19027,7 +20770,56 @@ export interface IRole extends IBaseEntity {
     parentRole?: Role | undefined;
     childRoles?: Role[];
     users?: User[];
+    userRoles?: UserRole[];
     rolePermissions?: RolePermission[];
+}
+
+export class UserRole implements IUserRole {
+    userId?: string;
+    user?: User;
+    roleId?: string;
+    role?: Role;
+
+    constructor(data?: IUserRole) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.userId = _data["userId"];
+            this.user = _data["user"] ? User.fromJS(_data["user"]) : undefined as any;
+            this.roleId = _data["roleId"];
+            this.role = _data["role"] ? Role.fromJS(_data["role"]) : undefined as any;
+        }
+    }
+
+    static fromJS(data: any): UserRole {
+        data = typeof data === 'object' ? data : {};
+        let result = new UserRole();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["userId"] = this.userId;
+        data["user"] = this.user ? this.user.toJSON() : undefined as any;
+        data["roleId"] = this.roleId;
+        data["role"] = this.role ? this.role.toJSON() : undefined as any;
+        return data;
+    }
+}
+
+export interface IUserRole {
+    userId?: string;
+    user?: User;
+    roleId?: string;
+    role?: Role;
 }
 
 export class RolePermission extends BaseEntity implements IRolePermission {
@@ -19693,96 +21485,6 @@ export interface IPrivateProfileResponse {
     message?: string;
 }
 
-export class GetUserProfileResponse implements IGetUserProfileResponse {
-    id?: string;
-    username?: string;
-    firstName?: string | undefined;
-    lastName?: string | undefined;
-    bio?: string | undefined;
-    avatar?: string | undefined;
-    profilePictureUrl?: string | undefined;
-    country?: string | undefined;
-    email?: string | undefined;
-    roleName?: string;
-    createdAt?: Date;
-    lastLoginAt?: Date | undefined;
-    isBanned?: boolean;
-    totalModels?: number | undefined;
-    totalCollections?: number | undefined;
-    totalLikes?: number | undefined;
-    totalDownloads?: number | undefined;
-    totalFollowers?: number | undefined;
-    totalFollowing?: number | undefined;
-    isProfilePublic?: boolean;
-    isFollowedByCurrentUser?: boolean;
-    showEmail?: boolean | undefined;
-    showLastLogin?: boolean | undefined;
-    showStatistics?: boolean | undefined;
-    websiteUrl?: string | undefined;
-    twitterUrl?: string | undefined;
-    instagramUrl?: string | undefined;
-    youTubeUrl?: string | undefined;
-    message?: string | undefined;
-
-    constructor(data?: IGetUserProfileResponse) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            for (const property of Object.keys(_data)) {
-                (this as any)[property] = _data[property];
-            }
-            if (_data["createdAt"]) this.createdAt = new Date(_data["createdAt"].toString());
-            if (_data["lastLoginAt"]) this.lastLoginAt = new Date(_data["lastLoginAt"].toString());
-        }
-    }
-
-    static fromJS(data: any): GetUserProfileResponse {
-        data = typeof data === 'object' ? data : {};
-        const result = new GetUserProfileResponse();
-        result.init(data);
-        return result;
-    }
-}
-
-export interface IGetUserProfileResponse {
-    id?: string;
-    username?: string;
-    firstName?: string | undefined;
-    lastName?: string | undefined;
-    bio?: string | undefined;
-    avatar?: string | undefined;
-    profilePictureUrl?: string | undefined;
-    country?: string | undefined;
-    email?: string | undefined;
-    roleName?: string;
-    createdAt?: Date;
-    lastLoginAt?: Date | undefined;
-    isBanned?: boolean;
-    totalModels?: number | undefined;
-    totalCollections?: number | undefined;
-    totalLikes?: number | undefined;
-    totalDownloads?: number | undefined;
-    totalFollowers?: number | undefined;
-    totalFollowing?: number | undefined;
-    isProfilePublic?: boolean;
-    isFollowedByCurrentUser?: boolean;
-    showEmail?: boolean | undefined;
-    showLastLogin?: boolean | undefined;
-    showStatistics?: boolean | undefined;
-    websiteUrl?: string | undefined;
-    twitterUrl?: string | undefined;
-    instagramUrl?: string | undefined;
-    youTubeUrl?: string | undefined;
-    message?: string | undefined;
-}
-
 export class GetUserPrintersResult implements IGetUserPrintersResult {
     printers?: UserPrinterListItemDto[];
     filaments?: UserFilamentListItemDto[];
@@ -20227,6 +21929,7 @@ export class UserLikedModelListItemDto implements IUserLikedModelListItemDto {
     aiGenerated?: boolean;
     wip?: boolean;
     nsfw?: boolean;
+    privacy?: PrivacySettings;
     author?: LikedModelAuthorDto;
 
     constructor(data?: IUserLikedModelListItemDto) {
@@ -20253,6 +21956,7 @@ export class UserLikedModelListItemDto implements IUserLikedModelListItemDto {
             this.aiGenerated = _data["aiGenerated"];
             this.wip = _data["wip"];
             this.nsfw = _data["nsfw"];
+            this.privacy = _data["privacy"];
             this.author = _data["author"] ? LikedModelAuthorDto.fromJS(_data["author"]) : undefined as any;
         }
     }
@@ -20279,6 +21983,7 @@ export class UserLikedModelListItemDto implements IUserLikedModelListItemDto {
         data["aiGenerated"] = this.aiGenerated;
         data["wip"] = this.wip;
         data["nsfw"] = this.nsfw;
+        data["privacy"] = this.privacy;
         data["author"] = this.author ? this.author.toJSON() : undefined as any;
         return data;
     }
@@ -20298,6 +22003,7 @@ export interface IUserLikedModelListItemDto {
     aiGenerated?: boolean;
     wip?: boolean;
     nsfw?: boolean;
+    privacy?: PrivacySettings;
     author?: LikedModelAuthorDto;
 }
 
@@ -20949,6 +22655,182 @@ export interface IPublicUserCollectionListItemDto {
     isPasswordProtected?: boolean;
 }
 
+export class GetLikeHistoryResult implements IGetLikeHistoryResult {
+    days?: number;
+    points?: LikeHistoryPointDto[];
+
+    constructor(data?: IGetLikeHistoryResult) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.days = _data["days"];
+            if (Array.isArray(_data["points"])) {
+                this.points = [] as any;
+                for (let item of _data["points"])
+                    this.points!.push(LikeHistoryPointDto.fromJS(item));
+            }
+        }
+    }
+
+    static fromJS(data: any): GetLikeHistoryResult {
+        data = typeof data === 'object' ? data : {};
+        let result = new GetLikeHistoryResult();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["days"] = this.days;
+        if (Array.isArray(this.points)) {
+            data["points"] = [];
+            for (let item of this.points)
+                data["points"].push(item ? item.toJSON() : undefined as any);
+        }
+        return data;
+    }
+}
+
+export interface IGetLikeHistoryResult {
+    days?: number;
+    points?: LikeHistoryPointDto[];
+}
+
+export class LikeHistoryPointDto implements ILikeHistoryPointDto {
+    date?: Date;
+    likeCount?: number;
+
+    constructor(data?: ILikeHistoryPointDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.date = _data["date"] ? new Date(_data["date"].toString()) : undefined as any;
+            this.likeCount = _data["likeCount"];
+        }
+    }
+
+    static fromJS(data: any): LikeHistoryPointDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new LikeHistoryPointDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["date"] = this.date ? this.date.toISOString() : undefined as any;
+        data["likeCount"] = this.likeCount;
+        return data;
+    }
+}
+
+export interface ILikeHistoryPointDto {
+    date?: Date;
+    likeCount?: number;
+}
+
+export class GetFollowingHistoryResult implements IGetFollowingHistoryResult {
+    days?: number;
+    points?: FollowingHistoryPointDto[];
+
+    constructor(data?: IGetFollowingHistoryResult) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.days = _data["days"];
+            if (Array.isArray(_data["points"])) {
+                this.points = [] as any;
+                for (let item of _data["points"])
+                    this.points!.push(FollowingHistoryPointDto.fromJS(item));
+            }
+        }
+    }
+
+    static fromJS(data: any): GetFollowingHistoryResult {
+        data = typeof data === 'object' ? data : {};
+        let result = new GetFollowingHistoryResult();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["days"] = this.days;
+        if (Array.isArray(this.points)) {
+            data["points"] = [];
+            for (let item of this.points)
+                data["points"].push(item ? item.toJSON() : undefined as any);
+        }
+        return data;
+    }
+}
+
+export interface IGetFollowingHistoryResult {
+    days?: number;
+    points?: FollowingHistoryPointDto[];
+}
+
+export class FollowingHistoryPointDto implements IFollowingHistoryPointDto {
+    date?: Date;
+    followingCount?: number;
+
+    constructor(data?: IFollowingHistoryPointDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.date = _data["date"] ? new Date(_data["date"].toString()) : undefined as any;
+            this.followingCount = _data["followingCount"];
+        }
+    }
+
+    static fromJS(data: any): FollowingHistoryPointDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new FollowingHistoryPointDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["date"] = this.date ? this.date.toISOString() : undefined as any;
+        data["followingCount"] = this.followingCount;
+        return data;
+    }
+}
+
+export interface IFollowingHistoryPointDto {
+    date?: Date;
+    followingCount?: number;
+}
+
 export class GetFollowerHistoryResult implements IGetFollowerHistoryResult {
     days?: number;
     points?: FollowerHistoryPointDto[];
@@ -21159,6 +23041,130 @@ export interface IBannedUserListItemDto {
     banReason?: string | undefined;
     banExpiresAt?: Date | undefined;
     roleName?: string;
+}
+
+export class GetAdminUserResponseDto implements IGetAdminUserResponseDto {
+    id?: string;
+    email?: string;
+    pendingEmail?: string | undefined;
+    emailVerifiedAt?: Date | undefined;
+    username?: string;
+    firstName?: string | undefined;
+    lastName?: string | undefined;
+    bio?: string | undefined;
+    country?: string | undefined;
+    websiteUrl?: string | undefined;
+    twitterUrl?: string | undefined;
+    instagramUrl?: string | undefined;
+    youTubeUrl?: string | undefined;
+    isProfilePublic?: boolean;
+    showEmail?: boolean;
+    showLastLogin?: boolean;
+    showStatistics?: boolean;
+    primaryRoleId?: string | undefined;
+    roleIds?: string[];
+    isBanned?: boolean;
+    isFederated?: boolean;
+
+    constructor(data?: IGetAdminUserResponseDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.email = _data["email"];
+            this.pendingEmail = _data["pendingEmail"];
+            this.emailVerifiedAt = _data["emailVerifiedAt"] ? new Date(_data["emailVerifiedAt"].toString()) : undefined as any;
+            this.username = _data["username"];
+            this.firstName = _data["firstName"];
+            this.lastName = _data["lastName"];
+            this.bio = _data["bio"];
+            this.country = _data["country"];
+            this.websiteUrl = _data["websiteUrl"];
+            this.twitterUrl = _data["twitterUrl"];
+            this.instagramUrl = _data["instagramUrl"];
+            this.youTubeUrl = _data["youTubeUrl"];
+            this.isProfilePublic = _data["isProfilePublic"];
+            this.showEmail = _data["showEmail"];
+            this.showLastLogin = _data["showLastLogin"];
+            this.showStatistics = _data["showStatistics"];
+            this.primaryRoleId = _data["primaryRoleId"];
+            if (Array.isArray(_data["roleIds"])) {
+                this.roleIds = [] as any;
+                for (let item of _data["roleIds"])
+                    this.roleIds!.push(item);
+            }
+            this.isBanned = _data["isBanned"];
+            this.isFederated = _data["isFederated"];
+        }
+    }
+
+    static fromJS(data: any): GetAdminUserResponseDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new GetAdminUserResponseDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["email"] = this.email;
+        data["pendingEmail"] = this.pendingEmail;
+        data["emailVerifiedAt"] = this.emailVerifiedAt ? this.emailVerifiedAt.toISOString() : undefined as any;
+        data["username"] = this.username;
+        data["firstName"] = this.firstName;
+        data["lastName"] = this.lastName;
+        data["bio"] = this.bio;
+        data["country"] = this.country;
+        data["websiteUrl"] = this.websiteUrl;
+        data["twitterUrl"] = this.twitterUrl;
+        data["instagramUrl"] = this.instagramUrl;
+        data["youTubeUrl"] = this.youTubeUrl;
+        data["isProfilePublic"] = this.isProfilePublic;
+        data["showEmail"] = this.showEmail;
+        data["showLastLogin"] = this.showLastLogin;
+        data["showStatistics"] = this.showStatistics;
+        data["primaryRoleId"] = this.primaryRoleId;
+        if (Array.isArray(this.roleIds)) {
+            data["roleIds"] = [];
+            for (let item of this.roleIds)
+                data["roleIds"].push(item);
+        }
+        data["isBanned"] = this.isBanned;
+        data["isFederated"] = this.isFederated;
+        return data;
+    }
+}
+
+export interface IGetAdminUserResponseDto {
+    id?: string;
+    email?: string;
+    pendingEmail?: string | undefined;
+    emailVerifiedAt?: Date | undefined;
+    username?: string;
+    firstName?: string | undefined;
+    lastName?: string | undefined;
+    bio?: string | undefined;
+    country?: string | undefined;
+    websiteUrl?: string | undefined;
+    twitterUrl?: string | undefined;
+    instagramUrl?: string | undefined;
+    youTubeUrl?: string | undefined;
+    isProfilePublic?: boolean;
+    showEmail?: boolean;
+    showLastLogin?: boolean;
+    showStatistics?: boolean;
+    primaryRoleId?: string | undefined;
+    roleIds?: string[];
+    isBanned?: boolean;
+    isFederated?: boolean;
 }
 
 export class GeneratePasswordResetLinkResponse implements IGeneratePasswordResetLinkResponse {
@@ -22944,13 +24950,13 @@ export class UpdateModelConfigurationSettingsCommand implements IUpdateModelConf
     requireRemixAttribution?: boolean;
     maxModelsPerUser?: number;
     enableModelComments?: boolean;
-    commentsDisabledMode?: string;
+    commentsDisabledMode!: string;
     enableModelLikes?: boolean;
     enableModelDownloads?: boolean;
     requireLicenseSelection?: boolean;
     allowCustomLicenses?: boolean;
     enableModelCollections?: boolean;
-    collectionsDisabledMode?: string;
+    collectionsDisabledMode!: string;
     requireCategorySelection?: boolean;
     maxCategoriesPerModel?: number;
     enableModelSharing?: boolean;
@@ -23171,13 +25177,13 @@ export interface IUpdateModelConfigurationSettingsCommand {
     requireRemixAttribution?: boolean;
     maxModelsPerUser?: number;
     enableModelComments?: boolean;
-    commentsDisabledMode?: string;
+    commentsDisabledMode: string;
     enableModelLikes?: boolean;
     enableModelDownloads?: boolean;
     requireLicenseSelection?: boolean;
     allowCustomLicenses?: boolean;
     enableModelCollections?: boolean;
-    collectionsDisabledMode?: string;
+    collectionsDisabledMode: string;
     requireCategorySelection?: boolean;
     maxCategoriesPerModel?: number;
     enableModelSharing?: boolean;
@@ -23386,7 +25392,7 @@ export class UpdateFileSettingsCommand implements IUpdateFileSettingsCommand {
     fileExtension!: string;
     enabled?: boolean;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number | null;
+    maxPerUpload?: number | undefined;
     displayName?: string;
     description?: string;
     mimeType?: string;
@@ -23454,7 +25460,7 @@ export interface IUpdateFileSettingsCommand {
     fileExtension: string;
     enabled?: boolean;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number | null;
+    maxPerUpload?: number | undefined;
     displayName?: string;
     description?: string;
     mimeType?: string;
@@ -23805,6 +25811,166 @@ export class SkipEmailSetupResponse implements ISkipEmailSetupResponse {
 export interface ISkipEmailSetupResponse {
     success?: boolean;
     message?: string;
+}
+
+export class SetFileTypeUploadLimitsResponse implements ISetFileTypeUploadLimitsResponse {
+    success?: boolean;
+    message?: string;
+    updatedCount?: number;
+    failedCount?: number;
+    results?: SetFileTypeUploadLimitsItemResult[];
+
+    constructor(data?: ISetFileTypeUploadLimitsResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.success = _data["success"];
+            this.message = _data["message"];
+            this.updatedCount = _data["updatedCount"];
+            this.failedCount = _data["failedCount"];
+            if (Array.isArray(_data["results"])) {
+                this.results = [] as any;
+                for (let item of _data["results"])
+                    this.results!.push(SetFileTypeUploadLimitsItemResult.fromJS(item));
+            }
+        }
+    }
+
+    static fromJS(data: any): SetFileTypeUploadLimitsResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new SetFileTypeUploadLimitsResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["success"] = this.success;
+        data["message"] = this.message;
+        data["updatedCount"] = this.updatedCount;
+        data["failedCount"] = this.failedCount;
+        if (Array.isArray(this.results)) {
+            data["results"] = [];
+            for (let item of this.results)
+                data["results"].push(item ? item.toJSON() : undefined as any);
+        }
+        return data;
+    }
+}
+
+export interface ISetFileTypeUploadLimitsResponse {
+    success?: boolean;
+    message?: string;
+    updatedCount?: number;
+    failedCount?: number;
+    results?: SetFileTypeUploadLimitsItemResult[];
+}
+
+export class SetFileTypeUploadLimitsItemResult implements ISetFileTypeUploadLimitsItemResult {
+    id?: string;
+    fileExtension?: string;
+    success?: boolean;
+    message?: string;
+
+    constructor(data?: ISetFileTypeUploadLimitsItemResult) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.fileExtension = _data["fileExtension"];
+            this.success = _data["success"];
+            this.message = _data["message"];
+        }
+    }
+
+    static fromJS(data: any): SetFileTypeUploadLimitsItemResult {
+        data = typeof data === 'object' ? data : {};
+        let result = new SetFileTypeUploadLimitsItemResult();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["fileExtension"] = this.fileExtension;
+        data["success"] = this.success;
+        data["message"] = this.message;
+        return data;
+    }
+}
+
+export interface ISetFileTypeUploadLimitsItemResult {
+    id?: string;
+    fileExtension?: string;
+    success?: boolean;
+    message?: string;
+}
+
+export class SetFileTypeUploadLimitsCommand implements ISetFileTypeUploadLimitsCommand {
+    applyToAll?: boolean;
+    ids?: string[];
+    maxPerUpload?: number | undefined;
+
+    constructor(data?: ISetFileTypeUploadLimitsCommand) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.applyToAll = _data["applyToAll"];
+            if (Array.isArray(_data["ids"])) {
+                this.ids = [] as any;
+                for (let item of _data["ids"])
+                    this.ids!.push(item);
+            }
+            this.maxPerUpload = _data["maxPerUpload"];
+        }
+    }
+
+    static fromJS(data: any): SetFileTypeUploadLimitsCommand {
+        data = typeof data === 'object' ? data : {};
+        let result = new SetFileTypeUploadLimitsCommand();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["applyToAll"] = this.applyToAll;
+        if (Array.isArray(this.ids)) {
+            data["ids"] = [];
+            for (let item of this.ids)
+                data["ids"].push(item);
+        }
+        data["maxPerUpload"] = this.maxPerUpload;
+        return data;
+    }
+}
+
+export interface ISetFileTypeUploadLimitsCommand {
+    applyToAll?: boolean;
+    ids?: string[];
+    maxPerUpload?: number | undefined;
 }
 
 export class GetThemeSettingsResponse implements IGetThemeSettingsResponse {
@@ -24169,6 +26335,7 @@ export class SiteSettingsData implements ISiteSettingsData {
     instanceName?: string;
     instanceDescription?: string;
     adminContact?: string | undefined;
+    federationInviteCode?: string;
 
     constructor(data?: ISiteSettingsData) {
         if (data) {
@@ -24210,6 +26377,7 @@ export class SiteSettingsData implements ISiteSettingsData {
             this.instanceName = _data["instanceName"];
             this.instanceDescription = _data["instanceDescription"];
             this.adminContact = _data["adminContact"];
+            this.federationInviteCode = _data["federationInviteCode"];
         }
     }
 
@@ -24251,6 +26419,7 @@ export class SiteSettingsData implements ISiteSettingsData {
         data["instanceName"] = this.instanceName;
         data["instanceDescription"] = this.instanceDescription;
         data["adminContact"] = this.adminContact;
+        data["federationInviteCode"] = this.federationInviteCode;
         return data;
     }
 }
@@ -24285,6 +26454,7 @@ export interface ISiteSettingsData {
     instanceName?: string;
     instanceDescription?: string;
     adminContact?: string | undefined;
+    federationInviteCode?: string;
 }
 
 export class GetSiteModelSettingsResponse implements IGetSiteModelSettingsResponse {
@@ -24848,7 +27018,7 @@ export class FileTypeSettingsData implements IFileTypeSettingsData {
     fileExtension?: string;
     enabled?: boolean;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number | null;
+    maxPerUpload?: number | undefined;
     displayName?: string;
     description?: string;
     mimeType?: string;
@@ -24931,7 +27101,7 @@ export interface IFileTypeSettingsData {
     fileExtension?: string;
     enabled?: boolean;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number | null;
+    maxPerUpload?: number | undefined;
     displayName?: string;
     description?: string;
     mimeType?: string;
@@ -25630,166 +27800,6 @@ export class BulkUpdateFileSettingsItemResult implements IBulkUpdateFileSettings
 }
 
 export interface IBulkUpdateFileSettingsItemResult {
-    id?: string;
-    fileExtension?: string;
-    success?: boolean;
-    message?: string;
-}
-
-export class SetFileTypeUploadLimitsCommand implements ISetFileTypeUploadLimitsCommand {
-    applyToAll?: boolean;
-    ids?: string[];
-    maxPerUpload?: number | null;
-
-    constructor(data?: ISetFileTypeUploadLimitsCommand) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.applyToAll = _data["applyToAll"];
-            if (Array.isArray(_data["ids"])) {
-                this.ids = [] as any;
-                for (let item of _data["ids"])
-                    this.ids!.push(item);
-            }
-            this.maxPerUpload = _data["maxPerUpload"];
-        }
-    }
-
-    static fromJS(data: any): SetFileTypeUploadLimitsCommand {
-        data = typeof data === 'object' ? data : {};
-        let result = new SetFileTypeUploadLimitsCommand();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["applyToAll"] = this.applyToAll;
-        if (Array.isArray(this.ids)) {
-            data["ids"] = [];
-            for (let item of this.ids)
-                data["ids"].push(item);
-        }
-        data["maxPerUpload"] = this.maxPerUpload;
-        return data;
-    }
-}
-
-export interface ISetFileTypeUploadLimitsCommand {
-    applyToAll?: boolean;
-    ids?: string[];
-    maxPerUpload?: number | null;
-}
-
-export class SetFileTypeUploadLimitsResponse implements ISetFileTypeUploadLimitsResponse {
-    success?: boolean;
-    message?: string;
-    updatedCount?: number;
-    failedCount?: number;
-    results?: SetFileTypeUploadLimitsItemResult[];
-
-    constructor(data?: ISetFileTypeUploadLimitsResponse) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.success = _data["success"];
-            this.message = _data["message"];
-            this.updatedCount = _data["updatedCount"];
-            this.failedCount = _data["failedCount"];
-            if (Array.isArray(_data["results"])) {
-                this.results = [] as any;
-                for (let item of _data["results"])
-                    this.results!.push(SetFileTypeUploadLimitsItemResult.fromJS(item));
-            }
-        }
-    }
-
-    static fromJS(data: any): SetFileTypeUploadLimitsResponse {
-        data = typeof data === 'object' ? data : {};
-        let result = new SetFileTypeUploadLimitsResponse();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["success"] = this.success;
-        data["message"] = this.message;
-        data["updatedCount"] = this.updatedCount;
-        data["failedCount"] = this.failedCount;
-        if (Array.isArray(this.results)) {
-            data["results"] = [];
-            for (let item of this.results)
-                data["results"].push(item ? item.toJSON() : undefined as any);
-        }
-        return data;
-    }
-}
-
-export interface ISetFileTypeUploadLimitsResponse {
-    success?: boolean;
-    message?: string;
-    updatedCount?: number;
-    failedCount?: number;
-    results?: SetFileTypeUploadLimitsItemResult[];
-}
-
-export class SetFileTypeUploadLimitsItemResult implements ISetFileTypeUploadLimitsItemResult {
-    id?: string;
-    fileExtension?: string;
-    success?: boolean;
-    message?: string;
-
-    constructor(data?: ISetFileTypeUploadLimitsItemResult) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.id = _data["id"];
-            this.fileExtension = _data["fileExtension"];
-            this.success = _data["success"];
-            this.message = _data["message"];
-        }
-    }
-
-    static fromJS(data: any): SetFileTypeUploadLimitsItemResult {
-        data = typeof data === 'object' ? data : {};
-        let result = new SetFileTypeUploadLimitsItemResult();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["id"] = this.id;
-        data["fileExtension"] = this.fileExtension;
-        data["success"] = this.success;
-        data["message"] = this.message;
-        return data;
-    }
-}
-
-export interface ISetFileTypeUploadLimitsItemResult {
     id?: string;
     fileExtension?: string;
     success?: boolean;
@@ -29901,6 +31911,27 @@ export interface IUnreadNotificationCountResponse {
     count?: number;
 }
 
+export enum NotificationType {
+    ModelUploaded = "ModelUploaded",
+    ModelLiked = "ModelLiked",
+    ModelDownloaded = "ModelDownloaded",
+    CommentAdded = "CommentAdded",
+    CommentLiked = "CommentLiked",
+    CollectionCreated = "CollectionCreated",
+    CollectionUpdated = "CollectionUpdated",
+    UserFollowed = "UserFollowed",
+    SystemMaintenance = "SystemMaintenance",
+    SystemUpdate = "SystemUpdate",
+    SecurityAlert = "SecurityAlert",
+    Welcome = "Welcome",
+    Custom = "Custom",
+    ModelApproved = "ModelApproved",
+    ModelRejected = "ModelRejected",
+    CommentReplied = "CommentReplied",
+    UserMentioned = "UserMentioned",
+    ModelPendingReview = "ModelPendingReview",
+}
+
 export class GetNotificationsResponse implements IGetNotificationsResponse {
     items?: NotificationDto[];
     totalCount?: number;
@@ -30039,25 +32070,6 @@ export interface INotificationDto {
     isRead?: boolean;
     readAt?: Date | undefined;
     createdAt?: Date;
-}
-
-export enum NotificationType {
-    ModelUploaded = "ModelUploaded",
-    ModelLiked = "ModelLiked",
-    ModelDownloaded = "ModelDownloaded",
-    CommentAdded = "CommentAdded",
-    CommentLiked = "CommentLiked",
-    CollectionCreated = "CollectionCreated",
-    CollectionUpdated = "CollectionUpdated",
-    UserFollowed = "UserFollowed",
-    SystemMaintenance = "SystemMaintenance",
-    SystemUpdate = "SystemUpdate",
-    SecurityAlert = "SecurityAlert",
-    Welcome = "Welcome",
-    Custom = "Custom",
-    ModelApproved = "ModelApproved",
-    ModelRejected = "ModelRejected",
-    CommentReplied = "CommentReplied",
 }
 
 export enum NotificationPriority {
@@ -32339,6 +34351,134 @@ export interface IRejectModelRequestDto {
     reason?: string | undefined;
 }
 
+export class RejectedModelsResponse implements IRejectedModelsResponse {
+    items?: RejectedModelItem[];
+    page?: number;
+    pageSize?: number;
+    totalCount?: number;
+    totalPages?: number;
+
+    constructor(data?: IRejectedModelsResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            if (Array.isArray(_data["items"])) {
+                this.items = [] as any;
+                for (let item of _data["items"])
+                    this.items!.push(RejectedModelItem.fromJS(item));
+            }
+            this.page = _data["page"];
+            this.pageSize = _data["pageSize"];
+            this.totalCount = _data["totalCount"];
+            this.totalPages = _data["totalPages"];
+        }
+    }
+
+    static fromJS(data: any): RejectedModelsResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new RejectedModelsResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        if (Array.isArray(this.items)) {
+            data["items"] = [];
+            for (let item of this.items)
+                data["items"].push(item ? item.toJSON() : undefined as any);
+        }
+        data["page"] = this.page;
+        data["pageSize"] = this.pageSize;
+        data["totalCount"] = this.totalCount;
+        data["totalPages"] = this.totalPages;
+        return data;
+    }
+}
+
+export interface IRejectedModelsResponse {
+    items?: RejectedModelItem[];
+    page?: number;
+    pageSize?: number;
+    totalCount?: number;
+    totalPages?: number;
+}
+
+export class RejectedModelItem implements IRejectedModelItem {
+    id?: string;
+    name?: string;
+    thumbnailUrl?: string | undefined;
+    fileFormat?: string;
+    authorUsername?: string;
+    createdAt?: Date;
+    reviewedAt?: Date | undefined;
+    reviewedByUsername?: string;
+    rejectionReason?: string | undefined;
+
+    constructor(data?: IRejectedModelItem) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.name = _data["name"];
+            this.thumbnailUrl = _data["thumbnailUrl"];
+            this.fileFormat = _data["fileFormat"];
+            this.authorUsername = _data["authorUsername"];
+            this.createdAt = _data["createdAt"] ? new Date(_data["createdAt"].toString()) : undefined as any;
+            this.reviewedAt = _data["reviewedAt"] ? new Date(_data["reviewedAt"].toString()) : undefined as any;
+            this.reviewedByUsername = _data["reviewedByUsername"];
+            this.rejectionReason = _data["rejectionReason"];
+        }
+    }
+
+    static fromJS(data: any): RejectedModelItem {
+        data = typeof data === 'object' ? data : {};
+        let result = new RejectedModelItem();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["name"] = this.name;
+        data["thumbnailUrl"] = this.thumbnailUrl;
+        data["fileFormat"] = this.fileFormat;
+        data["authorUsername"] = this.authorUsername;
+        data["createdAt"] = this.createdAt ? this.createdAt.toISOString() : undefined as any;
+        data["reviewedAt"] = this.reviewedAt ? this.reviewedAt.toISOString() : undefined as any;
+        data["reviewedByUsername"] = this.reviewedByUsername;
+        data["rejectionReason"] = this.rejectionReason;
+        return data;
+    }
+}
+
+export interface IRejectedModelItem {
+    id?: string;
+    name?: string;
+    thumbnailUrl?: string | undefined;
+    fileFormat?: string;
+    authorUsername?: string;
+    createdAt?: Date;
+    reviewedAt?: Date | undefined;
+    reviewedByUsername?: string;
+    rejectionReason?: string | undefined;
+}
+
 export class GetModerationSettingsResponseDto implements IGetModerationSettingsResponseDto {
     requireModeration?: boolean;
     autoApproveModels?: boolean;
@@ -32519,6 +34659,54 @@ export enum ModelModerationStatus {
     Pending = "Pending",
     Approved = "Approved",
     Rejected = "Rejected",
+}
+
+export class GetModelModerationStatusResponseDto implements IGetModelModerationStatusResponseDto {
+    status?: ModelModerationStatus | undefined;
+    submittedAt?: Date | undefined;
+    reviewedAt?: Date | undefined;
+    reviewedByUsername?: string | undefined;
+
+    constructor(data?: IGetModelModerationStatusResponseDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.status = _data["status"];
+            this.submittedAt = _data["submittedAt"] ? new Date(_data["submittedAt"].toString()) : undefined as any;
+            this.reviewedAt = _data["reviewedAt"] ? new Date(_data["reviewedAt"].toString()) : undefined as any;
+            this.reviewedByUsername = _data["reviewedByUsername"];
+        }
+    }
+
+    static fromJS(data: any): GetModelModerationStatusResponseDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new GetModelModerationStatusResponseDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["status"] = this.status;
+        data["submittedAt"] = this.submittedAt ? this.submittedAt.toISOString() : undefined as any;
+        data["reviewedAt"] = this.reviewedAt ? this.reviewedAt.toISOString() : undefined as any;
+        data["reviewedByUsername"] = this.reviewedByUsername;
+        return data;
+    }
+}
+
+export interface IGetModelModerationStatusResponseDto {
+    status?: ModelModerationStatus | undefined;
+    submittedAt?: Date | undefined;
+    reviewedAt?: Date | undefined;
+    reviewedByUsername?: string | undefined;
 }
 
 export class ModeratorEditModelResponseDto implements IModeratorEditModelResponseDto {
@@ -32753,6 +34941,130 @@ export interface IModeratorEditModelFileDto {
     mimeType?: string;
 }
 
+export class ApprovedModelsResponse implements IApprovedModelsResponse {
+    items?: ApprovedModelItem[];
+    page?: number;
+    pageSize?: number;
+    totalCount?: number;
+    totalPages?: number;
+
+    constructor(data?: IApprovedModelsResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            if (Array.isArray(_data["items"])) {
+                this.items = [] as any;
+                for (let item of _data["items"])
+                    this.items!.push(ApprovedModelItem.fromJS(item));
+            }
+            this.page = _data["page"];
+            this.pageSize = _data["pageSize"];
+            this.totalCount = _data["totalCount"];
+            this.totalPages = _data["totalPages"];
+        }
+    }
+
+    static fromJS(data: any): ApprovedModelsResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new ApprovedModelsResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        if (Array.isArray(this.items)) {
+            data["items"] = [];
+            for (let item of this.items)
+                data["items"].push(item ? item.toJSON() : undefined as any);
+        }
+        data["page"] = this.page;
+        data["pageSize"] = this.pageSize;
+        data["totalCount"] = this.totalCount;
+        data["totalPages"] = this.totalPages;
+        return data;
+    }
+}
+
+export interface IApprovedModelsResponse {
+    items?: ApprovedModelItem[];
+    page?: number;
+    pageSize?: number;
+    totalCount?: number;
+    totalPages?: number;
+}
+
+export class ApprovedModelItem implements IApprovedModelItem {
+    id?: string;
+    name?: string;
+    thumbnailUrl?: string | undefined;
+    fileFormat?: string;
+    authorUsername?: string;
+    createdAt?: Date;
+    reviewedAt?: Date | undefined;
+    reviewedByUsername?: string;
+
+    constructor(data?: IApprovedModelItem) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.name = _data["name"];
+            this.thumbnailUrl = _data["thumbnailUrl"];
+            this.fileFormat = _data["fileFormat"];
+            this.authorUsername = _data["authorUsername"];
+            this.createdAt = _data["createdAt"] ? new Date(_data["createdAt"].toString()) : undefined as any;
+            this.reviewedAt = _data["reviewedAt"] ? new Date(_data["reviewedAt"].toString()) : undefined as any;
+            this.reviewedByUsername = _data["reviewedByUsername"];
+        }
+    }
+
+    static fromJS(data: any): ApprovedModelItem {
+        data = typeof data === 'object' ? data : {};
+        let result = new ApprovedModelItem();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["name"] = this.name;
+        data["thumbnailUrl"] = this.thumbnailUrl;
+        data["fileFormat"] = this.fileFormat;
+        data["authorUsername"] = this.authorUsername;
+        data["createdAt"] = this.createdAt ? this.createdAt.toISOString() : undefined as any;
+        data["reviewedAt"] = this.reviewedAt ? this.reviewedAt.toISOString() : undefined as any;
+        data["reviewedByUsername"] = this.reviewedByUsername;
+        return data;
+    }
+}
+
+export interface IApprovedModelItem {
+    id?: string;
+    name?: string;
+    thumbnailUrl?: string | undefined;
+    fileFormat?: string;
+    authorUsername?: string;
+    createdAt?: Date;
+    reviewedAt?: Date | undefined;
+    reviewedByUsername?: string;
+}
+
 export class ModeratorEditModelRequestDto implements IModeratorEditModelRequestDto {
     name!: string;
     description!: string;
@@ -32953,7 +35265,7 @@ export class FileTypeConfig implements IFileTypeConfig {
     description?: string;
     mimeType?: string;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number | null;
+    maxPerUpload?: number | undefined;
     requiresPreview?: boolean;
     isCompressible?: boolean;
     category?: string;
@@ -33012,7 +35324,7 @@ export interface IFileTypeConfig {
     description?: string;
     mimeType?: string;
     maxFileSizeBytes?: number;
-    maxPerUpload?: number | null;
+    maxPerUpload?: number | undefined;
     requiresPreview?: boolean;
     isCompressible?: boolean;
     category?: string;
@@ -36810,6 +39122,250 @@ export interface IDisableTwoFactorAuthCommand {
     userId?: string;
 }
 
+export class StopImpersonationResponseDto implements IStopImpersonationResponseDto {
+    accessToken?: string;
+    accessTokenExpiresAt?: Date;
+    user?: StopImpersonationUserDto;
+
+    constructor(data?: IStopImpersonationResponseDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.accessToken = _data["accessToken"];
+            this.accessTokenExpiresAt = _data["accessTokenExpiresAt"] ? new Date(_data["accessTokenExpiresAt"].toString()) : undefined as any;
+            this.user = _data["user"] ? StopImpersonationUserDto.fromJS(_data["user"]) : undefined as any;
+        }
+    }
+
+    static fromJS(data: any): StopImpersonationResponseDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new StopImpersonationResponseDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["accessToken"] = this.accessToken;
+        data["accessTokenExpiresAt"] = this.accessTokenExpiresAt ? this.accessTokenExpiresAt.toISOString() : undefined as any;
+        data["user"] = this.user ? this.user.toJSON() : undefined as any;
+        return data;
+    }
+}
+
+export interface IStopImpersonationResponseDto {
+    accessToken?: string;
+    accessTokenExpiresAt?: Date;
+    user?: StopImpersonationUserDto;
+}
+
+export class StopImpersonationUserDto implements IStopImpersonationUserDto {
+    id?: string;
+    email?: string;
+    username?: string;
+    roles?: string[];
+
+    constructor(data?: IStopImpersonationUserDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.email = _data["email"];
+            this.username = _data["username"];
+            if (Array.isArray(_data["roles"])) {
+                this.roles = [] as any;
+                for (let item of _data["roles"])
+                    this.roles!.push(item);
+            }
+        }
+    }
+
+    static fromJS(data: any): StopImpersonationUserDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new StopImpersonationUserDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["email"] = this.email;
+        data["username"] = this.username;
+        if (Array.isArray(this.roles)) {
+            data["roles"] = [];
+            for (let item of this.roles)
+                data["roles"].push(item);
+        }
+        return data;
+    }
+}
+
+export interface IStopImpersonationUserDto {
+    id?: string;
+    email?: string;
+    username?: string;
+    roles?: string[];
+}
+
+export class StartImpersonationResponseDto implements IStartImpersonationResponseDto {
+    accessToken?: string;
+    accessTokenExpiresAt?: Date;
+    user?: StartImpersonationUserDto;
+
+    constructor(data?: IStartImpersonationResponseDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.accessToken = _data["accessToken"];
+            this.accessTokenExpiresAt = _data["accessTokenExpiresAt"] ? new Date(_data["accessTokenExpiresAt"].toString()) : undefined as any;
+            this.user = _data["user"] ? StartImpersonationUserDto.fromJS(_data["user"]) : undefined as any;
+        }
+    }
+
+    static fromJS(data: any): StartImpersonationResponseDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new StartImpersonationResponseDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["accessToken"] = this.accessToken;
+        data["accessTokenExpiresAt"] = this.accessTokenExpiresAt ? this.accessTokenExpiresAt.toISOString() : undefined as any;
+        data["user"] = this.user ? this.user.toJSON() : undefined as any;
+        return data;
+    }
+}
+
+export interface IStartImpersonationResponseDto {
+    accessToken?: string;
+    accessTokenExpiresAt?: Date;
+    user?: StartImpersonationUserDto;
+}
+
+export class StartImpersonationUserDto implements IStartImpersonationUserDto {
+    id?: string;
+    email?: string;
+    username?: string;
+    roles?: string[];
+    impersonatorUserId?: string;
+    impersonatorUsername?: string;
+
+    constructor(data?: IStartImpersonationUserDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.email = _data["email"];
+            this.username = _data["username"];
+            if (Array.isArray(_data["roles"])) {
+                this.roles = [] as any;
+                for (let item of _data["roles"])
+                    this.roles!.push(item);
+            }
+            this.impersonatorUserId = _data["impersonatorUserId"];
+            this.impersonatorUsername = _data["impersonatorUsername"];
+        }
+    }
+
+    static fromJS(data: any): StartImpersonationUserDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new StartImpersonationUserDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["email"] = this.email;
+        data["username"] = this.username;
+        if (Array.isArray(this.roles)) {
+            data["roles"] = [];
+            for (let item of this.roles)
+                data["roles"].push(item);
+        }
+        data["impersonatorUserId"] = this.impersonatorUserId;
+        data["impersonatorUsername"] = this.impersonatorUsername;
+        return data;
+    }
+}
+
+export interface IStartImpersonationUserDto {
+    id?: string;
+    email?: string;
+    username?: string;
+    roles?: string[];
+    impersonatorUserId?: string;
+    impersonatorUsername?: string;
+}
+
+export class StartImpersonationRequest implements IStartImpersonationRequest {
+    userId!: string;
+
+    constructor(data?: IStartImpersonationRequest) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.userId = _data["userId"];
+        }
+    }
+
+    static fromJS(data: any): StartImpersonationRequest {
+        data = typeof data === 'object' ? data : {};
+        let result = new StartImpersonationRequest();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["userId"] = this.userId;
+        return data;
+    }
+}
+
+export interface IStartImpersonationRequest {
+    userId: string;
+}
+
 export class SkipPasswordChangeResponse implements ISkipPasswordChangeResponse {
     success?: boolean;
     message?: string;
@@ -37860,6 +40416,9 @@ export class MeResponse implements IMeResponse {
     hasCompletedFirstTimeSetup?: boolean;
     avatar?: string | undefined;
     profilePictureUrl?: string | undefined;
+    isImpersonating?: boolean;
+    impersonatorUserId?: string | undefined;
+    impersonatorUsername?: string | undefined;
     settings?: MeUserSettingsResponse | undefined;
 
     constructor(data?: IMeResponse) {
@@ -37894,6 +40453,9 @@ export class MeResponse implements IMeResponse {
             this.hasCompletedFirstTimeSetup = _data["hasCompletedFirstTimeSetup"];
             this.avatar = _data["avatar"];
             this.profilePictureUrl = _data["profilePictureUrl"];
+            this.isImpersonating = _data["isImpersonating"];
+            this.impersonatorUserId = _data["impersonatorUserId"];
+            this.impersonatorUsername = _data["impersonatorUsername"];
             this.settings = _data["settings"] ? MeUserSettingsResponse.fromJS(_data["settings"]) : undefined as any;
         }
     }
@@ -37928,6 +40490,9 @@ export class MeResponse implements IMeResponse {
         data["hasCompletedFirstTimeSetup"] = this.hasCompletedFirstTimeSetup;
         data["avatar"] = this.avatar;
         data["profilePictureUrl"] = this.profilePictureUrl;
+        data["isImpersonating"] = this.isImpersonating;
+        data["impersonatorUserId"] = this.impersonatorUserId;
+        data["impersonatorUsername"] = this.impersonatorUsername;
         data["settings"] = this.settings ? this.settings.toJSON() : undefined as any;
         return data;
     }
@@ -37940,7 +40505,7 @@ export interface IMeResponse {
     firstName?: string | undefined;
     lastName?: string | undefined;
     role?: string;
-    roles?: string[] | undefined;
+    roles?: string[];
     isEmailVerified?: boolean;
     emailVerifiedAt?: Date | undefined;
     pendingEmail?: string | undefined;
@@ -37951,6 +40516,9 @@ export interface IMeResponse {
     hasCompletedFirstTimeSetup?: boolean;
     avatar?: string | undefined;
     profilePictureUrl?: string | undefined;
+    isImpersonating?: boolean;
+    impersonatorUserId?: string | undefined;
+    impersonatorUsername?: string | undefined;
     settings?: MeUserSettingsResponse | undefined;
 }
 
@@ -38208,6 +40776,178 @@ export interface ILoginCommand {
     twoFactorToken?: string | undefined;
     backupCode?: string | undefined;
     email?: string;
+}
+
+export class GetSiteAccessResponse implements IGetSiteAccessResponse {
+    siteName?: string;
+    allowPublicBrowsing?: boolean;
+    requireLoginForUpload?: boolean;
+    allowAnonymousModelUpload?: boolean;
+    allowAnonymousModelDownload?: boolean;
+    modelDownloadsEnabled?: boolean;
+    modelVersioningEnabled?: boolean;
+    modelSharingEnabled?: boolean;
+    modelReportingEnabled?: boolean;
+    modelCommentsAccess?: string;
+    modelCollectionsAccess?: string;
+    defaultModelPrivacy?: string;
+    modelMetadataRules?: ModelMetadataRulesDto;
+
+    constructor(data?: IGetSiteAccessResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.siteName = _data["siteName"];
+            this.allowPublicBrowsing = _data["allowPublicBrowsing"];
+            this.requireLoginForUpload = _data["requireLoginForUpload"];
+            this.allowAnonymousModelUpload = _data["allowAnonymousModelUpload"];
+            this.allowAnonymousModelDownload = _data["allowAnonymousModelDownload"];
+            this.modelDownloadsEnabled = _data["modelDownloadsEnabled"];
+            this.modelVersioningEnabled = _data["modelVersioningEnabled"];
+            this.modelSharingEnabled = _data["modelSharingEnabled"];
+            this.modelReportingEnabled = _data["modelReportingEnabled"];
+            this.modelCommentsAccess = _data["modelCommentsAccess"];
+            this.modelCollectionsAccess = _data["modelCollectionsAccess"];
+            this.defaultModelPrivacy = _data["defaultModelPrivacy"];
+            this.modelMetadataRules = _data["modelMetadataRules"] ? ModelMetadataRulesDto.fromJS(_data["modelMetadataRules"]) : undefined as any;
+        }
+    }
+
+    static fromJS(data: any): GetSiteAccessResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new GetSiteAccessResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["siteName"] = this.siteName;
+        data["allowPublicBrowsing"] = this.allowPublicBrowsing;
+        data["requireLoginForUpload"] = this.requireLoginForUpload;
+        data["allowAnonymousModelUpload"] = this.allowAnonymousModelUpload;
+        data["allowAnonymousModelDownload"] = this.allowAnonymousModelDownload;
+        data["modelDownloadsEnabled"] = this.modelDownloadsEnabled;
+        data["modelVersioningEnabled"] = this.modelVersioningEnabled;
+        data["modelSharingEnabled"] = this.modelSharingEnabled;
+        data["modelReportingEnabled"] = this.modelReportingEnabled;
+        data["modelCommentsAccess"] = this.modelCommentsAccess;
+        data["modelCollectionsAccess"] = this.modelCollectionsAccess;
+        data["defaultModelPrivacy"] = this.defaultModelPrivacy;
+        data["modelMetadataRules"] = this.modelMetadataRules ? this.modelMetadataRules.toJSON() : undefined as any;
+        return data;
+    }
+}
+
+export interface IGetSiteAccessResponse {
+    siteName?: string;
+    allowPublicBrowsing?: boolean;
+    requireLoginForUpload?: boolean;
+    allowAnonymousModelUpload?: boolean;
+    allowAnonymousModelDownload?: boolean;
+    modelDownloadsEnabled?: boolean;
+    modelVersioningEnabled?: boolean;
+    modelSharingEnabled?: boolean;
+    modelReportingEnabled?: boolean;
+    modelCommentsAccess?: string;
+    modelCollectionsAccess?: string;
+    defaultModelPrivacy?: string;
+    modelMetadataRules?: ModelMetadataRulesDto;
+}
+
+export class ModelMetadataRulesDto implements IModelMetadataRulesDto {
+    requireModelDescription?: boolean;
+    minDescriptionLength?: number;
+    maxDescriptionLength?: number;
+    requireLicenseSelection?: boolean;
+    allowCustomLicenses?: boolean;
+    allowNsfwContent?: boolean;
+    allowAiGeneratedContent?: boolean;
+    requireThumbnail?: boolean;
+    maxTagsPerModel?: number;
+    requireModelTags?: boolean;
+    maxCategoriesPerModel?: number;
+    requireCategorySelection?: boolean;
+    allowModelRemixing?: boolean;
+    requireRemixAttribution?: boolean;
+
+    constructor(data?: IModelMetadataRulesDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.requireModelDescription = _data["requireModelDescription"];
+            this.minDescriptionLength = _data["minDescriptionLength"];
+            this.maxDescriptionLength = _data["maxDescriptionLength"];
+            this.requireLicenseSelection = _data["requireLicenseSelection"];
+            this.allowCustomLicenses = _data["allowCustomLicenses"];
+            this.allowNsfwContent = _data["allowNsfwContent"];
+            this.allowAiGeneratedContent = _data["allowAiGeneratedContent"];
+            this.requireThumbnail = _data["requireThumbnail"];
+            this.maxTagsPerModel = _data["maxTagsPerModel"];
+            this.requireModelTags = _data["requireModelTags"];
+            this.maxCategoriesPerModel = _data["maxCategoriesPerModel"];
+            this.requireCategorySelection = _data["requireCategorySelection"];
+            this.allowModelRemixing = _data["allowModelRemixing"];
+            this.requireRemixAttribution = _data["requireRemixAttribution"];
+        }
+    }
+
+    static fromJS(data: any): ModelMetadataRulesDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new ModelMetadataRulesDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["requireModelDescription"] = this.requireModelDescription;
+        data["minDescriptionLength"] = this.minDescriptionLength;
+        data["maxDescriptionLength"] = this.maxDescriptionLength;
+        data["requireLicenseSelection"] = this.requireLicenseSelection;
+        data["allowCustomLicenses"] = this.allowCustomLicenses;
+        data["allowNsfwContent"] = this.allowNsfwContent;
+        data["allowAiGeneratedContent"] = this.allowAiGeneratedContent;
+        data["requireThumbnail"] = this.requireThumbnail;
+        data["maxTagsPerModel"] = this.maxTagsPerModel;
+        data["requireModelTags"] = this.requireModelTags;
+        data["maxCategoriesPerModel"] = this.maxCategoriesPerModel;
+        data["requireCategorySelection"] = this.requireCategorySelection;
+        data["allowModelRemixing"] = this.allowModelRemixing;
+        data["requireRemixAttribution"] = this.requireRemixAttribution;
+        return data;
+    }
+}
+
+export interface IModelMetadataRulesDto {
+    requireModelDescription?: boolean;
+    minDescriptionLength?: number;
+    maxDescriptionLength?: number;
+    requireLicenseSelection?: boolean;
+    allowCustomLicenses?: boolean;
+    allowNsfwContent?: boolean;
+    allowAiGeneratedContent?: boolean;
+    requireThumbnail?: boolean;
+    maxTagsPerModel?: number;
+    requireModelTags?: boolean;
+    maxCategoriesPerModel?: number;
+    requireCategorySelection?: boolean;
+    allowModelRemixing?: boolean;
+    requireRemixAttribution?: boolean;
 }
 
 export class GetRegistrationStatusResponse implements IGetRegistrationStatusResponse {
@@ -40180,42 +42920,6 @@ export interface IAssignPermissionsToRoleRequest {
     permissionNames: string[];
 }
 
-export class GetSiteAccessResponse implements IGetSiteAccessResponse {
-    allowPublicBrowsing?: boolean;
-
-    constructor(data?: IGetSiteAccessResponse) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.allowPublicBrowsing = _data["allowPublicBrowsing"];
-        }
-    }
-
-    static fromJS(data: any): GetSiteAccessResponse {
-        data = typeof data === 'object' ? data : {};
-        let result = new GetSiteAccessResponse();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["allowPublicBrowsing"] = this.allowPublicBrowsing;
-        return data;
-    }
-}
-
-export interface IGetSiteAccessResponse {
-    allowPublicBrowsing?: boolean;
-}
-
 export class MarketplacePluginsResponse implements IMarketplacePluginsResponse {
     plugins?: MarketplacePluginDetails[];
     totalCount?: number;
@@ -40776,7 +43480,11 @@ export class UpdateFederatedInstanceResponse implements IUpdateFederatedInstance
     status?: string;
     description?: string | undefined;
     isEnabled?: boolean;
+    syncMode?: string;
+    syncInterval?: string | undefined;
+    autoImportNewModels?: boolean;
     lastSyncAt?: Date | undefined;
+    nextSyncAt?: Date | undefined;
     updatedAt?: Date | undefined;
 
     constructor(data?: IUpdateFederatedInstanceResponse) {
@@ -40796,7 +43504,11 @@ export class UpdateFederatedInstanceResponse implements IUpdateFederatedInstance
             this.status = _data["status"];
             this.description = _data["description"];
             this.isEnabled = _data["isEnabled"];
+            this.syncMode = _data["syncMode"];
+            this.syncInterval = _data["syncInterval"];
+            this.autoImportNewModels = _data["autoImportNewModels"];
             this.lastSyncAt = _data["lastSyncAt"] ? new Date(_data["lastSyncAt"].toString()) : undefined as any;
+            this.nextSyncAt = _data["nextSyncAt"] ? new Date(_data["nextSyncAt"].toString()) : undefined as any;
             this.updatedAt = _data["updatedAt"] ? new Date(_data["updatedAt"].toString()) : undefined as any;
         }
     }
@@ -40816,7 +43528,11 @@ export class UpdateFederatedInstanceResponse implements IUpdateFederatedInstance
         data["status"] = this.status;
         data["description"] = this.description;
         data["isEnabled"] = this.isEnabled;
+        data["syncMode"] = this.syncMode;
+        data["syncInterval"] = this.syncInterval;
+        data["autoImportNewModels"] = this.autoImportNewModels;
         data["lastSyncAt"] = this.lastSyncAt ? this.lastSyncAt.toISOString() : undefined as any;
+        data["nextSyncAt"] = this.nextSyncAt ? this.nextSyncAt.toISOString() : undefined as any;
         data["updatedAt"] = this.updatedAt ? this.updatedAt.toISOString() : undefined as any;
         return data;
     }
@@ -40829,7 +43545,11 @@ export interface IUpdateFederatedInstanceResponse {
     status?: string;
     description?: string | undefined;
     isEnabled?: boolean;
+    syncMode?: string;
+    syncInterval?: string | undefined;
+    autoImportNewModels?: boolean;
     lastSyncAt?: Date | undefined;
+    nextSyncAt?: Date | undefined;
     updatedAt?: Date | undefined;
 }
 
@@ -40841,6 +43561,9 @@ export class UpdateFederatedInstanceRequest implements IUpdateFederatedInstanceR
     sharedSecret?: string | undefined;
     isEnabled?: boolean | undefined;
     status?: string | undefined;
+    syncMode?: string | undefined;
+    syncInterval?: string | undefined;
+    autoImportNewModels?: boolean | undefined;
 
     constructor(data?: IUpdateFederatedInstanceRequest) {
         if (data) {
@@ -40860,6 +43583,9 @@ export class UpdateFederatedInstanceRequest implements IUpdateFederatedInstanceR
             this.sharedSecret = _data["sharedSecret"];
             this.isEnabled = _data["isEnabled"];
             this.status = _data["status"];
+            this.syncMode = _data["syncMode"];
+            this.syncInterval = _data["syncInterval"];
+            this.autoImportNewModels = _data["autoImportNewModels"];
         }
     }
 
@@ -40879,6 +43605,9 @@ export class UpdateFederatedInstanceRequest implements IUpdateFederatedInstanceR
         data["sharedSecret"] = this.sharedSecret;
         data["isEnabled"] = this.isEnabled;
         data["status"] = this.status;
+        data["syncMode"] = this.syncMode;
+        data["syncInterval"] = this.syncInterval;
+        data["autoImportNewModels"] = this.autoImportNewModels;
         return data;
     }
 }
@@ -40891,6 +43620,281 @@ export interface IUpdateFederatedInstanceRequest {
     sharedSecret?: string | undefined;
     isEnabled?: boolean | undefined;
     status?: string | undefined;
+    syncMode?: string | undefined;
+    syncInterval?: string | undefined;
+    autoImportNewModels?: boolean | undefined;
+}
+
+export class SyncFederatedInstanceResponse implements ISyncFederatedInstanceResponse {
+    instanceId?: string;
+    discoveredCount?: number;
+    importedCount?: number;
+    updatedCount?: number;
+    deletedCount?: number;
+    failedCount?: number;
+    lastSyncAt?: Date;
+    nextSyncAt?: Date | undefined;
+
+    constructor(data?: ISyncFederatedInstanceResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.instanceId = _data["instanceId"];
+            this.discoveredCount = _data["discoveredCount"];
+            this.importedCount = _data["importedCount"];
+            this.updatedCount = _data["updatedCount"];
+            this.deletedCount = _data["deletedCount"];
+            this.failedCount = _data["failedCount"];
+            this.lastSyncAt = _data["lastSyncAt"] ? new Date(_data["lastSyncAt"].toString()) : undefined as any;
+            this.nextSyncAt = _data["nextSyncAt"] ? new Date(_data["nextSyncAt"].toString()) : undefined as any;
+        }
+    }
+
+    static fromJS(data: any): SyncFederatedInstanceResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new SyncFederatedInstanceResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["instanceId"] = this.instanceId;
+        data["discoveredCount"] = this.discoveredCount;
+        data["importedCount"] = this.importedCount;
+        data["updatedCount"] = this.updatedCount;
+        data["deletedCount"] = this.deletedCount;
+        data["failedCount"] = this.failedCount;
+        data["lastSyncAt"] = this.lastSyncAt ? this.lastSyncAt.toISOString() : undefined as any;
+        data["nextSyncAt"] = this.nextSyncAt ? this.nextSyncAt.toISOString() : undefined as any;
+        return data;
+    }
+}
+
+export interface ISyncFederatedInstanceResponse {
+    instanceId?: string;
+    discoveredCount?: number;
+    importedCount?: number;
+    updatedCount?: number;
+    deletedCount?: number;
+    failedCount?: number;
+    lastSyncAt?: Date;
+    nextSyncAt?: Date | undefined;
+}
+
+export class StartHandshakeResponse implements IStartHandshakeResponse {
+    instanceId?: string;
+    remoteUrl?: string;
+    remoteName?: string;
+    status?: string;
+    message?: string | undefined;
+
+    constructor(data?: IStartHandshakeResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.instanceId = _data["instanceId"];
+            this.remoteUrl = _data["remoteUrl"];
+            this.remoteName = _data["remoteName"];
+            this.status = _data["status"];
+            this.message = _data["message"];
+        }
+    }
+
+    static fromJS(data: any): StartHandshakeResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new StartHandshakeResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["instanceId"] = this.instanceId;
+        data["remoteUrl"] = this.remoteUrl;
+        data["remoteName"] = this.remoteName;
+        data["status"] = this.status;
+        data["message"] = this.message;
+        return data;
+    }
+}
+
+export interface IStartHandshakeResponse {
+    instanceId?: string;
+    remoteUrl?: string;
+    remoteName?: string;
+    status?: string;
+    message?: string | undefined;
+}
+
+export class StartHandshakeRequest implements IStartHandshakeRequest {
+    remoteUrl?: string;
+    remoteName?: string | undefined;
+    remoteInviteCode?: string;
+
+    constructor(data?: IStartHandshakeRequest) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.remoteUrl = _data["remoteUrl"];
+            this.remoteName = _data["remoteName"];
+            this.remoteInviteCode = _data["remoteInviteCode"];
+        }
+    }
+
+    static fromJS(data: any): StartHandshakeRequest {
+        data = typeof data === 'object' ? data : {};
+        let result = new StartHandshakeRequest();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["remoteUrl"] = this.remoteUrl;
+        data["remoteName"] = this.remoteName;
+        data["remoteInviteCode"] = this.remoteInviteCode;
+        return data;
+    }
+}
+
+export interface IStartHandshakeRequest {
+    remoteUrl?: string;
+    remoteName?: string | undefined;
+    remoteInviteCode?: string;
+}
+
+export class RenewPeerTokenResponse implements IRenewPeerTokenResponse {
+    status?: string;
+
+    constructor(data?: IRenewPeerTokenResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.status = _data["status"];
+        }
+    }
+
+    static fromJS(data: any): RenewPeerTokenResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new RenewPeerTokenResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["status"] = this.status;
+        return data;
+    }
+}
+
+export interface IRenewPeerTokenResponse {
+    status?: string;
+}
+
+export class RenewPeerTokenRequest implements IRenewPeerTokenRequest {
+    token?: string;
+    tokenExpiry?: Date | undefined;
+
+    constructor(data?: IRenewPeerTokenRequest) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.token = _data["token"];
+            this.tokenExpiry = _data["tokenExpiry"] ? new Date(_data["tokenExpiry"].toString()) : undefined as any;
+        }
+    }
+
+    static fromJS(data: any): RenewPeerTokenRequest {
+        data = typeof data === 'object' ? data : {};
+        let result = new RenewPeerTokenRequest();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["token"] = this.token;
+        data["tokenExpiry"] = this.tokenExpiry ? this.tokenExpiry.toISOString() : undefined as any;
+        return data;
+    }
+}
+
+export interface IRenewPeerTokenRequest {
+    token?: string;
+    tokenExpiry?: Date | undefined;
+}
+
+export class RegenerateFederationInviteCodeResponse implements IRegenerateFederationInviteCodeResponse {
+    federationInviteCode?: string;
+
+    constructor(data?: IRegenerateFederationInviteCodeResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.federationInviteCode = _data["federationInviteCode"];
+        }
+    }
+
+    static fromJS(data: any): RegenerateFederationInviteCodeResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new RegenerateFederationInviteCodeResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["federationInviteCode"] = this.federationInviteCode;
+        return data;
+    }
+}
+
+export interface IRegenerateFederationInviteCodeResponse {
+    federationInviteCode?: string;
 }
 
 export class InitiateHandshakeResponse implements IInitiateHandshakeResponse {
@@ -40957,6 +43961,7 @@ export class InitiateHandshakeRequest implements IInitiateHandshakeRequest {
     initiatorUrl?: string;
     initiatorName?: string;
     version?: string | undefined;
+    inviteCode?: string;
 
     constructor(data?: IInitiateHandshakeRequest) {
         if (data) {
@@ -40972,6 +43977,7 @@ export class InitiateHandshakeRequest implements IInitiateHandshakeRequest {
             this.initiatorUrl = _data["initiatorUrl"];
             this.initiatorName = _data["initiatorName"];
             this.version = _data["version"];
+            this.inviteCode = _data["inviteCode"];
         }
     }
 
@@ -40987,6 +43993,7 @@ export class InitiateHandshakeRequest implements IInitiateHandshakeRequest {
         data["initiatorUrl"] = this.initiatorUrl;
         data["initiatorName"] = this.initiatorName;
         data["version"] = this.version;
+        data["inviteCode"] = this.inviteCode;
         return data;
     }
 }
@@ -40995,6 +44002,7 @@ export interface IInitiateHandshakeRequest {
     initiatorUrl?: string;
     initiatorName?: string;
     version?: string | undefined;
+    inviteCode?: string;
 }
 
 export class ImportFederatedModelResponse implements IImportFederatedModelResponse {
@@ -41099,6 +44107,146 @@ export class ImportFederatedModelRequest implements IImportFederatedModelRequest
 export interface IImportFederatedModelRequest {
     instanceId?: string;
     remoteModelId?: string;
+}
+
+export class StagedFederatedModelDto implements IStagedFederatedModelDto {
+    id?: string;
+    federatedInstanceId?: string;
+    remoteModelId?: string | undefined;
+    localModelId?: string | undefined;
+    remoteModelName?: string;
+    remoteModelDescription?: string;
+    remoteAuthorName?: string | undefined;
+    remoteLicense?: string | undefined;
+    remoteFileSize?: number;
+    syncStatus?: string;
+    syncError?: string | undefined;
+    isVisible?: boolean;
+    hasLocalCache?: boolean;
+    lastSyncAt?: Date | undefined;
+    remoteUpdatedAt?: Date;
+
+    constructor(data?: IStagedFederatedModelDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.federatedInstanceId = _data["federatedInstanceId"];
+            this.remoteModelId = _data["remoteModelId"];
+            this.localModelId = _data["localModelId"];
+            this.remoteModelName = _data["remoteModelName"];
+            this.remoteModelDescription = _data["remoteModelDescription"];
+            this.remoteAuthorName = _data["remoteAuthorName"];
+            this.remoteLicense = _data["remoteLicense"];
+            this.remoteFileSize = _data["remoteFileSize"];
+            this.syncStatus = _data["syncStatus"];
+            this.syncError = _data["syncError"];
+            this.isVisible = _data["isVisible"];
+            this.hasLocalCache = _data["hasLocalCache"];
+            this.lastSyncAt = _data["lastSyncAt"] ? new Date(_data["lastSyncAt"].toString()) : undefined as any;
+            this.remoteUpdatedAt = _data["remoteUpdatedAt"] ? new Date(_data["remoteUpdatedAt"].toString()) : undefined as any;
+        }
+    }
+
+    static fromJS(data: any): StagedFederatedModelDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new StagedFederatedModelDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["federatedInstanceId"] = this.federatedInstanceId;
+        data["remoteModelId"] = this.remoteModelId;
+        data["localModelId"] = this.localModelId;
+        data["remoteModelName"] = this.remoteModelName;
+        data["remoteModelDescription"] = this.remoteModelDescription;
+        data["remoteAuthorName"] = this.remoteAuthorName;
+        data["remoteLicense"] = this.remoteLicense;
+        data["remoteFileSize"] = this.remoteFileSize;
+        data["syncStatus"] = this.syncStatus;
+        data["syncError"] = this.syncError;
+        data["isVisible"] = this.isVisible;
+        data["hasLocalCache"] = this.hasLocalCache;
+        data["lastSyncAt"] = this.lastSyncAt ? this.lastSyncAt.toISOString() : undefined as any;
+        data["remoteUpdatedAt"] = this.remoteUpdatedAt ? this.remoteUpdatedAt.toISOString() : undefined as any;
+        return data;
+    }
+}
+
+export interface IStagedFederatedModelDto {
+    id?: string;
+    federatedInstanceId?: string;
+    remoteModelId?: string | undefined;
+    localModelId?: string | undefined;
+    remoteModelName?: string;
+    remoteModelDescription?: string;
+    remoteAuthorName?: string | undefined;
+    remoteLicense?: string | undefined;
+    remoteFileSize?: number;
+    syncStatus?: string;
+    syncError?: string | undefined;
+    isVisible?: boolean;
+    hasLocalCache?: boolean;
+    lastSyncAt?: Date | undefined;
+    remoteUpdatedAt?: Date;
+}
+
+export class FederationIdentityResponse implements IFederationIdentityResponse {
+    software?: string;
+    instanceId?: string;
+    instanceName?: string;
+    federationEnabled?: boolean;
+
+    constructor(data?: IFederationIdentityResponse) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.software = _data["software"];
+            this.instanceId = _data["instanceId"];
+            this.instanceName = _data["instanceName"];
+            this.federationEnabled = _data["federationEnabled"];
+        }
+    }
+
+    static fromJS(data: any): FederationIdentityResponse {
+        data = typeof data === 'object' ? data : {};
+        let result = new FederationIdentityResponse();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["software"] = this.software;
+        data["instanceId"] = this.instanceId;
+        data["instanceName"] = this.instanceName;
+        data["federationEnabled"] = this.federationEnabled;
+        return data;
+    }
+}
+
+export interface IFederationIdentityResponse {
+    software?: string;
+    instanceId?: string;
+    instanceName?: string;
+    federationEnabled?: boolean;
 }
 
 export class FederationHealthResponse implements IFederationHealthResponse {
@@ -41260,7 +44408,11 @@ export class FederatedInstanceDto implements IFederatedInstanceDto {
     status?: string;
     description?: string | undefined;
     isEnabled?: boolean;
+    syncMode?: string;
+    syncInterval?: string | undefined;
+    autoImportNewModels?: boolean;
     lastSyncAt?: Date | undefined;
+    nextSyncAt?: Date | undefined;
     createdAt?: Date;
     updatedAt?: Date | undefined;
 
@@ -41281,7 +44433,11 @@ export class FederatedInstanceDto implements IFederatedInstanceDto {
             this.status = _data["status"];
             this.description = _data["description"];
             this.isEnabled = _data["isEnabled"];
+            this.syncMode = _data["syncMode"];
+            this.syncInterval = _data["syncInterval"];
+            this.autoImportNewModels = _data["autoImportNewModels"];
             this.lastSyncAt = _data["lastSyncAt"] ? new Date(_data["lastSyncAt"].toString()) : undefined as any;
+            this.nextSyncAt = _data["nextSyncAt"] ? new Date(_data["nextSyncAt"].toString()) : undefined as any;
             this.createdAt = _data["createdAt"] ? new Date(_data["createdAt"].toString()) : undefined as any;
             this.updatedAt = _data["updatedAt"] ? new Date(_data["updatedAt"].toString()) : undefined as any;
         }
@@ -41302,7 +44458,11 @@ export class FederatedInstanceDto implements IFederatedInstanceDto {
         data["status"] = this.status;
         data["description"] = this.description;
         data["isEnabled"] = this.isEnabled;
+        data["syncMode"] = this.syncMode;
+        data["syncInterval"] = this.syncInterval;
+        data["autoImportNewModels"] = this.autoImportNewModels;
         data["lastSyncAt"] = this.lastSyncAt ? this.lastSyncAt.toISOString() : undefined as any;
+        data["nextSyncAt"] = this.nextSyncAt ? this.nextSyncAt.toISOString() : undefined as any;
         data["createdAt"] = this.createdAt ? this.createdAt.toISOString() : undefined as any;
         data["updatedAt"] = this.updatedAt ? this.updatedAt.toISOString() : undefined as any;
         return data;
@@ -41316,7 +44476,11 @@ export interface IFederatedInstanceDto {
     status?: string;
     description?: string | undefined;
     isEnabled?: boolean;
+    syncMode?: string;
+    syncInterval?: string | undefined;
+    autoImportNewModels?: boolean;
     lastSyncAt?: Date | undefined;
+    nextSyncAt?: Date | undefined;
     createdAt?: Date;
     updatedAt?: Date | undefined;
 }
@@ -41328,7 +44492,11 @@ export class FederatedInstanceDetailDto implements IFederatedInstanceDetailDto {
     status?: string;
     description?: string | undefined;
     isEnabled?: boolean;
+    syncMode?: string;
+    syncInterval?: string | undefined;
+    autoImportNewModels?: boolean;
     lastSyncAt?: Date | undefined;
+    nextSyncAt?: Date | undefined;
     createdAt?: Date;
     updatedAt?: Date | undefined;
 
@@ -41349,7 +44517,11 @@ export class FederatedInstanceDetailDto implements IFederatedInstanceDetailDto {
             this.status = _data["status"];
             this.description = _data["description"];
             this.isEnabled = _data["isEnabled"];
+            this.syncMode = _data["syncMode"];
+            this.syncInterval = _data["syncInterval"];
+            this.autoImportNewModels = _data["autoImportNewModels"];
             this.lastSyncAt = _data["lastSyncAt"] ? new Date(_data["lastSyncAt"].toString()) : undefined as any;
+            this.nextSyncAt = _data["nextSyncAt"] ? new Date(_data["nextSyncAt"].toString()) : undefined as any;
             this.createdAt = _data["createdAt"] ? new Date(_data["createdAt"].toString()) : undefined as any;
             this.updatedAt = _data["updatedAt"] ? new Date(_data["updatedAt"].toString()) : undefined as any;
         }
@@ -41370,7 +44542,11 @@ export class FederatedInstanceDetailDto implements IFederatedInstanceDetailDto {
         data["status"] = this.status;
         data["description"] = this.description;
         data["isEnabled"] = this.isEnabled;
+        data["syncMode"] = this.syncMode;
+        data["syncInterval"] = this.syncInterval;
+        data["autoImportNewModels"] = this.autoImportNewModels;
         data["lastSyncAt"] = this.lastSyncAt ? this.lastSyncAt.toISOString() : undefined as any;
+        data["nextSyncAt"] = this.nextSyncAt ? this.nextSyncAt.toISOString() : undefined as any;
         data["createdAt"] = this.createdAt ? this.createdAt.toISOString() : undefined as any;
         data["updatedAt"] = this.updatedAt ? this.updatedAt.toISOString() : undefined as any;
         return data;
@@ -41384,9 +44560,241 @@ export interface IFederatedInstanceDetailDto {
     status?: string;
     description?: string | undefined;
     isEnabled?: boolean;
+    syncMode?: string;
+    syncInterval?: string | undefined;
+    autoImportNewModels?: boolean;
     lastSyncAt?: Date | undefined;
+    nextSyncAt?: Date | undefined;
     createdAt?: Date;
     updatedAt?: Date | undefined;
+}
+
+export class CatalogModelDto implements ICatalogModelDto {
+    id?: string;
+    name?: string;
+    description?: string;
+    thumbnailUrl?: string | undefined;
+    author?: CatalogAuthorDto;
+    license?: string;
+    categories?: string[];
+    tags?: string[];
+    filesSize?: number;
+    fileCount?: number;
+    isNSFW?: boolean;
+    isAIGenerated?: boolean;
+    files?: CatalogModelFileDto[];
+    downloads?: number;
+    likes?: number;
+    dislikes?: number;
+    createdAt?: Date;
+    updatedAt?: Date;
+
+    constructor(data?: ICatalogModelDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.name = _data["name"];
+            this.description = _data["description"];
+            this.thumbnailUrl = _data["thumbnailUrl"];
+            this.author = _data["author"] ? CatalogAuthorDto.fromJS(_data["author"]) : undefined as any;
+            this.license = _data["license"];
+            if (Array.isArray(_data["categories"])) {
+                this.categories = [] as any;
+                for (let item of _data["categories"])
+                    this.categories!.push(item);
+            }
+            if (Array.isArray(_data["tags"])) {
+                this.tags = [] as any;
+                for (let item of _data["tags"])
+                    this.tags!.push(item);
+            }
+            this.filesSize = _data["filesSize"];
+            this.fileCount = _data["fileCount"];
+            this.isNSFW = _data["isNSFW"];
+            this.isAIGenerated = _data["isAIGenerated"];
+            if (Array.isArray(_data["files"])) {
+                this.files = [] as any;
+                for (let item of _data["files"])
+                    this.files!.push(CatalogModelFileDto.fromJS(item));
+            }
+            this.downloads = _data["downloads"];
+            this.likes = _data["likes"];
+            this.dislikes = _data["dislikes"];
+            this.createdAt = _data["createdAt"] ? new Date(_data["createdAt"].toString()) : undefined as any;
+            this.updatedAt = _data["updatedAt"] ? new Date(_data["updatedAt"].toString()) : undefined as any;
+        }
+    }
+
+    static fromJS(data: any): CatalogModelDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new CatalogModelDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["name"] = this.name;
+        data["description"] = this.description;
+        data["thumbnailUrl"] = this.thumbnailUrl;
+        data["author"] = this.author ? this.author.toJSON() : undefined as any;
+        data["license"] = this.license;
+        if (Array.isArray(this.categories)) {
+            data["categories"] = [];
+            for (let item of this.categories)
+                data["categories"].push(item);
+        }
+        if (Array.isArray(this.tags)) {
+            data["tags"] = [];
+            for (let item of this.tags)
+                data["tags"].push(item);
+        }
+        data["filesSize"] = this.filesSize;
+        data["fileCount"] = this.fileCount;
+        data["isNSFW"] = this.isNSFW;
+        data["isAIGenerated"] = this.isAIGenerated;
+        if (Array.isArray(this.files)) {
+            data["files"] = [];
+            for (let item of this.files)
+                data["files"].push(item ? item.toJSON() : undefined as any);
+        }
+        data["downloads"] = this.downloads;
+        data["likes"] = this.likes;
+        data["dislikes"] = this.dislikes;
+        data["createdAt"] = this.createdAt ? this.createdAt.toISOString() : undefined as any;
+        data["updatedAt"] = this.updatedAt ? this.updatedAt.toISOString() : undefined as any;
+        return data;
+    }
+}
+
+export interface ICatalogModelDto {
+    id?: string;
+    name?: string;
+    description?: string;
+    thumbnailUrl?: string | undefined;
+    author?: CatalogAuthorDto;
+    license?: string;
+    categories?: string[];
+    tags?: string[];
+    filesSize?: number;
+    fileCount?: number;
+    isNSFW?: boolean;
+    isAIGenerated?: boolean;
+    files?: CatalogModelFileDto[];
+    downloads?: number;
+    likes?: number;
+    dislikes?: number;
+    createdAt?: Date;
+    updatedAt?: Date;
+}
+
+export class CatalogAuthorDto implements ICatalogAuthorDto {
+    id?: string;
+    username?: string;
+    displayName?: string;
+    avatarUrl?: string | undefined;
+
+    constructor(data?: ICatalogAuthorDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.username = _data["username"];
+            this.displayName = _data["displayName"];
+            this.avatarUrl = _data["avatarUrl"];
+        }
+    }
+
+    static fromJS(data: any): CatalogAuthorDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new CatalogAuthorDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["username"] = this.username;
+        data["displayName"] = this.displayName;
+        data["avatarUrl"] = this.avatarUrl;
+        return data;
+    }
+}
+
+export interface ICatalogAuthorDto {
+    id?: string;
+    username?: string;
+    displayName?: string;
+    avatarUrl?: string | undefined;
+}
+
+export class CatalogModelFileDto implements ICatalogModelFileDto {
+    id?: string;
+    name?: string;
+    size?: number;
+    mimeType?: string;
+    isThumbnail?: boolean;
+
+    constructor(data?: ICatalogModelFileDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.name = _data["name"];
+            this.size = _data["size"];
+            this.mimeType = _data["mimeType"];
+            this.isThumbnail = _data["isThumbnail"];
+        }
+    }
+
+    static fromJS(data: any): CatalogModelFileDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new CatalogModelFileDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["name"] = this.name;
+        data["size"] = this.size;
+        data["mimeType"] = this.mimeType;
+        data["isThumbnail"] = this.isThumbnail;
+        return data;
+    }
+}
+
+export interface ICatalogModelFileDto {
+    id?: string;
+    name?: string;
+    size?: number;
+    mimeType?: string;
+    isThumbnail?: boolean;
 }
 
 export class CatalogChangesResponse implements ICatalogChangesResponse {
@@ -41496,6 +44904,9 @@ export interface ICatalogChangeDto {
 export class CatalogResponse implements ICatalogResponse {
     instanceId?: string;
     instanceName?: string;
+    instanceDescription?: string;
+    adminContact?: string;
+    baseUrl?: string;
     totalModels?: number;
     page?: number;
     pageSize?: number;
@@ -41514,6 +44925,9 @@ export class CatalogResponse implements ICatalogResponse {
         if (_data) {
             this.instanceId = _data["instanceId"];
             this.instanceName = _data["instanceName"];
+            this.instanceDescription = _data["instanceDescription"];
+            this.adminContact = _data["adminContact"];
+            this.baseUrl = _data["baseUrl"];
             this.totalModels = _data["totalModels"];
             this.page = _data["page"];
             this.pageSize = _data["pageSize"];
@@ -41536,6 +44950,9 @@ export class CatalogResponse implements ICatalogResponse {
         data = typeof data === 'object' ? data : {};
         data["instanceId"] = this.instanceId;
         data["instanceName"] = this.instanceName;
+        data["instanceDescription"] = this.instanceDescription;
+        data["adminContact"] = this.adminContact;
+        data["baseUrl"] = this.baseUrl;
         data["totalModels"] = this.totalModels;
         data["page"] = this.page;
         data["pageSize"] = this.pageSize;
@@ -41551,166 +44968,13 @@ export class CatalogResponse implements ICatalogResponse {
 export interface ICatalogResponse {
     instanceId?: string;
     instanceName?: string;
+    instanceDescription?: string;
+    adminContact?: string;
+    baseUrl?: string;
     totalModels?: number;
     page?: number;
     pageSize?: number;
     models?: CatalogModelDto[];
-}
-
-export class CatalogModelDto implements ICatalogModelDto {
-    id?: string;
-    name?: string;
-    description?: string;
-    thumbnailUrl?: string | undefined;
-    author?: CatalogAuthorDto;
-    license?: string;
-    categories?: string[];
-    tags?: string[];
-    filesSize?: number;
-    fileCount?: number;
-    downloads?: number;
-    likes?: number;
-    dislikes?: number;
-    createdAt?: Date;
-    updatedAt?: Date;
-
-    constructor(data?: ICatalogModelDto) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.id = _data["id"];
-            this.name = _data["name"];
-            this.description = _data["description"];
-            this.thumbnailUrl = _data["thumbnailUrl"];
-            this.author = _data["author"] ? CatalogAuthorDto.fromJS(_data["author"]) : undefined as any;
-            this.license = _data["license"];
-            if (Array.isArray(_data["categories"])) {
-                this.categories = [] as any;
-                for (let item of _data["categories"])
-                    this.categories!.push(item);
-            }
-            if (Array.isArray(_data["tags"])) {
-                this.tags = [] as any;
-                for (let item of _data["tags"])
-                    this.tags!.push(item);
-            }
-            this.filesSize = _data["filesSize"];
-            this.fileCount = _data["fileCount"];
-            this.downloads = _data["downloads"];
-            this.likes = _data["likes"];
-            this.dislikes = _data["dislikes"];
-            this.createdAt = _data["createdAt"] ? new Date(_data["createdAt"].toString()) : undefined as any;
-            this.updatedAt = _data["updatedAt"] ? new Date(_data["updatedAt"].toString()) : undefined as any;
-        }
-    }
-
-    static fromJS(data: any): CatalogModelDto {
-        data = typeof data === 'object' ? data : {};
-        let result = new CatalogModelDto();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["id"] = this.id;
-        data["name"] = this.name;
-        data["description"] = this.description;
-        data["thumbnailUrl"] = this.thumbnailUrl;
-        data["author"] = this.author ? this.author.toJSON() : undefined as any;
-        data["license"] = this.license;
-        if (Array.isArray(this.categories)) {
-            data["categories"] = [];
-            for (let item of this.categories)
-                data["categories"].push(item);
-        }
-        if (Array.isArray(this.tags)) {
-            data["tags"] = [];
-            for (let item of this.tags)
-                data["tags"].push(item);
-        }
-        data["filesSize"] = this.filesSize;
-        data["fileCount"] = this.fileCount;
-        data["downloads"] = this.downloads;
-        data["likes"] = this.likes;
-        data["dislikes"] = this.dislikes;
-        data["createdAt"] = this.createdAt ? this.createdAt.toISOString() : undefined as any;
-        data["updatedAt"] = this.updatedAt ? this.updatedAt.toISOString() : undefined as any;
-        return data;
-    }
-}
-
-export interface ICatalogModelDto {
-    id?: string;
-    name?: string;
-    description?: string;
-    thumbnailUrl?: string | undefined;
-    author?: CatalogAuthorDto;
-    license?: string;
-    categories?: string[];
-    tags?: string[];
-    filesSize?: number;
-    fileCount?: number;
-    downloads?: number;
-    likes?: number;
-    dislikes?: number;
-    createdAt?: Date;
-    updatedAt?: Date;
-}
-
-export class CatalogAuthorDto implements ICatalogAuthorDto {
-    id?: string;
-    username?: string;
-    displayName?: string;
-    avatarUrl?: string | undefined;
-
-    constructor(data?: ICatalogAuthorDto) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.id = _data["id"];
-            this.username = _data["username"];
-            this.displayName = _data["displayName"];
-            this.avatarUrl = _data["avatarUrl"];
-        }
-    }
-
-    static fromJS(data: any): CatalogAuthorDto {
-        data = typeof data === 'object' ? data : {};
-        let result = new CatalogAuthorDto();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["id"] = this.id;
-        data["username"] = this.username;
-        data["displayName"] = this.displayName;
-        data["avatarUrl"] = this.avatarUrl;
-        return data;
-    }
-}
-
-export interface ICatalogAuthorDto {
-    id?: string;
-    username?: string;
-    displayName?: string;
-    avatarUrl?: string | undefined;
 }
 
 export class ExchangeTokenResponse implements IExchangeTokenResponse {

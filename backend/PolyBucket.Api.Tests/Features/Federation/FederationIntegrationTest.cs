@@ -269,6 +269,21 @@ public abstract class FederationIntegrationTest : BaseIntegrationTest
                "}]}";
     }
 
+    protected static string CatalogModelJson(Guid modelId, string name, string? fileId = null, string? fileName = null)
+    {
+        var files = fileId == null
+            ? "[]"
+            : $"[{{\"id\":\"{fileId}\",\"name\":\"{fileName}\",\"size\":4,\"mimeType\":\"model/stl\",\"isThumbnail\":false}}]";
+        var fileCount = fileId == null ? 0 : 1;
+        return "{" +
+               $"\"id\":\"{modelId}\",\"name\":\"{name}\",\"description\":\"Remote\"," +
+               "\"author\":{\"id\":\"author-1\",\"username\":\"maker\"}," +
+               "\"license\":\"MIT\",\"categories\":[],\"tags\":[]," +
+               $"\"filesSize\":4,\"fileCount\":{fileCount},\"files\":{files}," +
+               "\"createdAt\":\"2026-01-01T00:00:00Z\",\"updatedAt\":\"2026-01-02T00:00:00Z\"" +
+               "}";
+    }
+
     protected static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {
         var json = await response.Content.ReadAsStringAsync();
