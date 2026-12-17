@@ -245,6 +245,118 @@ public class ModelUploadValidatorTests
         result.ShouldContain("Maximum of 1");
     }
 
+    [Fact(DisplayName = "When thumbnail.jpg contains PNG bytes, validation returns a signature error.")]
+    public async Task ValidateAsync_WhenJpgContainsPngBytes_ReturnsSignatureError()
+    {
+        // Arrange
+        _limitsProvider
+            .Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildImageAndModelSnapshot());
+
+        var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        var files = new[] { CreateFormFile("thumbnail.jpg", pngBytes, "image/jpeg"), CreateStlFile("part.stl") };
+
+        // Act
+        var result = await _validator.ValidateAsync(files, CancellationToken.None);
+
+        // Assert
+        result.ShouldNotBeNull();
+        result!.ShouldContain("thumbnail.jpg");
+        result.ShouldContain("does not match expected file signature for .jpg");
+    }
+
+    [Fact(DisplayName = "When thumbnail.jpg contains JPEG bytes, validation succeeds.")]
+    public async Task ValidateAsync_WhenJpgContainsJpegBytes_ReturnsNull()
+    {
+        // Arrange
+        _limitsProvider
+            .Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildImageAndModelSnapshot());
+
+        var jpegBytes = new byte[] { 0xFF, 0xD8, 0xFF };
+        var files = new[] { CreateFormFile("thumbnail.jpg", jpegBytes, "image/jpeg"), CreateStlFile("part.stl") };
+
+        // Act
+        var result = await _validator.ValidateAsync(files, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "When cover.png contains PNG bytes, validation succeeds.")]
+    public async Task ValidateAsync_WhenPngContainsPngBytes_ReturnsNull()
+    {
+        // Arrange
+        _limitsProvider
+            .Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildImageAndModelSnapshot());
+
+        var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        var files = new[] { CreateFormFile("cover.png", pngBytes, "image/png"), CreateStlFile("part.stl") };
+
+        // Act
+        var result = await _validator.ValidateAsync(files, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "When thumbnail.jpg contains gzip bytes, validation returns a signature error.")]
+    public async Task ValidateAsync_WhenJpgContainsGzipBytes_ReturnsSignatureError()
+    {
+        // Arrange
+        _limitsProvider
+            .Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildImageAndModelSnapshot());
+
+        var gzipBytes = new byte[] { 0x1F, 0x8B };
+        var files = new[] { CreateFormFile("thumbnail.jpg", gzipBytes, "image/jpeg"), CreateStlFile("part.stl") };
+
+        // Act
+        var result = await _validator.ValidateAsync(files, CancellationToken.None);
+
+        // Assert
+        result.ShouldNotBeNull();
+        result!.ShouldContain("thumbnail.jpg");
+        result.ShouldContain("does not match expected file signature for .jpg");
+    }
+
+    private static ModelUploadLimitsSnapshot BuildImageAndModelSnapshot()
+    {
+        return new ModelUploadLimitsSnapshot
+        {
+            SiteMaxFileSizeBytes = 100 * 1024 * 1024,
+            MaxFilesPerUpload = 10,
+            EnabledFileTypes = new[]
+            {
+                new ModelUploadFileTypeLimit
+                {
+                    Extension = ".stl",
+                    Category = "3D",
+                    MaxFileSizeBytes = 100 * 1024 * 1024
+                },
+                new ModelUploadFileTypeLimit
+                {
+                    Extension = ".jpg",
+                    Category = "Image",
+                    MaxFileSizeBytes = 100 * 1024 * 1024
+                },
+                new ModelUploadFileTypeLimit
+                {
+                    Extension = ".png",
+                    Category = "Image",
+                    MaxFileSizeBytes = 100 * 1024 * 1024
+                }
+            },
+            ExtensionCategories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                [".stl"] = "3D",
+                [".jpg"] = "Image",
+                [".png"] = "Image"
+            }
+        };
+    }
+
     private static ModelUploadLimitsSnapshot BuildSnapshot(
         int maxFiles = 5,
         long siteMaxBytes = 100 * 1024 * 1024,

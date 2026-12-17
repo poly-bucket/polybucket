@@ -4,6 +4,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PolyBucket.Api.Common.Services;
 using PolyBucket.Api.Features.Files.Domain;
 using PolyBucket.Api.Features.Models.Common;
 using PolyBucket.Database.Entities.Models;
@@ -136,7 +137,8 @@ public class DownloadModelService(
                             continue;
                         }
 
-                        await using var previewStream = await storageService.DownloadAsync(objectKey);
+                        await using var rawPreviewStream = await storageService.DownloadAsync(objectKey);
+                        await using var previewStream = await ModelStorageContentHelper.OpenStoredContentAsync(rawPreviewStream, objectKey, cancellationToken);
                         if (previewStream is not { Length: > 0 })
                         {
                             _logger.LogWarning("Preview stream is null or empty for preview: {PreviewId}", preview.Id);
@@ -144,11 +146,8 @@ public class DownloadModelService(
                             continue;
                         }
 
-                        var pFileName = $"preview_{preview.Size}_{preview.Width}x{preview.Height}.jpg";
-                        var entry = archive.CreateEntry($"previews/{pFileName}", CompressionLevel.Optimal);
-                        await using var entryStream = entry.Open();
-                        await previewStream.CopyToAsync(entryStream, cancellationToken);
-                        await entryStream.FlushAsync(cancellationToken);
+                        var entryBase = $"previews/preview_{preview.Size}_{preview.Width}x{preview.Height}";
+                        await WriteImageEntryAsync(archive, previewStream, objectKey, entryBase, cancellationToken);
                         totalFilesAdded++;
                         _logger.LogDebug("Successfully added preview {PreviewSize} ({FileSize} bytes) to archive for model {ModelId}", preview.Size, previewStream.Length, bundle.Id);
                     }
@@ -166,13 +165,11 @@ public class DownloadModelService(
                         var objectKey = ExtractObjectKey(bundle.ThumbnailUrl);
                         if (!string.IsNullOrEmpty(objectKey))
                         {
-                            await using var thumbnailStream = await storageService.DownloadAsync(objectKey);
+                            await using var rawThumbnailStream = await storageService.DownloadAsync(objectKey);
+                            await using var thumbnailStream = await ModelStorageContentHelper.OpenStoredContentAsync(rawThumbnailStream, objectKey, cancellationToken);
                             if (thumbnailStream is { Length: > 0 })
                             {
-                                var entry = archive.CreateEntry("thumbnail.jpg", CompressionLevel.Optimal);
-                                await using var entryStream = entry.Open();
-                                await thumbnailStream.CopyToAsync(entryStream, cancellationToken);
-                                await entryStream.FlushAsync(cancellationToken);
+                                await WriteImageEntryAsync(archive, thumbnailStream, objectKey, "thumbnail", cancellationToken);
                                 totalFilesAdded++;
                                 _logger.LogDebug("Successfully added thumbnail ({FileSize} bytes) to archive for model {ModelId}", thumbnailStream.Length, bundle.Id);
                             }
@@ -261,6 +258,23 @@ public class DownloadModelService(
             _logger.LogError(ex, "Critical error occurred while downloading model {ModelId}: {ErrorMessage}", id, ex.Message);
             return DownloadModelOutcome.Error500("An error occurred while downloading the model");
         }
+    }
+
+    private static async Task WriteImageEntryAsync(
+        ZipArchive archive,
+        Stream content,
+        string objectKey,
+        string entryNameWithoutExtension,
+        CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, cancellationToken);
+        var bytes = buffer.ToArray();
+        var extension = FileSignatureValidator.ResolveArchiveExtension(objectKey, bytes);
+        var entry = archive.CreateEntry(entryNameWithoutExtension + extension, CompressionLevel.Optimal);
+        await using var entryStream = entry.Open();
+        await entryStream.WriteAsync(bytes, cancellationToken);
+        await entryStream.FlushAsync(cancellationToken);
     }
 
     private async Task<(int Downloads, bool Counted)> RecordDownloadAsync(

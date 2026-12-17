@@ -60,4 +60,23 @@ describe("extractZipFile", () => {
     expect(result.success).toBe(false);
     expect(result.files).toEqual([]);
   });
+
+  it("keeps PNG bytes when the entry is named thumbnail.jpg", async () => {
+    // Arrange
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const zip = new JSZip();
+    zip.file("thumbnail.jpg", pngBytes);
+    const buffer = await zip.generateAsync({ type: "arraybuffer" });
+    const file = new File([buffer], "models.zip", { type: "application/zip" });
+
+    // Act
+    const result = await extractZipFile(file);
+
+    // Assert
+    expect(result.success).toBe(true);
+    expect(result.files).toHaveLength(1);
+    expect(result.files[0]?.name).toBe("thumbnail.jpg");
+    const extracted = new Uint8Array(await result.files[0]!.content.arrayBuffer());
+    expect(Array.from(extracted.slice(0, pngBytes.length))).toEqual(Array.from(pngBytes));
+  });
 });

@@ -32,6 +32,25 @@ namespace PolyBucket.Api.Common.Services
             { ".fbx", new[] { new byte[] { 0x4B, 0x61, 0x79, 0x64, 0x61, 0x72, 0x61 } } },
         };
 
+        private static readonly (string Extension, byte[] Signature)[] ImageHeaderSignatures = BuildImageHeaderSignatures();
+
+        public static string ResolveArchiveExtension(string storagePath, ReadOnlySpan<byte> content)
+        {
+            var keyExtension = ExtensionFromStoragePath(storagePath);
+            var detected = DetectImageExtension(content);
+            if (detected != null && SameImageType(detected, keyExtension))
+            {
+                return keyExtension;
+            }
+
+            if (detected != null)
+            {
+                return detected;
+            }
+
+            return keyExtension.Length == 0 ? ".bin" : keyExtension;
+        }
+
         public static async Task<bool> ValidateFileSignatureAsync(IFormFile file, string expectedExtension)
         {
             if (file == null || file.Length == 0)
@@ -135,6 +154,81 @@ namespace PolyBucket.Api.Common.Services
         {
             var textExtensions = new[] { ".txt", ".md", ".markdown", ".obj", ".dxf" };
             return textExtensions.Contains(extension.ToLowerInvariant());
+        }
+
+        private static (string Extension, byte[] Signature)[] BuildImageHeaderSignatures()
+        {
+            return FileSignatures
+                .Where(pair => IsImageExtension(pair.Key) && !pair.Key.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+                .SelectMany(pair => pair.Value.Select(signature => (Extension: pair.Key, Signature: signature)))
+                .OrderByDescending(pair => pair.Signature.Length)
+                .ToArray();
+        }
+
+        private static string? DetectImageExtension(ReadOnlySpan<byte> content)
+        {
+            foreach (var (extension, signature) in ImageHeaderSignatures)
+            {
+                if (content.Length >= signature.Length && content.StartsWith(signature))
+                {
+                    return extension;
+                }
+            }
+
+            return null;
+        }
+
+        private static string ExtensionFromStoragePath(string storagePath)
+        {
+            if (string.IsNullOrWhiteSpace(storagePath))
+            {
+                return string.Empty;
+            }
+
+            var path = storagePath;
+            var queryIndex = path.IndexOf('?', StringComparison.Ordinal);
+            if (queryIndex >= 0)
+            {
+                path = path[..queryIndex];
+            }
+
+            if (path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
+            {
+                path = path[..^3];
+            }
+
+            return Path.GetExtension(path).ToLowerInvariant();
+        }
+
+        private static bool IsImageExtension(string extension)
+        {
+            return extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".gif", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".webp", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool SameImageType(string detected, string keyExtension)
+        {
+            if (keyExtension.Length == 0)
+            {
+                return false;
+            }
+
+            if (detected.Equals(keyExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return IsJpegExtension(detected) && IsJpegExtension(keyExtension);
+        }
+
+        private static bool IsJpegExtension(string extension)
+        {
+            return extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
         }
     }
 }
