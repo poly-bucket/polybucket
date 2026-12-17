@@ -124,6 +124,8 @@ public class DeleteFederatedInstanceIntegrationTests : FederationIntegrationTest
             Id = shadowUserId,
             Username = "maker@peer.example.com",
             Email = "federated@test.com",
+            Salt = string.Empty,
+            PasswordHash = string.Empty,
             IsFederated = true,
             CanLogin = false,
             CreatedAt = DateTime.UtcNow
@@ -178,6 +180,8 @@ public class DeleteFederatedInstanceIntegrationTests : FederationIntegrationTest
             Id = shadowUserId,
             Username = "maker@shared.example.com",
             Email = "federated-shared@test.com",
+            Salt = string.Empty,
+            PasswordHash = string.Empty,
             IsFederated = true,
             CanLogin = false,
             CreatedAt = DateTime.UtcNow

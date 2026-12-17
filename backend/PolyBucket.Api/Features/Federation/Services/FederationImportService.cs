@@ -403,7 +403,6 @@ public class FederationImportService(
         CancellationToken cancellationToken)
     {
         var httpClient = httpClientFactory.CreateClient(FederationWellKnownClient.HttpClientName);
-        httpClient.Timeout = TimeSpan.FromSeconds(30);
         var remoteBase = baseUrl.TrimEnd('/');
 
         using var request = new HttpRequestMessage(
@@ -436,7 +435,6 @@ public class FederationImportService(
         CancellationToken cancellationToken)
     {
         var httpClient = httpClientFactory.CreateClient(FederationWellKnownClient.HttpClientName);
-        httpClient.Timeout = TimeSpan.FromMinutes(5);
         var remoteBase = baseUrl.TrimEnd('/');
 
         var copiedFiles = new List<ModelFile>();

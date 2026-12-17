@@ -87,6 +87,21 @@ describe("CollectionDetailsPage", () => {
     expect(screen.getByText("1 models")).toBeInTheDocument();
   });
 
+  it("shows the password prompt when the api signals that a password is required", async () => {
+    vi.mocked(collectionsService.getCollectionById).mockRejectedValue({
+      requiresPassword: true,
+      message: "Password required",
+    });
+
+    render(<CollectionDetailsPage />, {
+      mockAuth: { user: { id: "other-user", email: "bob@test.com", username: "bob", accessToken: "x" } },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("Enter password")).toBeInTheDocument();
+    });
+  });
+
   it("shows password prompt when getCollectionById returns 401", async () => {
     vi.mocked(collectionsService.getCollectionById).mockRejectedValue({
       response: { status: 401 },

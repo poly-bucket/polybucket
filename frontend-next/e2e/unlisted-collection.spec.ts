@@ -73,7 +73,10 @@ async function stubCollectionApi(
       await route.fulfill({
         status: getStatus,
         contentType: "application/json",
-        body: getStatus === 200 ? JSON.stringify(payload) : "",
+        body:
+          getStatus === 200
+            ? JSON.stringify(payload)
+            : JSON.stringify({ message: "Password required", requiresPassword: true }),
       });
       return;
     }
@@ -87,12 +90,9 @@ async function stubCollectionApi(
 }
 
 test.describe("Unlisted collection link", () => {
-  test.beforeEach(async ({ context }) => {
-    await applyAuthenticatedProfileSession(context);
-  });
-
-  test("owner sees the model and is not asked for the password", async ({ page }) => {
+  test("owner sees the model and is not asked for the password", async ({ context, page }) => {
     // Arrange
+    await applyAuthenticatedProfileSession(context);
     await stubProfileSettingsApi(page);
     await stubCollectionApi(page, 200, E2E_PROFILE_USER.id);
 
@@ -104,8 +104,9 @@ test.describe("Unlisted collection link", () => {
     await expect(page.getByPlaceholder("Enter password")).toHaveCount(0);
   });
 
-  test("friend is asked for the password and then sees the model", async ({ page }) => {
+  test("friend is asked for the password and then sees the model", async ({ context, page }) => {
     // Arrange
+    await applyAuthenticatedProfileSession(context, FRIEND_USER);
     await stubProfileSettingsApi(page);
     await page.addInitScript(
       ([key, user]) => {
@@ -125,6 +126,17 @@ test.describe("Unlisted collection link", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({ user: FRIEND_USER }),
+      });
+    });
+    await page.route("**/api/polybucket/api/auth/me**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ...FRIEND_USER,
+          role: "User",
+          avatar: "",
+        }),
       });
     });
     await stubCollectionApi(page, 401, E2E_PROFILE_USER.id);

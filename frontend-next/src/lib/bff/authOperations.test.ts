@@ -158,6 +158,11 @@ describe("handleRegisterBody", () => {
 describe("handleStartImpersonation", () => {
   const previousFlag = process.env.IMPERSONATION_ENABLED;
 
+  beforeEach(() => {
+    mockPost.mockReset();
+    process.env.IMPERSONATION_ENABLED = "false";
+  });
+
   afterEach(() => {
     if (previousFlag === undefined) {
       delete process.env.IMPERSONATION_ENABLED;

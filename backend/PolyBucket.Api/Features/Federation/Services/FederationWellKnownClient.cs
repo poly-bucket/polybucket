@@ -29,7 +29,6 @@ public sealed class FederationWellKnownClient(
             }
 
             var httpClient = httpClientFactory.CreateClient(HttpClientName);
-            httpClient.Timeout = TimeSpan.FromSeconds(10);
             var documentUrl = $"{publicSiteBaseUrl.TrimEnd('/')}/.well-known/polybucket";
             using var response = await httpClient.GetAsync(documentUrl, cancellationToken);
             if (!response.IsSuccessStatusCode)

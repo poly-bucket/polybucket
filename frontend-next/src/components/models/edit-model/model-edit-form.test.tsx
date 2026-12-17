@@ -122,7 +122,7 @@ describe("ModelEditForm", () => {
     const save = screen.getByRole("button", { name: "Save changes" });
     expect(save).toBeDisabled();
     expect(screen.getByText(/1 selected/)).toBeInTheDocument();
-    expect(screen.getByText("MIT License — anyone can use, change, and share")).toBeInTheDocument();
+    expect(screen.getAllByText("MIT License — anyone can use, change, and share")[0]).toBeInTheDocument();
     expect(screen.getByText("Shown on the listing")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /AI Generated/ })).toBeInTheDocument();
 

@@ -16,6 +16,8 @@ import { ChevronDown, Search } from "lucide-react";
 
 export const DASHBOARD_HREF = "/dashboard";
 
+const SEARCH_FIELD_NAME = "Search models, users, collections";
+
 const subscribeToPlatform = () => () => {};
 
 function useIsMac() {
@@ -83,6 +85,7 @@ export function NavigationBar() {
             type="button"
             variant="glass"
             onClick={() => search.setOpen(true)}
+            aria-label={SEARCH_FIELD_NAME}
             aria-haspopup="dialog"
             aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
             className="header-search hidden h-11 min-w-0 max-w-2xl flex-[2] basis-0 justify-start gap-2.5 rounded-xl px-3.5 text-sm font-normal text-white/85 hover:text-white focus-visible:text-white sm:flex"

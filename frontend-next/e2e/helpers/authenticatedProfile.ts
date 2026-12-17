@@ -61,8 +61,16 @@ export async function installUserSettingsMutationCapture(
   });
 }
 
+type E2EProfileUser = {
+  id: string;
+  email: string;
+  username: string;
+  roles: string[];
+};
+
 export async function applyAuthenticatedProfileSession(
-  context: BrowserContext
+  context: BrowserContext,
+  user: E2EProfileUser = E2E_PROFILE_USER
 ): Promise<void> {
   process.env.SESSION_SECRET = E2E_SESSION_SECRET;
   clearEncryptionKeyCacheForTests();
@@ -72,7 +80,7 @@ export async function applyAuthenticatedProfileSession(
       refreshToken: "e2e-refresh",
       accessToken: "e2e-access",
       accessExp: Date.now() + 60 * 60 * 1000,
-      roles: ["User"],
+      roles: user.roles,
     },
     3600
   );

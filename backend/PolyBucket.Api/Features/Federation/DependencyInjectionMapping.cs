@@ -20,6 +20,7 @@ public static class FederationDependencyInjectionMapping
         services.AddSingleton<Services.FederationOutboundConnector>();
         services.AddTransient<Services.FederationOutboundUrlValidationHandler>();
         services.AddHttpClient(Services.FederationWellKnownClient.HttpClientName)
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromMinutes(5))
             .ConfigurePrimaryHttpMessageHandler(provider => new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,

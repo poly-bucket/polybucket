@@ -96,8 +96,8 @@ describe("ReportsTable", () => {
 
     // Assert
     expect(await screen.findByText("Failed to resolve report")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Resolve Report" })).toBeInTheDocument();
-    expect(screen.getByText("Spam model upload")).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText("Spam model upload")).toBeInTheDocument();
   });
 
   it("hides resolve when the user cannot handle reports", async () => {

@@ -50,7 +50,8 @@ describe("FederationInstanceSection", () => {
     fireEvent.click(screen.getByLabelText("Copy invite code"));
 
     // Assert
-    expect(screen.getByLabelText("Federation invite code")).toHaveValue(expect.stringContaining("abcd"));
+    const inviteInput = screen.getByLabelText("Federation invite code");
+    expect(inviteInput).toHaveValue("abcd••••••••9876");
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("abcd1234wxyz9876");
   });
 });

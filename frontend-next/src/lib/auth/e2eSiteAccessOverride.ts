@@ -5,7 +5,10 @@ export function readE2EPublicBrowsingOverride(
   envFlag: string | undefined,
   cookieValue: string | undefined
 ): boolean | null {
-  if (envFlag !== "1") {
+  const overrideEnabled =
+    envFlag === "1" ||
+    (process.env.NODE_ENV !== "production" && envFlag !== "0");
+  if (!overrideEnabled) {
     return null;
   }
   if (cookieValue === "1") {

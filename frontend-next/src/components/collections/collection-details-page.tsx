@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Pencil, Trash2, Eye, EyeOff, Link2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCollectionDetailTabs, PluginBoundary } from "@/lib/plugins";
+import { ApiException } from "@/lib/api/client";
 import { collectionsService, type Collection } from "@/lib/services/collectionsService";
 import { resolvedImageSrcFromAvatarField } from "@/lib/avatar/minidenticon";
 import { UserAvatar } from "@/components/layout/user-avatar";
@@ -17,8 +18,18 @@ import { Button } from "@/components/primitives/button";
 import { PasswordPrompt } from "./password-prompt";
 import { DeleteCollectionDialog } from "./delete-collection-dialog";
 function readHttpStatus(err: unknown): number | undefined {
+  if (ApiException.isApiException(err)) {
+    return err.status;
+  }
   if (typeof err !== "object" || err === null) return undefined;
-  const candidate = err as { status?: unknown; response?: { status?: unknown } };
+  const candidate = err as {
+    status?: unknown;
+    response?: { status?: unknown };
+    requiresPassword?: unknown;
+  };
+  if (candidate.requiresPassword === true) {
+    return 401;
+  }
   if (typeof candidate.response?.status === "number") return candidate.response.status;
   if (typeof candidate.status === "number") return candidate.status;
   return undefined;

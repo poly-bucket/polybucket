@@ -157,6 +157,8 @@ public class DeleteFederatedInstanceRepositoryTests
             Id = Guid.NewGuid(),
             Username = username,
             Email = $"federated-{Guid.NewGuid():N}@test.com",
+            Salt = string.Empty,
+            PasswordHash = string.Empty,
             IsFederated = true,
             CanLogin = false,
             CreatedAt = DateTime.UtcNow

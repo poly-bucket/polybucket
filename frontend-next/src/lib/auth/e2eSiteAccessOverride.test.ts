@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { readE2EPublicBrowsingOverride } from "./e2eSiteAccessOverride";
 
 describe("readE2EPublicBrowsingOverride", () => {
-  it("returns null when the env flag is off", () => {
+  it("returns null when override is explicitly disabled", () => {
     // Arrange
-    const envFlag = undefined;
+    const envFlag = "0";
     const cookieValue = "1";
 
     // Act
@@ -29,6 +29,18 @@ describe("readE2EPublicBrowsingOverride", () => {
   it("returns true when the flag is on and the cookie is 1", () => {
     // Arrange
     const envFlag = "1";
+    const cookieValue = "1";
+
+    // Act
+    const result = readE2EPublicBrowsingOverride(envFlag, cookieValue);
+
+    // Assert
+    expect(result).toBe(true);
+  });
+
+  it("returns true in non-production when the cookie is 1 and the env flag is unset", () => {
+    // Arrange
+    const envFlag = undefined;
     const cookieValue = "1";
 
     // Act

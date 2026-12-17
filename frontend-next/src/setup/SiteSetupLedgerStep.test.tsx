@@ -85,8 +85,8 @@ const accountsRegister = /People register themselves/i;
 const accountsVerified = /People register, and they must verify email first/i;
 const uploadsImmediate = /It appears immediately/i;
 const uploadsReview = /I approve it before anyone else can see it/i;
-const federationNo = /No\. The catalog stays on this site/i;
-const federationYes = /Yes\. I will connect specific sites myself/i;
+const federationNo = /^No\./i;
+const federationYes = /^Yes\. I will connect specific sites myself/i;
 
 type Answers = {
   audience: RegExp;

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@/test/test-utils";
+import userEvent from "@testing-library/user-event";
+import { render, screen, waitFor } from "@/test/test-utils";
 import ModerationModelsPage from "./page";
 
 vi.mock("@/components/moderation/model-queue-tab", () => ({
@@ -31,31 +32,39 @@ describe("ModerationModelsPage", () => {
     render(<ModerationModelsPage />);
 
     // Assert
-    expect(screen.getByRole("tab", { name: "Queue 4" })).toBeInTheDocument();
+    const queueTab = screen.getByRole("tab", { name: /^Queue/ });
+    expect(queueTab).toBeInTheDocument();
+    expect(queueTab).toHaveTextContent("4");
     expect(screen.getByRole("tab", { name: "Approved" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Rejected" })).toBeInTheDocument();
     expect(screen.getByText("Model Queue Tab")).toBeInTheDocument();
   });
 
-  it("shows the approved table when Approved is selected", () => {
+  it("shows the approved table when Approved is selected", async () => {
     // Arrange
+    const user = userEvent.setup();
     render(<ModerationModelsPage />);
 
     // Act
-    fireEvent.click(screen.getByRole("tab", { name: "Approved" }));
+    await user.click(screen.getByRole("tab", { name: "Approved" }));
 
     // Assert
-    expect(screen.getByText("Approved Models List")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("Approved Models List")).toBeInTheDocument();
+    });
   });
 
-  it("shows the rejected table when Rejected is selected", () => {
+  it("shows the rejected table when Rejected is selected", async () => {
     // Arrange
+    const user = userEvent.setup();
     render(<ModerationModelsPage />);
 
     // Act
-    fireEvent.click(screen.getByRole("tab", { name: "Rejected" }));
+    await user.click(screen.getByRole("tab", { name: "Rejected" }));
 
     // Assert
-    expect(screen.getByText("Rejected Models List")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("Rejected Models List")).toBeInTheDocument();
+    });
   });
 });

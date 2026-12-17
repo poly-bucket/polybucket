@@ -3,6 +3,9 @@ import { securityResponseHeaders } from "./src/lib/security/securityHeaders";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  env: {
+    E2E_SITE_ACCESS_OVERRIDE: process.env.E2E_SITE_ACCESS_OVERRIDE ?? "",
+  },
   experimental: {
     // Default is 10MB; model uploads are proxied through /api/polybucket and can exceed that.
     proxyClientMaxBodySize: "1gb",

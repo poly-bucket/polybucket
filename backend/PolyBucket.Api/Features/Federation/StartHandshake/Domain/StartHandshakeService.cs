@@ -69,7 +69,6 @@ public class StartHandshakeService(
         }
 
         var httpClient = httpClientFactory.CreateClient(FederationWellKnownClient.HttpClientName);
-        httpClient.Timeout = TimeSpan.FromSeconds(30);
 
         var initiateBody = new InitiateHandshakeRequest
         {

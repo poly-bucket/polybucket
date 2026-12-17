@@ -273,7 +273,6 @@ public class FederationCatalogSyncService(
         CancellationToken cancellationToken)
     {
         var httpClient = httpClientFactory.CreateClient(FederationWellKnownClient.HttpClientName);
-        httpClient.Timeout = TimeSpan.FromSeconds(30);
         var remoteBase = baseUrl.TrimEnd('/');
         var sinceParameter = Uri.EscapeDataString(since.ToUniversalTime().ToString("O"));
 
@@ -341,7 +340,6 @@ public class FederationCatalogSyncService(
         DateTime? since = null)
     {
         var httpClient = httpClientFactory.CreateClient(FederationWellKnownClient.HttpClientName);
-        httpClient.Timeout = TimeSpan.FromSeconds(30);
         var remoteBase = baseUrl.TrimEnd('/');
         var results = new List<CatalogModelDto>();
         var sinceParameter = since.HasValue
