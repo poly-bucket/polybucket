@@ -181,5 +181,6 @@ export function buildModelConfigurationCommand(
     requireUploadModeration: flags.requireUploadModeration,
     requireModeratorApproval: flags.requireModeratorApproval,
     autoApproveVerifiedUsers: flags.autoApproveVerifiedUsers,
+    collectionsDisabledMode: existing.collectionsDisabledMode ?? "ReadOnly",
   });
 }

@@ -610,7 +610,7 @@ export async function getPresetThemes(): Promise<
 }
 
 export async function activatePresetTheme(themeId: number): Promise<void> {
-  const result = await client().setActiveTheme_SetActiveTheme(themeId);
+  const result = await client().setActiveTheme_SetActiveTheme(String(themeId));
   if (!result.success) {
     throw new Error(result.message ?? "Failed to activate theme");
   }

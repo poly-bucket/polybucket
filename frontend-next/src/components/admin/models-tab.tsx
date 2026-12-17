@@ -116,6 +116,9 @@ function ConfigurationTab() {
     try {
       const cmd = new UpdateModelConfigurationSettingsCommand({
         ...modelConfig,
+        commentsDisabledMode: modelConfig.commentsDisabledMode ?? "ReadOnly",
+        collectionsDisabledMode:
+          modelConfig.collectionsDisabledMode ?? "ReadOnly",
       });
       await updateModelConfigurationSettings(cmd);
       setConfigDirty(false);

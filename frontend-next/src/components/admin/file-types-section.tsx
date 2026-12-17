@@ -100,10 +100,10 @@ type EditFormState = {
   isDefault: boolean;
 };
 
-function maxPerUploadFromForm(form: EditFormState): number | null {
-  if (!form.limitFilesOfType) return null;
+function maxPerUploadFromForm(form: EditFormState): number | undefined {
+  if (!form.limitFilesOfType) return undefined;
   const parsed = parseInt(form.maxPerUpload, 10);
-  return Number.isNaN(parsed) ? null : parsed;
+  return Number.isNaN(parsed) ? undefined : parsed;
 }
 
 function boolBadge(value?: boolean) {
@@ -329,7 +329,7 @@ export function FileTypesSection() {
       new SetFileTypeUploadLimitsCommand({
         applyToAll: scope === "all",
         ids,
-        maxPerUpload,
+        maxPerUpload: maxPerUpload ?? undefined,
       })
     );
     if (scope === "selected") setSelectedIds(new Set());
