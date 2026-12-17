@@ -5,12 +5,19 @@ import { clearEncryptionKeyCacheForTests } from "../../src/lib/bff/sessionKey";
 
 const E2E_SESSION_SECRET = "development-session-secret-min-32-chars!!";
 
+export type E2EProfileUser = {
+  id: string;
+  email: string;
+  username: string;
+  roles: readonly string[];
+};
+
 export const E2E_PROFILE_USER = {
   id: "11111111-1111-1111-1111-111111111111",
   email: "e2e-avatar@test.com",
   username: "e2eavatar",
   roles: ["User"],
-} as const;
+} as const satisfies E2EProfileUser;
 
 const USER_SETTINGS_ROUTE = "**/api/polybucket/api/users/settings**";
 
@@ -61,13 +68,6 @@ export async function installUserSettingsMutationCapture(
   });
 }
 
-type E2EProfileUser = {
-  id: string;
-  email: string;
-  username: string;
-  roles: string[];
-};
-
 export async function applyAuthenticatedProfileSession(
   context: BrowserContext,
   user: E2EProfileUser = E2E_PROFILE_USER
@@ -80,7 +80,7 @@ export async function applyAuthenticatedProfileSession(
       refreshToken: "e2e-refresh",
       accessToken: "e2e-access",
       accessExp: Date.now() + 60 * 60 * 1000,
-      roles: user.roles,
+      roles: [...user.roles],
     },
     3600
   );
