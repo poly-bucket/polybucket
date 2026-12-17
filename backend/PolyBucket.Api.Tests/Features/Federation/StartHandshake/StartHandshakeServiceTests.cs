@@ -152,6 +152,7 @@ public class StartHandshakeServiceTests
             repository,
             identity.Object,
             wellKnown.Object,
+            new FederationRemoteUrlPolicy(),
             tokenService,
             httpClientFactory);
 

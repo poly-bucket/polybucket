@@ -49,7 +49,8 @@ public sealed class SiteModelFeaturePolicy(
 
     public async Task<ModelCreationQuotaOutcome> ValidateModelCreationQuotaAsync(
         Guid authorId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool includePerUserLimit = true)
     {
         var snapshot = await GetSnapshotAsync(cancellationToken);
 
@@ -64,7 +65,7 @@ public sealed class SiteModelFeaturePolicy(
             }
         }
 
-        if (snapshot.MaxModelsPerUser > 0)
+        if (includePerUserLimit && snapshot.MaxModelsPerUser > 0)
         {
             var userCount = await _context.Models
                 .AsNoTracking()

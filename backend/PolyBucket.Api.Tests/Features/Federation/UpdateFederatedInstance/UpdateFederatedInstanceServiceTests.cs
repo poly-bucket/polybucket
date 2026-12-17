@@ -17,7 +17,7 @@ public class UpdateFederatedInstanceServiceTests
     {
         // Arrange
         var repository = Repository(null);
-        var service = new UpdateFederatedInstanceService(repository.Object, Accessor(Guid.NewGuid()));
+        var service = new UpdateFederatedInstanceService(repository.Object, Accessor(Guid.NewGuid()), new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
 
         // Act
         var result = await service.UpdateFederatedInstanceAsync(Guid.NewGuid(), new UpdateFederatedInstanceRequest { Name = "Next" });
@@ -33,7 +33,7 @@ public class UpdateFederatedInstanceServiceTests
         // Arrange
         var existing = Instance();
         var repository = Repository(existing);
-        var service = new UpdateFederatedInstanceService(repository.Object, Accessor(Guid.NewGuid()));
+        var service = new UpdateFederatedInstanceService(repository.Object, Accessor(Guid.NewGuid()), new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
 
         // Act
         var result = await service.UpdateFederatedInstanceAsync(existing.Id, new UpdateFederatedInstanceRequest { BaseUrl = "peer.example.com" });
@@ -48,7 +48,7 @@ public class UpdateFederatedInstanceServiceTests
     {
         // Arrange
         var existing = Instance();
-        var service = new UpdateFederatedInstanceService(Repository(existing).Object, Accessor(Guid.NewGuid()));
+        var service = new UpdateFederatedInstanceService(Repository(existing).Object, Accessor(Guid.NewGuid()), new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
 
         // Act
         var result = await service.UpdateFederatedInstanceAsync(existing.Id, new UpdateFederatedInstanceRequest { SyncMode = "Nope" });
@@ -63,7 +63,7 @@ public class UpdateFederatedInstanceServiceTests
     {
         // Arrange
         var existing = Instance();
-        var service = new UpdateFederatedInstanceService(Repository(existing).Object, Accessor(Guid.NewGuid()));
+        var service = new UpdateFederatedInstanceService(Repository(existing).Object, Accessor(Guid.NewGuid()), new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
 
         // Act
         var result = await service.UpdateFederatedInstanceAsync(existing.Id, new UpdateFederatedInstanceRequest { SyncInterval = "Hourly" });
@@ -80,7 +80,7 @@ public class UpdateFederatedInstanceServiceTests
         var existing = Instance();
         existing.SyncInterval = SyncInterval.Daily;
         var repository = Repository(existing);
-        var service = new UpdateFederatedInstanceService(repository.Object, Accessor(Guid.NewGuid()));
+        var service = new UpdateFederatedInstanceService(repository.Object, Accessor(Guid.NewGuid()), new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
 
         // Act
         var result = await service.UpdateFederatedInstanceAsync(existing.Id, new UpdateFederatedInstanceRequest { SyncInterval = " " });
@@ -97,7 +97,7 @@ public class UpdateFederatedInstanceServiceTests
         var existing = Instance();
         existing.Description = "Keep me";
         existing.BaseUrl = "https://peer.example.com";
-        var service = new UpdateFederatedInstanceService(Repository(existing).Object, Accessor(Guid.NewGuid()));
+        var service = new UpdateFederatedInstanceService(Repository(existing).Object, Accessor(Guid.NewGuid()), new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
 
         // Act
         var result = await service.UpdateFederatedInstanceAsync(existing.Id, new UpdateFederatedInstanceRequest { Name = "Renamed" });
@@ -118,7 +118,7 @@ public class UpdateFederatedInstanceServiceTests
         var repository = Repository(existing);
         var accessor = new Mock<IHttpContextAccessor>();
         accessor.Setup(a => a.HttpContext).Returns((HttpContext?)null);
-        var service = new UpdateFederatedInstanceService(repository.Object, accessor.Object);
+        var service = new UpdateFederatedInstanceService(repository.Object, accessor.Object, new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
 
         // Act
         var result = await service.UpdateFederatedInstanceAsync(existing.Id, new UpdateFederatedInstanceRequest { Name = "Renamed" });
@@ -135,7 +135,7 @@ public class UpdateFederatedInstanceServiceTests
         var existing = Instance();
         existing.SyncMode = SyncMode.Manual;
         existing.NextSyncAt = null;
-        var service = new UpdateFederatedInstanceService(Repository(existing).Object, Accessor(Guid.NewGuid()));
+        var service = new UpdateFederatedInstanceService(Repository(existing).Object, Accessor(Guid.NewGuid()), new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
 
         // Act
         var result = await service.UpdateFederatedInstanceAsync(existing.Id, new UpdateFederatedInstanceRequest { SyncMode = "Automatic" });
@@ -153,7 +153,7 @@ public class UpdateFederatedInstanceServiceTests
         var existing = Instance();
         existing.SyncMode = SyncMode.Automatic;
         existing.NextSyncAt = DateTime.UtcNow.AddDays(1);
-        var service = new UpdateFederatedInstanceService(Repository(existing).Object, Accessor(Guid.NewGuid()));
+        var service = new UpdateFederatedInstanceService(Repository(existing).Object, Accessor(Guid.NewGuid()), new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
 
         // Act
         var result = await service.UpdateFederatedInstanceAsync(existing.Id, new UpdateFederatedInstanceRequest { SyncMode = "Manual" });

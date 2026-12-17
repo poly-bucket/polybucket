@@ -16,7 +16,10 @@ public interface ISiteModelFeaturePolicy
 
     Task<bool> CanWriteCollectionsAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default);
 
-    Task<ModelCreationQuotaOutcome> ValidateModelCreationQuotaAsync(Guid authorId, CancellationToken cancellationToken = default);
+    Task<ModelCreationQuotaOutcome> ValidateModelCreationQuotaAsync(
+        Guid authorId,
+        CancellationToken cancellationToken = default,
+        bool includePerUserLimit = true);
 
     void Invalidate();
 }

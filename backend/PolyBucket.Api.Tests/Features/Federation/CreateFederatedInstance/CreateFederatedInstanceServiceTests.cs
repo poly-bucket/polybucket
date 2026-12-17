@@ -95,7 +95,7 @@ public class CreateFederatedInstanceServiceTests
         repository = new Mock<ICreateFederatedInstanceRepository>();
         repository.Setup(r => r.AddAsync(It.IsAny<FederatedInstance>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((FederatedInstance instance, CancellationToken _) => instance);
-        return new CreateFederatedInstanceService(repository.Object);
+        return new CreateFederatedInstanceService(repository.Object, new PolyBucket.Api.Features.Federation.Services.FederationRemoteUrlPolicy());
     }
 
     private static CreateFederatedInstanceCommand Command(string name, string baseUrl, Guid? userId, bool? isEnabled = true) =>

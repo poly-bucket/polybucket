@@ -5,6 +5,7 @@ import { getPolybucketApiUrl } from "./env";
 const ALLOWED_PEER_POST_PATHS = new Map<string, string>([
   ["federation/handshake/initiate", "federation/handshake/initiate"],
   ["federation/handshake/exchange-token", "federation/handshake/exchange-token"],
+  ["federation/token/renew", "federation/token/renew"],
 ]);
 
 const ALLOWED_PEER_GET_PATHS = new Map<string, string>([

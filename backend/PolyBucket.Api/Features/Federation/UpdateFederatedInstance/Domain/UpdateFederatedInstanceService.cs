@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.Federation.Services;
 using PolyBucket.Api.Features.Federation.UpdateFederatedInstance.Http;
 using PolyBucket.Api.Features.Federation.UpdateFederatedInstance.Repository;
 
@@ -16,7 +17,8 @@ public interface IUpdateFederatedInstanceService
 
 public class UpdateFederatedInstanceService(
     IUpdateFederatedInstanceRepository repository,
-    IHttpContextAccessor httpContextAccessor) : IUpdateFederatedInstanceService
+    IHttpContextAccessor httpContextAccessor,
+    FederationRemoteUrlPolicy urlPolicy) : IUpdateFederatedInstanceService
 {
     public async Task<ActionResult<UpdateFederatedInstanceResponse>> UpdateFederatedInstanceAsync(
         Guid id,
@@ -36,9 +38,14 @@ public class UpdateFederatedInstanceService(
 
         if (!string.IsNullOrWhiteSpace(request.BaseUrl))
         {
-            if (!Uri.TryCreate(request.BaseUrl, UriKind.Absolute, out _))
+            if (!Uri.TryCreate(request.BaseUrl, UriKind.Absolute, out var baseUri))
             {
                 return new BadRequestObjectResult("Invalid base URL format");
+            }
+
+            if (!urlPolicy.IsAllowed(baseUri))
+            {
+                return new BadRequestObjectResult("Instance base URL is not allowed");
             }
 
             existing.BaseUrl = request.BaseUrl.TrimEnd('/');

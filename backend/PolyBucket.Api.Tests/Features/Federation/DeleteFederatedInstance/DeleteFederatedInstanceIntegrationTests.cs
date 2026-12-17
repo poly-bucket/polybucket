@@ -1,5 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using PolyBucket.Database.Entities.Federation;
+using PolyBucket.Database.Entities.Models;
 using Shouldly;
 
 namespace PolyBucket.Api.Tests.Features.Federation.DeleteFederatedInstance;
@@ -104,5 +106,58 @@ public class DeleteFederatedInstanceIntegrationTests : FederationIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         DbContext.ChangeTracker.Clear();
         (await DbContext.FederatedInstances.AnyAsync(item => item.Id == instance.Id)).ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "When the instance imported local copies, DELETE removes those models and orphan shadow accounts.")]
+    public async Task Delete_WithImportedModels_RemovesLocalCopiesAndShadowUser()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await EnableFederationAsync();
+        var instance = await SeedInstanceAsync();
+        var shadowUserId = Guid.NewGuid();
+        var localModelId = Guid.NewGuid();
+        var remoteModelId = Guid.NewGuid();
+
+        DbContext.Users.Add(new User
+        {
+            Id = shadowUserId,
+            Username = "maker@peer.example.com",
+            Email = "federated@test.com",
+            IsFederated = true,
+            CanLogin = false,
+            CreatedAt = DateTime.UtcNow
+        });
+        DbContext.Models.Add(new Model
+        {
+            Id = localModelId,
+            Name = "Imported",
+            IsFederated = true,
+            IsPublic = true,
+            AuthorId = shadowUserId,
+            RemoteInstanceId = instance.Id.ToString(),
+            RemoteModelId = remoteModelId.ToString(),
+            CreatedAt = DateTime.UtcNow
+        });
+        DbContext.FederatedModels.Add(new FederatedModel
+        {
+            Id = Guid.NewGuid(),
+            FederatedInstanceId = instance.Id,
+            Direction = FederationDirection.Incoming,
+            RemoteModelId = remoteModelId,
+            LocalModelId = localModelId,
+            SyncStatus = ModelSyncStatus.Synced
+        });
+        await DbContext.SaveChangesAsync();
+        using var client = await AdminClient("delete-models@test.com");
+
+        // Act
+        var response = await client.DeleteAsync($"/api/federation/instances/{instance.Id}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        DbContext.ChangeTracker.Clear();
+        (await DbContext.Models.AnyAsync(m => m.Id == localModelId)).ShouldBeFalse();
+        (await DbContext.Users.AnyAsync(u => u.Id == shadowUserId)).ShouldBeFalse();
     }
 }

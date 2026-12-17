@@ -11,7 +11,9 @@ public interface IFederationWellKnownClient
 
 public sealed record WellKnownFetchResult(bool IsValid, string? ErrorMessage);
 
-public sealed class FederationWellKnownClient(IHttpClientFactory httpClientFactory) : IFederationWellKnownClient
+public sealed class FederationWellKnownClient(
+    IHttpClientFactory httpClientFactory,
+    FederationRemoteUrlPolicy urlPolicy) : IFederationWellKnownClient
 {
     public const string HttpClientName = "federation-outbound";
 
@@ -21,6 +23,11 @@ public sealed class FederationWellKnownClient(IHttpClientFactory httpClientFacto
     {
         try
         {
+            if (!Uri.TryCreate(publicSiteBaseUrl, UriKind.Absolute, out var siteUri) || !urlPolicy.IsAllowed(siteUri))
+            {
+                return new WellKnownFetchResult(false, "URL is not allowed");
+            }
+
             var httpClient = httpClientFactory.CreateClient(HttpClientName);
             httpClient.Timeout = TimeSpan.FromSeconds(10);
             var documentUrl = $"{publicSiteBaseUrl.TrimEnd('/')}/.well-known/polybucket";

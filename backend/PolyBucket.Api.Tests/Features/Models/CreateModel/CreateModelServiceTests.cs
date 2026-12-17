@@ -47,7 +47,7 @@ namespace PolyBucket.Api.Tests.Features.Models.CreateModel
             _mockUploadPolicy = new Mock<ISiteModelUploadPolicy>();
             _mockFeaturePolicy = new Mock<ISiteModelFeaturePolicy>();
             _mockFeaturePolicy
-                .Setup(p => p.ValidateModelCreationQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .Setup(p => p.ValidateModelCreationQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>(), It.IsAny<bool>()))
                 .ReturnsAsync(ModelCreationQuotaOutcome.Allowed);
             _mockAnonymousAuthor = new Mock<IAnonymousUploadAuthorProvider>();
             _mockCompressionPolicy = new Mock<ISiteUploadCompressionPolicy>();

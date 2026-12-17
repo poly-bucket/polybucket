@@ -96,7 +96,7 @@ public class FederationWellKnownClientTests
     {
         var handler = new StubHandler(status, body, mediaType);
         var httpClient = new HttpClient(handler);
-        return new FederationWellKnownClient(new SingleClientFactory(httpClient));
+        return new FederationWellKnownClient(new SingleClientFactory(httpClient), new FederationRemoteUrlPolicy());
     }
 
     private sealed class SingleClientFactory(HttpClient client) : IHttpClientFactory

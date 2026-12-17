@@ -14,7 +14,9 @@ using Moq;
 using PolyBucket.Api.Features.Federation.GetCatalog.Http;
 using PolyBucket.Api.Features.Federation.Repository;
 using PolyBucket.Api.Features.Federation.Services;
+using PolyBucket.Api.Features.ModelModeration.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
+using PolyBucket.Database.Entities.Models;
 using PolyBucket.Database.Entities.Federation;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Storage;
@@ -110,6 +112,257 @@ public class FederationImportServiceTests
         reloadedStaged.HasLocalCache.ShouldBeTrue();
         reloadedStaged.CachedFileSize.ShouldBe(20);
         reloadedStaged.SyncError.ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "Import attaches peer categories and tags to the local model.")]
+    public async Task ImportFromCatalogModel_WithCategoriesAndTags_LinksMetadata()
+    {
+        // Arrange
+        var tokenService = CreateTokenService(LocalSecret);
+        var encryptedPeerToken = await tokenService.EncryptTokenAsync("peer-jwt");
+        var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        using var context = new PolyBucketDbContext(options);
+        var instance = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer B",
+            BaseUrl = "https://peer-b.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = encryptedPeerToken
+        };
+        var remoteModelId = Guid.NewGuid();
+        var staged = new FederatedModel
+        {
+            Id = Guid.NewGuid(),
+            FederatedInstanceId = instance.Id,
+            Direction = FederationDirection.Incoming,
+            RemoteModelId = remoteModelId,
+            RemoteModelName = "Gear",
+            SyncStatus = ModelSyncStatus.Pending
+        };
+        context.FederatedInstances.Add(instance);
+        context.Categories.Add(new Category { Id = Guid.NewGuid(), Name = "Tools" });
+        await context.SaveChangesAsync();
+        context.FederatedModels.Add(staged);
+        await context.SaveChangesAsync();
+
+        var fileId = Guid.NewGuid().ToString();
+        var catalogModel = new CatalogModelDto
+        {
+            Id = remoteModelId.ToString(),
+            Name = "Gear",
+            Author = new CatalogAuthorDto { Id = "author-1", Username = "maker" },
+            Categories = ["Tools", "Gadgets"],
+            Tags = ["gear", "printable"],
+            Files =
+            [
+                new CatalogModelFileDto { Id = fileId, Name = "gear.stl", Size = 4, MimeType = "model/stl" }
+            ]
+        };
+        var handler = new FileDownloadStubHandler(new Dictionary<string, byte[]>
+        {
+            [$"/federation/catalog/models/{remoteModelId}/files/{fileId}"] = Encoding.UTF8.GetBytes("mesh")
+        });
+        var storage = new Mock<IStorageService>();
+        storage.Setup(s => s.UploadAsync(It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string key, Stream _, string _, CancellationToken _) => key);
+        var service = CreateImportService(context, tokenService, storage.Object, handler);
+
+        // Act
+        var model = await service.ImportFromCatalogModelAsync(instance, staged, catalogModel, Guid.Empty);
+
+        // Assert
+        model.Categories.Select(c => c.Name).OrderBy(n => n).ShouldBe(["Gadgets", "Tools"]);
+        model.Tags.Select(t => t.Name).OrderBy(n => n).ShouldBe(["gear", "printable"]);
+        (await context.Categories.CountAsync(c => c.Name == "Tools")).ShouldBe(1);
+    }
+
+    [Fact(DisplayName = "Import applies moderation so a review-required site keeps the copy non-public.")]
+    public async Task ImportFromCatalogModel_WithModerationReview_KeepsModelNonPublic()
+    {
+        // Arrange
+        var tokenService = CreateTokenService(LocalSecret);
+        var encryptedPeerToken = await tokenService.EncryptTokenAsync("peer-jwt");
+        var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        using var context = new PolyBucketDbContext(options);
+        var instance = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer B",
+            BaseUrl = "https://peer-b.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = encryptedPeerToken
+        };
+        var remoteModelId = Guid.NewGuid();
+        var staged = new FederatedModel
+        {
+            Id = Guid.NewGuid(),
+            FederatedInstanceId = instance.Id,
+            Direction = FederationDirection.Incoming,
+            RemoteModelId = remoteModelId,
+            RemoteModelName = "Gear",
+            SyncStatus = ModelSyncStatus.Pending
+        };
+        context.FederatedInstances.Add(instance);
+        context.FederatedModels.Add(staged);
+        await context.SaveChangesAsync();
+
+        var fileId = Guid.NewGuid().ToString();
+        var catalogModel = new CatalogModelDto
+        {
+            Id = remoteModelId.ToString(),
+            Name = "Gear",
+            Author = new CatalogAuthorDto { Id = "author-1", Username = "maker" },
+            Files =
+            [
+                new CatalogModelFileDto { Id = fileId, Name = "gear.stl", Size = 4, MimeType = "model/stl" }
+            ]
+        };
+        var handler = new FileDownloadStubHandler(new Dictionary<string, byte[]>
+        {
+            [$"/federation/catalog/models/{remoteModelId}/files/{fileId}"] = Encoding.UTF8.GetBytes("mesh")
+        });
+        var storage = new Mock<IStorageService>();
+        storage.Setup(s => s.UploadAsync(It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string key, Stream _, string _, CancellationToken _) => key);
+
+        var moderation = new Mock<IModelModerationEnqueueService>();
+        moderation.Setup(m => m.ApplyModerationStateForNewModelAsync(It.IsAny<Model>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns((Model model, Guid _, CancellationToken _) =>
+            {
+                model.IsPublic = false;
+                return Task.CompletedTask;
+            });
+
+        var service = CreateImportService(context, tokenService, storage.Object, handler, moderation.Object);
+
+        // Act
+        var model = await service.ImportFromCatalogModelAsync(instance, staged, catalogModel, Guid.Empty);
+
+        // Assert
+        model.IsPublic.ShouldBeFalse();
+        moderation.Verify(m => m.ApplyModerationStateForNewModelAsync(It.IsAny<Model>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact(DisplayName = "Import validates model creation quota without the per-user limit.")]
+    public async Task ImportFromCatalogModel_UsesSiteQuotaOnly()
+    {
+        // Arrange
+        var tokenService = CreateTokenService(LocalSecret);
+        var encryptedPeerToken = await tokenService.EncryptTokenAsync("peer-jwt");
+        var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        using var context = new PolyBucketDbContext(options);
+        var instance = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer B",
+            BaseUrl = "https://peer-b.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = encryptedPeerToken
+        };
+        var remoteModelId = Guid.NewGuid();
+        var staged = new FederatedModel
+        {
+            Id = Guid.NewGuid(),
+            FederatedInstanceId = instance.Id,
+            Direction = FederationDirection.Incoming,
+            RemoteModelId = remoteModelId,
+            RemoteModelName = "Gear",
+            SyncStatus = ModelSyncStatus.Pending
+        };
+        context.FederatedInstances.Add(instance);
+        context.FederatedModels.Add(staged);
+        await context.SaveChangesAsync();
+
+        var fileId = Guid.NewGuid().ToString();
+        var catalogModel = new CatalogModelDto
+        {
+            Id = remoteModelId.ToString(),
+            Name = "Gear",
+            Author = new CatalogAuthorDto { Id = "author-1", Username = "maker" },
+            Files =
+            [
+                new CatalogModelFileDto { Id = fileId, Name = "gear.stl", Size = 4, MimeType = "model/stl" }
+            ]
+        };
+        var handler = new FileDownloadStubHandler(new Dictionary<string, byte[]>
+        {
+            [$"/federation/catalog/models/{remoteModelId}/files/{fileId}"] = Encoding.UTF8.GetBytes("mesh")
+        });
+        var storage = new Mock<IStorageService>();
+        storage.Setup(s => s.UploadAsync(It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string key, Stream _, string _, CancellationToken _) => key);
+
+        var featurePolicy = CreateAllowedFeaturePolicy();
+        var service = CreateImportService(context, tokenService, storage.Object, handler, featurePolicy: featurePolicy.Object);
+
+        // Act
+        await service.ImportFromCatalogModelAsync(instance, staged, catalogModel, Guid.Empty);
+
+        // Assert
+        featurePolicy.Verify(p => p.ValidateModelCreationQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>(), false), Times.Once);
+    }
+
+    [Fact(DisplayName = "Import throws when the site-wide model limit is reached.")]
+    public async Task ImportFromCatalogModel_SiteLimitReached_Throws()
+    {
+        // Arrange
+        var tokenService = CreateTokenService(LocalSecret);
+        var encryptedPeerToken = await tokenService.EncryptTokenAsync("peer-jwt");
+        var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        using var context = new PolyBucketDbContext(options);
+        var instance = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer B",
+            BaseUrl = "https://peer-b.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = encryptedPeerToken
+        };
+        var remoteModelId = Guid.NewGuid();
+        var staged = new FederatedModel
+        {
+            Id = Guid.NewGuid(),
+            FederatedInstanceId = instance.Id,
+            Direction = FederationDirection.Incoming,
+            RemoteModelId = remoteModelId,
+            RemoteModelName = "Gear",
+            SyncStatus = ModelSyncStatus.Pending
+        };
+        context.FederatedInstances.Add(instance);
+        context.FederatedModels.Add(staged);
+        await context.SaveChangesAsync();
+
+        var catalogModel = new CatalogModelDto
+        {
+            Id = remoteModelId.ToString(),
+            Name = "Gear",
+            Author = new CatalogAuthorDto { Id = "author-1", Username = "maker" },
+            Files = []
+        };
+        var featurePolicy = new Mock<ISiteModelFeaturePolicy>();
+        featurePolicy.Setup(p => p.ValidateModelCreationQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>(), false))
+            .ReturnsAsync(ModelCreationQuotaOutcome.SiteLimit());
+        var service = CreateImportService(context, tokenService, new Mock<IStorageService>().Object, new NotFoundHandler(), featurePolicy: featurePolicy.Object);
+
+        // Act
+        var error = await Should.ThrowAsync<InvalidOperationException>(() =>
+            service.ImportFromCatalogModelAsync(instance, staged, catalogModel, Guid.Empty));
+
+        // Assert
+        error.Message.ShouldContain("site-wide");
     }
 
     [Fact(DisplayName = "Import deletes already-uploaded storage keys and records SyncError when a subsequent file upload fails.")]
@@ -349,9 +602,7 @@ public class FederationImportServiceTests
         var httpContextAccessor = new Mock<IHttpContextAccessor>();
         httpContextAccessor.Setup(a => a.HttpContext).Returns((HttpContext?)null);
 
-        var featurePolicy = new Mock<ISiteModelFeaturePolicy>();
-        featurePolicy.Setup(p => p.ValidateModelCreationQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ModelCreationQuotaOutcome.Allowed);
+        var featurePolicy = CreateAllowedFeaturePolicy();
 
         var advancedPolicy = new Mock<ISiteModelAdvancedPolicy>();
         advancedPolicy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
@@ -360,6 +611,8 @@ public class FederationImportServiceTests
         var compressionPolicy = new Mock<ISiteUploadCompressionPolicy>();
         compressionPolicy.Setup(p => p.ShouldCompressAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
+
+        var moderation = new Mock<IModelModerationEnqueueService>();
 
         var service = new FederationImportService(
             repository.Object,
@@ -370,7 +623,8 @@ public class FederationImportServiceTests
             new Mock<IStorageService>().Object,
             featurePolicy.Object,
             advancedPolicy.Object,
-            compressionPolicy.Object);
+            compressionPolicy.Object,
+            moderation.Object);
 
         return (service, context, repository);
     }
@@ -394,15 +648,15 @@ public class FederationImportServiceTests
         PolyBucketDbContext context,
         IFederationTokenService tokenService,
         IStorageService storageService,
-        HttpMessageHandler handler)
+        HttpMessageHandler handler,
+        IModelModerationEnqueueService? moderationEnqueueService = null,
+        ISiteModelFeaturePolicy? featurePolicy = null)
     {
         var federationRepo = new Mock<IFederationRepository>();
         var httpContextAccessor = new Mock<IHttpContextAccessor>();
         httpContextAccessor.Setup(a => a.HttpContext).Returns((HttpContext?)null);
 
-        var featurePolicy = new Mock<ISiteModelFeaturePolicy>();
-        featurePolicy.Setup(p => p.ValidateModelCreationQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ModelCreationQuotaOutcome.Allowed);
+        var featurePolicyMock = featurePolicy ?? CreateAllowedFeaturePolicy().Object;
 
         var advancedPolicy = new Mock<ISiteModelAdvancedPolicy>();
         advancedPolicy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
@@ -412,6 +666,8 @@ public class FederationImportServiceTests
         compressionPolicy.Setup(p => p.ShouldCompressAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
+        var moderation = moderationEnqueueService ?? new Mock<IModelModerationEnqueueService>().Object;
+
         return new FederationImportService(
             federationRepo.Object,
             context,
@@ -419,9 +675,18 @@ public class FederationImportServiceTests
             new SingleClientFactory(new HttpClient(handler)),
             tokenService,
             storageService,
-            featurePolicy.Object,
+            featurePolicyMock,
             advancedPolicy.Object,
-            compressionPolicy.Object);
+            compressionPolicy.Object,
+            moderation);
+    }
+
+    private static Mock<ISiteModelFeaturePolicy> CreateAllowedFeaturePolicy()
+    {
+        var featurePolicy = new Mock<ISiteModelFeaturePolicy>();
+        featurePolicy.Setup(p => p.ValidateModelCreationQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>(), It.IsAny<bool>()))
+            .ReturnsAsync(ModelCreationQuotaOutcome.Allowed);
+        return featurePolicy;
     }
 
     private static FederationTokenService CreateTokenService(string secret)

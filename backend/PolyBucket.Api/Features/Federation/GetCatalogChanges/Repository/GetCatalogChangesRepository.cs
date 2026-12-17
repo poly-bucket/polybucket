@@ -8,7 +8,7 @@ public class GetCatalogChangesRepository(PolyBucketDbContext context) : IGetCata
     public async Task<CatalogChangesResponse> GetChangesAsync(DateTime since, CancellationToken cancellationToken = default)
     {
         var newModels = await context.Models
-            .Where(m => !m.IsFederated && m.IsPublic && m.CreatedAt > since)
+            .Where(m => !m.IsFederated && m.IsPublic && m.DeletedAt == null && m.CreatedAt > since)
             .Select(m => new CatalogChangeDto
             {
                 Id = m.Id.ToString(),
@@ -18,7 +18,7 @@ public class GetCatalogChangesRepository(PolyBucketDbContext context) : IGetCata
             .ToListAsync(cancellationToken);
 
         var updatedModels = await context.Models
-            .Where(m => !m.IsFederated && m.IsPublic && m.UpdatedAt.HasValue && m.UpdatedAt > since)
+            .Where(m => !m.IsFederated && m.IsPublic && m.DeletedAt == null && m.UpdatedAt.HasValue && m.UpdatedAt > since && m.CreatedAt <= since)
             .Select(m => new CatalogChangeDto
             {
                 Id = m.Id.ToString(),
@@ -27,12 +27,26 @@ public class GetCatalogChangesRepository(PolyBucketDbContext context) : IGetCata
             })
             .ToListAsync(cancellationToken);
 
-        var allChanges = newModels.Concat(updatedModels).OrderBy(c => c.UpdatedAt).ToList();
+        var deletedModels = await context.Models
+            .Where(m => !m.IsFederated && m.IsPublic && m.DeletedAt != null && m.DeletedAt > since)
+            .Select(m => new CatalogChangeDto
+            {
+                Id = m.Id.ToString(),
+                Action = "deleted",
+                UpdatedAt = m.DeletedAt!.Value
+            })
+            .ToListAsync(cancellationToken);
+
+        var allChanges = newModels
+            .Concat(updatedModels)
+            .Concat(deletedModels)
+            .OrderBy(c => c.UpdatedAt)
+            .ToList();
         return new CatalogChangesResponse
         {
             NewModels = newModels.Count,
             UpdatedModels = updatedModels.Count,
-            DeletedModels = 0,
+            DeletedModels = deletedModels.Count,
             Models = allChanges
         };
     }

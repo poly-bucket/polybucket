@@ -105,4 +105,77 @@ public class GetCatalogChangesServiceTests
         response.NewModels.ShouldBe(1);
         response.Models.Count.ShouldBe(1);
     }
+
+    [Fact(DisplayName = "GetChanges returns created, updated, and deleted public local models.")]
+    public async Task GetChanges_ReturnsCreatedUpdatedAndDeleted()
+    {
+        // Arrange
+        var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        using var context = new PolyBucketDbContext(options);
+        var since = DateTime.UtcNow.AddHours(-2);
+        var authorId = Guid.NewGuid();
+        context.Users.Add(new User
+        {
+            Id = authorId,
+            Username = "bob",
+            Email = "bob@example.com",
+            PasswordHash = "x",
+            Salt = "x"
+        });
+
+        var createdId = Guid.NewGuid();
+        var updatedId = Guid.NewGuid();
+        var deletedId = Guid.NewGuid();
+        context.Models.AddRange(
+            new Model
+            {
+                Id = createdId,
+                Name = "Created",
+                AuthorId = authorId,
+                IsPublic = true,
+                IsFederated = false,
+                CreatedAt = DateTime.UtcNow.AddHours(-1)
+            },
+            new Model
+            {
+                Id = updatedId,
+                Name = "Updated",
+                AuthorId = authorId,
+                IsPublic = true,
+                IsFederated = false,
+                CreatedAt = DateTime.UtcNow.AddDays(-2),
+                UpdatedAt = DateTime.UtcNow.AddHours(-1)
+            },
+            new Model
+            {
+                Id = deletedId,
+                Name = "Deleted",
+                AuthorId = authorId,
+                IsPublic = true,
+                IsFederated = false,
+                CreatedAt = DateTime.UtcNow.AddDays(-2),
+                DeletedAt = DateTime.UtcNow.AddHours(-1)
+            });
+        await context.SaveChangesAsync();
+
+        var repository = new GetCatalogChangesRepository(context);
+        var validator = new Mock<IFederationPeerTokenValidator>();
+        validator.Setup(v => v.ValidateAuthorizationHeaderAsync("Bearer valid-jwt", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new FederatedInstance { Id = Guid.NewGuid(), Status = FederationStatus.Active, IsEnabled = true });
+        var service = new GetCatalogChangesService(repository, validator.Object);
+
+        // Act
+        var result = await service.GetChangesAsync(since, "Bearer valid-jwt");
+
+        // Assert
+        var ok = result.Result.ShouldBeOfType<OkObjectResult>();
+        var response = ok.Value.ShouldBeOfType<CatalogChangesResponse>();
+        response.NewModels.ShouldBe(1);
+        response.UpdatedModels.ShouldBe(1);
+        response.DeletedModels.ShouldBe(1);
+        response.Models.Count.ShouldBe(3);
+        response.Models.ShouldContain(c => c.Id == deletedId.ToString() && c.Action == "deleted");
+    }
 }

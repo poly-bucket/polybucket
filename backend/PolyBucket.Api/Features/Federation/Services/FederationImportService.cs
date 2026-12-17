@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using PolyBucket.Api.Features.Federation.GetCatalog.Http;
 using PolyBucket.Api.Features.Federation.Repository;
 using PolyBucket.Api.Features.Files.Domain;
+using PolyBucket.Api.Features.ModelModeration.Domain;
 using PolyBucket.Api.Features.Models.Common;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Database.Entities.Federation;
@@ -26,7 +27,8 @@ public class FederationImportService(
     IStorageService storageService,
     ISiteModelFeaturePolicy featurePolicy,
     ISiteModelAdvancedPolicy advancedPolicy,
-    ISiteUploadCompressionPolicy compressionPolicy) : IFederationImportService
+    ISiteUploadCompressionPolicy compressionPolicy,
+    IModelModerationEnqueueService moderationEnqueueService) : IFederationImportService
 {
     private const int CatalogPageSize = 50;
     private const int MaxCatalogPages = 1000;
@@ -160,7 +162,10 @@ public class FederationImportService(
             actorUserId,
             cancellationToken);
 
-        var quotaOutcome = await featurePolicy.ValidateModelCreationQuotaAsync(localAuthor.Id, cancellationToken);
+        var quotaOutcome = await featurePolicy.ValidateModelCreationQuotaAsync(
+            localAuthor.Id,
+            cancellationToken,
+            includePerUserLimit: false);
         if (quotaOutcome.Kind != ModelCreationQuotaKind.Allowed)
         {
             throw new InvalidOperationException(quotaOutcome.Message ?? "Model import is not allowed.");
@@ -214,6 +219,8 @@ public class FederationImportService(
                 Files = copiedFiles
             };
 
+            await SyncModelMetadataFromCatalogAsync(localModel, catalogModel, cancellationToken);
+
             context.Models.Add(localModel);
             stagedModel.LocalModelId = localModel.Id;
             stagedModel.HasLocalCache = copiedFiles.Count > 0;
@@ -224,6 +231,8 @@ public class FederationImportService(
             stagedModel.UpdatedAt = now;
             stagedModel.UpdatedById = actorUserId;
 
+            await context.SaveChangesAsync(cancellationToken);
+            await moderationEnqueueService.ApplyModerationStateForNewModelAsync(localModel, localAuthor.Id, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
             return localModel;
         }
@@ -307,6 +316,8 @@ public class FederationImportService(
             localModel.LastFederationSync = now;
             localModel.UpdatedAt = now;
             localModel.UpdatedById = actorUserId;
+
+            await SyncModelMetadataFromCatalogAsync(localModel, catalogModel, cancellationToken);
 
             stagedModel.HasLocalCache = copiedFiles.Count > 0;
             stagedModel.CachedFileSize = totalStoredBytes;
@@ -477,11 +488,8 @@ public class FederationImportService(
             }
             else
             {
-                using var buffer = new MemoryStream();
-                await remoteStream.CopyToAsync(buffer, cancellationToken);
-                buffer.Position = 0;
-                storedSize = buffer.Length;
-                await storageService.UploadAsync(objectKey, buffer, contentType, cancellationToken);
+                storedSize = response.Content.Headers.ContentLength ?? remoteFile.Size;
+                await storageService.UploadAsync(objectKey, remoteStream, contentType, cancellationToken);
                 storedPath = objectKey;
             }
 
@@ -587,6 +595,42 @@ public class FederationImportService(
         await context.SaveChangesAsync(cancellationToken);
 
         return federatedUser;
+    }
+
+    private async Task SyncModelMetadataFromCatalogAsync(
+        Model model,
+        CatalogModelDto catalogModel,
+        CancellationToken cancellationToken)
+    {
+        model.Categories.Clear();
+        foreach (var categoryName in catalogModel.Categories.Where(c => !string.IsNullOrWhiteSpace(c)))
+        {
+            var trimmed = categoryName.Trim();
+            var existingCategory = await context.Categories
+                .FirstOrDefaultAsync(c => c.Name == trimmed, cancellationToken);
+            if (existingCategory == null)
+            {
+                existingCategory = new Category { Name = trimmed };
+                context.Categories.Add(existingCategory);
+            }
+
+            model.Categories.Add(existingCategory);
+        }
+
+        model.Tags.Clear();
+        foreach (var tagName in catalogModel.Tags.Where(t => !string.IsNullOrWhiteSpace(t)))
+        {
+            var trimmed = tagName.Trim();
+            var existingTag = await context.Tags
+                .FirstOrDefaultAsync(t => t.Name == trimmed, cancellationToken);
+            if (existingTag == null)
+            {
+                existingTag = new Tag { Name = trimmed };
+                context.Tags.Add(existingTag);
+            }
+
+            model.Tags.Add(existingTag);
+        }
     }
 
     private static bool IsImageFile(string fileName)

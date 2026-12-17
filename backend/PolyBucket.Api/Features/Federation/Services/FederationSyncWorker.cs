@@ -54,8 +54,18 @@ public class FederationSyncWorker(
         }
 
         var dbContext = scope.ServiceProvider.GetRequiredService<PolyBucketDbContext>();
+        var tokenRenewalService = scope.ServiceProvider.GetRequiredService<IFederationTokenRenewalService>();
         var syncService = scope.ServiceProvider.GetRequiredService<IFederationCatalogSyncService>();
         var now = DateTime.UtcNow;
+
+        try
+        {
+            await tokenRenewalService.RenewDueTokensAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Federation token renewal pass failed");
+        }
 
         var dueInstanceIds = await dbContext.FederatedInstances
             .AsNoTracking()

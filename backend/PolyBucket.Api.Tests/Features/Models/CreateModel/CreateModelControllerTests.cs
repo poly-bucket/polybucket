@@ -52,7 +52,7 @@ public class CreateModelControllerTests
                 It.IsAny<IFormFile[]>()))
             .Returns((string?)null);
         _uploadPolicy.Setup(p => p.GetDefaultModelPrivacyAsync(It.IsAny<CancellationToken>())).ReturnsAsync(PrivacySettings.Public);
-        _featurePolicy.Setup(p => p.ValidateModelCreationQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        _featurePolicy.Setup(p => p.ValidateModelCreationQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>(), It.IsAny<bool>()))
             .ReturnsAsync(ModelCreationQuotaOutcome.Allowed);
         _compression.Setup(p => p.ShouldCompressAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
         _storage.Setup(s => s.UploadAsync(It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))

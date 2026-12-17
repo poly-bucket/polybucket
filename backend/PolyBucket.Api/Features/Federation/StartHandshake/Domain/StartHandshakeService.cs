@@ -20,6 +20,7 @@ public class StartHandshakeService(
     IStartHandshakeRepository repository,
     IFederationInstanceIdentity instanceIdentity,
     IFederationWellKnownClient wellKnownClient,
+    FederationRemoteUrlPolicy urlPolicy,
     IFederationTokenService tokenService,
     IHttpClientFactory httpClientFactory) : IStartHandshakeService
 {
@@ -41,6 +42,11 @@ public class StartHandshakeService(
             remoteUri.Scheme != Uri.UriSchemeHttps)
         {
             return new BadRequestObjectResult("Remote URL must be a valid HTTPS URL");
+        }
+
+        if (!urlPolicy.IsAllowed(remoteUri))
+        {
+            return new BadRequestObjectResult("Remote URL is not allowed");
         }
 
         var remoteBase = request.RemoteUrl.TrimEnd('/');

@@ -1,9 +1,12 @@
 using PolyBucket.Api.Features.Federation.CreateFederatedInstance.Http;
 using PolyBucket.Api.Features.Federation.CreateFederatedInstance.Repository;
+using PolyBucket.Api.Features.Federation.Services;
 
 namespace PolyBucket.Api.Features.Federation.CreateFederatedInstance.Domain;
 
-public class CreateFederatedInstanceService(ICreateFederatedInstanceRepository repository) : ICreateFederatedInstanceService
+public class CreateFederatedInstanceService(
+    ICreateFederatedInstanceRepository repository,
+    FederationRemoteUrlPolicy urlPolicy) : ICreateFederatedInstanceService
 {
     public async Task<CreateFederatedInstanceResult> CreateAsync(CreateFederatedInstanceCommand command, CancellationToken cancellationToken = default)
     {
@@ -12,8 +15,10 @@ public class CreateFederatedInstanceService(ICreateFederatedInstanceRepository r
             return new CreateFederatedInstanceResult { Outcome = CreateFederatedInstanceOutcome.ValidationError, ErrorMessage = "Instance name is required" };
         if (string.IsNullOrWhiteSpace(request.BaseUrl))
             return new CreateFederatedInstanceResult { Outcome = CreateFederatedInstanceOutcome.ValidationError, ErrorMessage = "Instance base URL is required" };
-        if (!Uri.TryCreate(request.BaseUrl, UriKind.Absolute, out _))
+        if (!Uri.TryCreate(request.BaseUrl, UriKind.Absolute, out var baseUri))
             return new CreateFederatedInstanceResult { Outcome = CreateFederatedInstanceOutcome.ValidationError, ErrorMessage = "Invalid base URL format" };
+        if (!urlPolicy.IsAllowed(baseUri))
+            return new CreateFederatedInstanceResult { Outcome = CreateFederatedInstanceOutcome.ValidationError, ErrorMessage = "Instance base URL is not allowed" };
         if (command.UserId == null || command.UserId == Guid.Empty)
             return new CreateFederatedInstanceResult { Outcome = CreateFederatedInstanceOutcome.Unauthorized, ErrorMessage = "User is not authenticated" };
 

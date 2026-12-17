@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Moq;
 using PolyBucket.Api.Features.Federation.GetCatalog.Http;
 using PolyBucket.Api.Features.Federation.Services;
+using PolyBucket.Api.Features.ModelModeration.Domain;
 using PolyBucket.Api.Features.Federation.SyncFederatedInstance.Domain;
 using PolyBucket.Api.Features.Federation.SyncFederatedInstance.Http;
 using PolyBucket.Api.Features.Federation.SyncFederatedInstance.Repository;
@@ -94,6 +95,7 @@ public class FederationCatalogSyncServiceTests
             tokenService,
             importService.Object,
             advancedPolicy.Object,
+            CreatePassthroughModeration().Object,
             new SingleClientFactory(new HttpClient(handler)));
 
         // Act
@@ -239,6 +241,7 @@ public class FederationCatalogSyncServiceTests
             tokenService,
             importService.Object,
             advancedPolicy.Object,
+            CreatePassthroughModeration().Object,
             new SingleClientFactory(new HttpClient(handler)));
 
         // Act
@@ -261,6 +264,153 @@ public class FederationCatalogSyncServiceTests
         deletedLocal.IsPublic.ShouldBeFalse();
     }
 
+    [Fact(DisplayName = "Sync makes a previously hidden local copy public again when the peer lists it with the same metadata hash.")]
+    public async Task Sync_SameHashReturn_RestoresLocalCopyVisibility()
+    {
+        // Arrange
+        var tokenService = CreateTokenService(LocalSecret);
+        var encryptedPeerToken = await tokenService.EncryptTokenAsync("peer-jwt");
+        var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        using var context = new PolyBucketDbContext(options);
+
+        var instance = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer B",
+            BaseUrl = "https://peer-b.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = encryptedPeerToken,
+            AutoImportNewModels = false
+        };
+        context.FederatedInstances.Add(instance);
+
+        var remoteId = Guid.NewGuid();
+        var localModelId = Guid.NewGuid();
+        var catalogItem = new CatalogModelDto
+        {
+            Id = remoteId.ToString(),
+            Name = "Returned Gear",
+            Description = "Same",
+            Author = new CatalogAuthorDto { Id = "u1", Username = "alice" },
+            UpdatedAt = DateTime.UtcNow
+        };
+        var metadataHash = FederationCatalogSyncService.ComputeMetadataHash(catalogItem);
+
+        context.Models.Add(new Model { Id = localModelId, Name = "Returned Gear", IsFederated = true, IsPublic = false, AuthorId = Guid.NewGuid() });
+        context.FederatedModels.Add(new FederatedModel
+        {
+            Id = Guid.NewGuid(),
+            FederatedInstanceId = instance.Id,
+            Direction = FederationDirection.Incoming,
+            RemoteModelId = remoteId,
+            LocalModelId = localModelId,
+            MetadataHash = metadataHash,
+            SyncStatus = ModelSyncStatus.Deleted,
+            IsVisible = false
+        });
+        await context.SaveChangesAsync();
+
+        var handler = new PagedCatalogStubHandler(new Dictionary<int, CatalogResponse>
+        {
+            [1] = new() { TotalModels = 1, Page = 1, PageSize = 50, Models = [catalogItem] }
+        });
+
+        var importService = new Mock<IFederationImportService>();
+        var advancedPolicy = new Mock<ISiteModelAdvancedPolicy>();
+        advancedPolicy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SiteModelAdvancedPolicySnapshot.FailClosed with { EnableModelImport = true });
+
+        var service = new FederationCatalogSyncService(
+            new SyncFederatedInstanceRepository(context),
+            tokenService,
+            importService.Object,
+            advancedPolicy.Object,
+            CreatePassthroughModeration().Object,
+            new SingleClientFactory(new HttpClient(handler)));
+
+        // Act
+        await service.SyncInstanceAsync(instance.Id, Guid.Empty);
+
+        // Assert
+        var staged = await context.FederatedModels.SingleAsync(m => m.RemoteModelId == remoteId);
+        staged.SyncStatus.ShouldBe(ModelSyncStatus.Synced);
+        staged.IsVisible.ShouldBeTrue();
+        var local = await context.Models.SingleAsync(m => m.Id == localModelId);
+        local.IsPublic.ShouldBeTrue();
+        importService.Verify(
+            i => i.RefreshImportedModelAsync(It.IsAny<FederatedInstance>(), It.IsAny<FederatedModel>(), It.IsAny<CatalogModelDto>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    private static Mock<IModelModerationEnqueueService> CreatePassthroughModeration()
+    {
+        var moderation = new Mock<IModelModerationEnqueueService>();
+        moderation.Setup(m => m.ApplyModerationStateForPublicVisibilityChangeAsync(
+                It.IsAny<Model>(),
+                It.IsAny<Guid>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((Model model, Guid _, CancellationToken _) =>
+            {
+                model.IsPublic = true;
+                return Task.CompletedTask;
+            });
+        return moderation;
+    }
+
+    [Fact(DisplayName = "Second sync requests catalog changes since LastSyncAt, and a changes failure falls back to full catalog pull.")]
+    public async Task Sync_SubsequentRun_UsesChangesFeedWithFallback()
+    {
+        // Arrange
+        var tokenService = CreateTokenService(LocalSecret);
+        var encryptedPeerToken = await tokenService.EncryptTokenAsync("peer-jwt");
+        var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        using var context = new PolyBucketDbContext(options);
+
+        var previousSync = DateTime.UtcNow.AddDays(-1);
+        var instance = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Peer B",
+            BaseUrl = "https://peer-b.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = encryptedPeerToken,
+            LastSyncAt = previousSync,
+            AutoImportNewModels = false
+        };
+        context.FederatedInstances.Add(instance);
+        await context.SaveChangesAsync();
+
+        var handler = new ChangesThenCatalogHandler(previousSync);
+        var importService = new Mock<IFederationImportService>();
+        var advancedPolicy = new Mock<ISiteModelAdvancedPolicy>();
+        advancedPolicy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SiteModelAdvancedPolicySnapshot.FailClosed with { EnableModelImport = true });
+
+        var service = new FederationCatalogSyncService(
+            new SyncFederatedInstanceRepository(context),
+            tokenService,
+            importService.Object,
+            advancedPolicy.Object,
+            CreatePassthroughModeration().Object,
+            new SingleClientFactory(new HttpClient(handler)));
+
+        // Act
+        var result = await service.SyncInstanceAsync(instance.Id, Guid.Empty);
+
+        // Assert
+        var ok = result.Result.ShouldBeOfType<OkObjectResult>();
+        var body = ok.Value.ShouldBeOfType<SyncFederatedInstanceResponse>();
+        body.DiscoveredCount.ShouldBe(1);
+        handler.ChangesRequestCount.ShouldBe(1);
+        handler.CatalogRequestCount.ShouldBeGreaterThan(0);
+    }
+
     private static FederationTokenService CreateTokenService(string secret)
     {
         var config = new ConfigurationBuilder()
@@ -278,6 +428,56 @@ public class FederationCatalogSyncServiceTests
         {
             name.ShouldBe(FederationWellKnownClient.HttpClientName);
             return client;
+        }
+    }
+
+    private sealed class ChangesThenCatalogHandler(DateTime since) : HttpMessageHandler
+    {
+        public int ChangesRequestCount { get; private set; }
+        public int CatalogRequestCount { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.Contains("/catalog/changes", StringComparison.Ordinal))
+            {
+                ChangesRequestCount++;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new CatalogChangesResponse
+                    {
+                        DeletedModels = 0,
+                        Models = new List<CatalogChangeDto>()
+                    })
+                });
+            }
+
+            if (path.Contains("/federation/catalog", StringComparison.Ordinal))
+            {
+                CatalogRequestCount++;
+                var remoteId = Guid.NewGuid();
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new CatalogResponse
+                    {
+                        TotalModels = 1,
+                        Page = 1,
+                        PageSize = 50,
+                        Models = new List<CatalogModelDto>
+                        {
+                            new()
+                            {
+                                Id = remoteId.ToString(),
+                                Name = "Since Model",
+                                Author = new CatalogAuthorDto { Id = "u1", Username = "alice" },
+                                UpdatedAt = since.AddHours(1)
+                            }
+                        }
+                    })
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
         }
     }
 

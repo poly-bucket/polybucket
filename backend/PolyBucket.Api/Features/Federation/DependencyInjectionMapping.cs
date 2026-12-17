@@ -13,12 +13,16 @@ public static class FederationDependencyInjectionMapping
         services.AddScoped<Services.IFederationInstanceIdentity, Services.FederationInstanceIdentityService>();
         services.AddTransient<Services.IFederationWellKnownClient, Services.FederationWellKnownClient>();
         services.AddHostedService<Services.FederationSyncWorker>();
+        services.AddScoped<Services.IFederationTokenRenewalService, Services.FederationTokenRenewalService>();
+        services.AddSingleton<Services.FederationRemoteUrlPolicy>();
+        services.AddTransient<Services.FederationOutboundUrlValidationHandler>();
         services.AddHttpClient(Services.FederationWellKnownClient.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
             {
                 AllowAutoRedirect = false,
                 UseCookies = false
-            });
+            })
+            .AddHttpMessageHandler<Services.FederationOutboundUrlValidationHandler>();
 
         Register<CreateFederatedInstance.Domain.ICreateFederatedInstanceService, CreateFederatedInstance.Domain.CreateFederatedInstanceService,
             CreateFederatedInstance.Repository.ICreateFederatedInstanceRepository, CreateFederatedInstance.Repository.CreateFederatedInstanceRepository>(services);
@@ -44,6 +48,7 @@ public static class FederationDependencyInjectionMapping
             InitiateHandshake.Repository.IInitiateHandshakeRepository, InitiateHandshake.Repository.InitiateHandshakeRepository>(services);
         Register<ExchangeToken.Domain.IExchangeTokenService, ExchangeToken.Domain.ExchangeTokenService,
             ExchangeToken.Repository.IExchangeTokenRepository, ExchangeToken.Repository.ExchangeTokenRepository>(services);
+        services.AddScoped<RenewPeerToken.Domain.IRenewPeerTokenService, RenewPeerToken.Domain.RenewPeerTokenService>();
         Register<GetFederationIdentity.Domain.IGetFederationIdentityService, GetFederationIdentity.Domain.GetFederationIdentityService,
             GetFederationIdentity.Repository.IGetFederationIdentityRepository, GetFederationIdentity.Repository.GetFederationIdentityRepository>(services);
         Register<RegenerateFederationInviteCode.Domain.IRegenerateFederationInviteCodeService, RegenerateFederationInviteCode.Domain.RegenerateFederationInviteCodeService,

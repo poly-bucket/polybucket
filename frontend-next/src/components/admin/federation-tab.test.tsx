@@ -170,6 +170,104 @@ describe("FederationTab", () => {
     });
   });
 
+  it("shows Sync then Import guidance in the staged catalog empty state", async () => {
+    // Arrange
+    mockGetFederatedInstances.mockResolvedValue([peer]);
+    mockGetStagedFederatedModels.mockResolvedValue([]);
+    render(<FederationTab />);
+
+    // Act
+    await screen.findByRole("tab", { name: "Catalog" }).then((tab) => tab.click());
+
+    // Assert
+    expect(
+      await screen.findByText(
+        "Run Sync on the peer instance, then use Import to create library copies for Recent Models."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("links imported staged rows to the local model page", async () => {
+    // Arrange
+    mockGetFederatedInstances.mockResolvedValue([peer]);
+    mockGetStagedFederatedModels.mockResolvedValue([
+      {
+        id: "staged-2",
+        federatedInstanceId: "inst-1",
+        remoteModelId: "remote-2",
+        localModelId: "model-local-42",
+        remoteModelName: "Imported Widget",
+        remoteAuthorName: "Ada",
+        remoteFileSize: 512,
+        syncStatus: "Synced",
+        isVisible: true,
+        hasLocalCache: true,
+      },
+    ]);
+    render(<FederationTab />);
+
+    // Act
+    await screen.findByRole("tab", { name: "Catalog" }).then((tab) => tab.click());
+
+    // Assert
+    const link = await screen.findByRole("link", { name: "Imported Widget" });
+    expect(link).toHaveAttribute("href", "/models/model-local-42");
+  });
+
+  it("ignores a second Import all click while the first batch is running", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    let resolveImport: (value: unknown) => void = () => {};
+    mockGetFederatedInstances.mockResolvedValue([peer]);
+    mockGetStagedFederatedModels.mockResolvedValue([
+      {
+        id: "staged-a",
+        federatedInstanceId: "inst-1",
+        remoteModelId: "remote-a",
+        localModelId: null,
+        remoteModelName: "A",
+        remoteAuthorName: "Ada",
+        remoteFileSize: 100,
+        syncStatus: "Staged",
+        isVisible: true,
+        hasLocalCache: false,
+      },
+      {
+        id: "staged-b",
+        federatedInstanceId: "inst-1",
+        remoteModelId: "remote-b",
+        localModelId: null,
+        remoteModelName: "B",
+        remoteAuthorName: "Ada",
+        remoteFileSize: 200,
+        syncStatus: "Staged",
+        isVisible: true,
+        hasLocalCache: false,
+      },
+    ]);
+    mockImportFederatedModel.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveImport = resolve;
+        })
+    );
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
+    const importAll = await screen.findByRole("button", { name: "Import all" });
+    await waitFor(() => expect(importAll).toBeEnabled());
+
+    // Act
+    await user.click(importAll);
+    const importingAll = await screen.findByRole("button", { name: "Importing..." });
+    fireEvent.click(importingAll);
+
+    // Assert
+    expect(mockImportFederatedModel).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveImport({});
+    });
+  });
+
   it("runs a health check once during the cooldown", async () => {
     // Arrange
     const user = userEvent.setup();

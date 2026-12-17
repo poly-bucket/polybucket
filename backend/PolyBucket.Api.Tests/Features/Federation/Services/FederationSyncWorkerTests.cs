@@ -102,10 +102,12 @@ public class FederationSyncWorkerTests
         policy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SiteFederationPolicySnapshot(Guid.NewGuid(), true, "Local", "", "", "code"));
 
+        var renewalService = new Mock<IFederationTokenRenewalService>();
         var services = new ServiceCollection();
         services.AddScoped(_ => new PolyBucketDbContext(options));
         services.AddScoped(_ => syncService.Object);
         services.AddScoped(_ => policy.Object);
+        services.AddScoped(_ => renewalService.Object);
         using var provider = services.BuildServiceProvider();
 
         var worker = new FederationSyncWorker(
@@ -117,6 +119,7 @@ public class FederationSyncWorkerTests
 
         // Assert
         completed.ShouldBe(1);
+        renewalService.Verify(r => r.RenewDueTokensAsync(It.IsAny<CancellationToken>()), Times.Once);
         syncedIds.ShouldBe([succeedingDueId]);
         syncService.Verify(s => s.SyncInstanceAsync(futureDueId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         syncService.Verify(s => s.SyncInstanceAsync(manualId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -140,10 +143,12 @@ public class FederationSyncWorkerTests
         policy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SiteFederationPolicySnapshot(Guid.NewGuid(), false, "Local", "", "", ""));
 
+        var renewalService = new Mock<IFederationTokenRenewalService>();
         var services = new ServiceCollection();
         services.AddScoped(_ => new PolyBucketDbContext(options));
         services.AddScoped(_ => syncService.Object);
         services.AddScoped(_ => policy.Object);
+        services.AddScoped(_ => renewalService.Object);
         using var provider = services.BuildServiceProvider();
 
         var worker = new FederationSyncWorker(
@@ -155,6 +160,7 @@ public class FederationSyncWorkerTests
 
         // Assert
         completed.ShouldBe(0);
+        renewalService.Verify(r => r.RenewDueTokensAsync(It.IsAny<CancellationToken>()), Times.Never);
         syncService.Verify(
             s => s.SyncInstanceAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
             Times.Never);

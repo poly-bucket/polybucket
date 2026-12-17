@@ -660,6 +660,8 @@ function StagedCatalogTab({
   const [loading, setLoading] = useState(false);
   const [importingId, setImportingId] = useState<string | null>(null);
   const importingIdRef = useRef<string | null>(null);
+  const [importingAll, setImportingAll] = useState(false);
+  const importingAllRef = useRef(false);
 
   const list = instances ?? [];
   const activeInstanceId = selectedInstanceId || list[0]?.id || "";
@@ -685,9 +687,39 @@ function StagedCatalogTab({
     void loadCatalog(activeInstanceId);
   }, [activeInstanceId, loadCatalog]);
 
+  const handleImportAll = async () => {
+    if (!activeInstanceId || importingAllRef.current) return;
+    const pending = models.filter(
+      (item) =>
+        !item.localModelId &&
+        item.syncStatus.toLowerCase() !== "deleted" &&
+        item.remoteModelId
+    );
+    if (pending.length === 0) return;
+
+    importingAllRef.current = true;
+    setImportingAll(true);
+    try {
+      for (const item of pending) {
+        await importFederatedModel({
+          instanceId: activeInstanceId,
+          remoteModelId: item.remoteModelId!,
+        });
+      }
+      toast.success(`Imported ${pending.length} staged model${pending.length === 1 ? "" : "s"}`);
+      await loadCatalog(activeInstanceId);
+    } catch {
+      toast.error("Import all failed for one or more staged models");
+      await loadCatalog(activeInstanceId);
+    } finally {
+      importingAllRef.current = false;
+      setImportingAll(false);
+    }
+  };
+
   const handleImport = async (item: StagedFederatedModelItem) => {
     if (!activeInstanceId || !item.remoteModelId) return;
-    if (importingIdRef.current === item.id) return;
+    if (importingIdRef.current === item.id || importingAllRef.current) return;
     importingIdRef.current = item.id;
     setImportingId(item.id);
     try {
@@ -709,7 +741,7 @@ function StagedCatalogTab({
     <AdminSection
       icon={Package}
       title="Staged Remote Catalog"
-      description="Inspect remote models discovered during sync and import them locally"
+      description="Sync stores staged rows here. Import creates library copies that appear on Recent Models."
       actions={
         <div className="flex items-center gap-2">
           {list.length > 0 && (
@@ -734,6 +766,24 @@ function StagedCatalogTab({
           <Button
             variant="outline"
             size="sm"
+            onClick={() => void handleImportAll()}
+            disabled={
+              !activeInstanceId ||
+              loading ||
+              importingAll ||
+              models.every(
+                (item) =>
+                  item.localModelId ||
+                  item.syncStatus.toLowerCase() === "deleted"
+              )
+            }
+          >
+            <Download className="size-4" />
+            {importingAll ? "Importing..." : "Import all"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => void loadCatalog(activeInstanceId)}
             disabled={!activeInstanceId || loading}
           >
@@ -751,7 +801,7 @@ function StagedCatalogTab({
           <AdminEmptyState
             icon={Package}
             title="No peer instance selected"
-            description="Connect an active instance and run a sync to stage remote models."
+            description="Connect a peer, run Sync on the instance, then Import to add models to Recent Models."
           />
         </div>
       ) : models.length === 0 ? (
@@ -759,7 +809,7 @@ function StagedCatalogTab({
           <AdminEmptyState
             icon={Package}
             title="No staged models yet"
-            description="Run Sync on the peer instance to populate its catalog."
+            description="Run Sync on the peer instance, then use Import to create library copies for Recent Models."
           />
         </div>
       ) : (
@@ -785,7 +835,18 @@ function StagedCatalogTab({
                 return (
                   <tr key={item.id} className={adminTableRowClass}>
                     <td className={`${adminTableCellClass} font-medium text-white`}>
-                      <div>{item.remoteModelName}</div>
+                      <div>
+                        {isImported && item.localModelId ? (
+                          <a
+                            href={`/models/${item.localModelId}`}
+                            className="text-sky-300 hover:text-sky-200 hover:underline"
+                          >
+                            {item.remoteModelName}
+                          </a>
+                        ) : (
+                          item.remoteModelName
+                        )}
+                      </div>
                       {item.syncError && (
                         <div className="text-xs text-red-400">
                           {item.syncError}
@@ -822,7 +883,7 @@ function StagedCatalogTab({
                           variant="outline"
                           size="sm"
                           onClick={() => void handleImport(item)}
-                          disabled={!federationEnabled || isImporting}
+                          disabled={!federationEnabled || isImporting || importingAll}
                         >
                           <Download className="size-4" />
                           {isImporting ? "Importing..." : "Import"}

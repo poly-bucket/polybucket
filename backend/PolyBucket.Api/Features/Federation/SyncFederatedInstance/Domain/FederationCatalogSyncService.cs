@@ -10,6 +10,7 @@ using PolyBucket.Api.Features.Federation.GetCatalog.Http;
 using PolyBucket.Api.Features.Federation.Services;
 using PolyBucket.Api.Features.Federation.SyncFederatedInstance.Http;
 using PolyBucket.Api.Features.Federation.SyncFederatedInstance.Repository;
+using PolyBucket.Api.Features.ModelModeration.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Database.Entities.Federation;
 
@@ -28,6 +29,7 @@ public class FederationCatalogSyncService(
     IFederationTokenService tokenService,
     IFederationImportService importService,
     ISiteModelAdvancedPolicy advancedPolicy,
+    IModelModerationEnqueueService moderationEnqueueService,
     IHttpClientFactory httpClientFactory) : IFederationCatalogSyncService
 {
     private const int DefaultPageSize = 50;
@@ -75,7 +77,33 @@ public class FederationCatalogSyncService(
                 return new UnprocessableEntityObjectResult("Could not decrypt remote federation token");
             }
 
-            var catalogModels = await FetchAllCatalogModelsAsync(instance.BaseUrl, bearerToken, cancellationToken);
+            var syncSince = instance.LastSyncAt;
+            var usedIncrementalSync = false;
+            HashSet<Guid> incrementalDeletedRemoteIds = new();
+            List<CatalogModelDto>? catalogModels;
+            if (syncSince.HasValue)
+            {
+                var incremental = await TryFetchIncrementalCatalogAsync(
+                    instance.BaseUrl,
+                    bearerToken,
+                    syncSince.Value,
+                    cancellationToken);
+                if (incremental == null)
+                {
+                    catalogModels = await FetchAllCatalogModelsAsync(instance.BaseUrl, bearerToken, cancellationToken);
+                }
+                else
+                {
+                    usedIncrementalSync = true;
+                    catalogModels = incremental.CatalogModels;
+                    incrementalDeletedRemoteIds = incremental.DeletedRemoteIds;
+                }
+            }
+            else
+            {
+                catalogModels = await FetchAllCatalogModelsAsync(instance.BaseUrl, bearerToken, cancellationToken);
+            }
+
             if (catalogModels == null)
             {
                 return new UnprocessableEntityObjectResult("Failed to fetch catalog from remote instance");
@@ -148,6 +176,22 @@ public class FederationCatalogSyncService(
                         await repository.Context.SaveChangesAsync(cancellationToken);
                     }
                 }
+                else if (staged.LocalModelId.HasValue && string.Equals(previousHash, metadataHash, StringComparison.Ordinal))
+                {
+                    var localModel = await repository.Context.Models
+                        .FirstOrDefaultAsync(m => m.Id == staged.LocalModelId.Value, cancellationToken);
+                    if (localModel != null && !localModel.IsPublic)
+                    {
+                        await moderationEnqueueService.ApplyModerationStateForPublicVisibilityChangeAsync(
+                            localModel,
+                            localModel.AuthorId,
+                            cancellationToken);
+                        localModel.LastFederationSync = now;
+                        localModel.UpdatedAt = now;
+                        localModel.UpdatedById = actorUserId;
+                        await repository.Context.SaveChangesAsync(cancellationToken);
+                    }
+                }
                 else if (!staged.LocalModelId.HasValue && instance.AutoImportNewModels && advanced.EnableModelImport)
                 {
                     try
@@ -165,35 +209,30 @@ public class FederationCatalogSyncService(
                 }
             }
 
-            foreach (var existing in existingByRemoteId.Values)
+            if (usedIncrementalSync)
             {
-                if (!existing.RemoteModelId.HasValue ||
-                    seenRemoteIds.Contains(existing.RemoteModelId.Value) ||
-                    existing.SyncStatus == ModelSyncStatus.Deleted)
+                foreach (var deletedRemoteId in incrementalDeletedRemoteIds)
                 {
-                    continue;
-                }
-
-                existing.SyncStatus = ModelSyncStatus.Deleted;
-                existing.IsVisible = false;
-                existing.LastSyncAt = now;
-                existing.UpdatedAt = now;
-                existing.UpdatedById = actorUserId;
-
-                if (existing.LocalModelId.HasValue)
-                {
-                    var localModel = await repository.Context.Models
-                        .FirstOrDefaultAsync(m => m.Id == existing.LocalModelId.Value, cancellationToken);
-                    if (localModel != null)
+                    if (!existingByRemoteId.TryGetValue(deletedRemoteId, out var existing) || !existing.RemoteModelId.HasValue)
                     {
-                        localModel.IsPublic = false;
-                        localModel.LastFederationSync = now;
-                        localModel.UpdatedAt = now;
-                        localModel.UpdatedById = actorUserId;
+                        continue;
                     }
-                }
 
-                deletedCount++;
+                    deletedCount += await HideStagedModelAsync(existing, now, actorUserId, cancellationToken);
+                }
+            }
+            else
+            {
+                foreach (var existing in existingByRemoteId.Values)
+                {
+                    if (!existing.RemoteModelId.HasValue ||
+                        seenRemoteIds.Contains(existing.RemoteModelId.Value))
+                    {
+                        continue;
+                    }
+
+                    deletedCount += await HideStagedModelAsync(existing, now, actorUserId, cancellationToken);
+                }
             }
 
             instance.LastSyncAt = now;
@@ -223,21 +262,97 @@ public class FederationCatalogSyncService(
         }
     }
 
-    private async Task<List<CatalogModelDto>?> FetchAllCatalogModelsAsync(
+    private sealed record IncrementalCatalogFetchResult(
+        List<CatalogModelDto> CatalogModels,
+        HashSet<Guid> DeletedRemoteIds);
+
+    private async Task<IncrementalCatalogFetchResult?> TryFetchIncrementalCatalogAsync(
         string baseUrl,
         string bearerToken,
+        DateTime since,
         CancellationToken cancellationToken)
     {
         var httpClient = httpClientFactory.CreateClient(FederationWellKnownClient.HttpClientName);
         httpClient.Timeout = TimeSpan.FromSeconds(30);
         var remoteBase = baseUrl.TrimEnd('/');
+        var sinceParameter = Uri.EscapeDataString(since.ToUniversalTime().ToString("O"));
+
+        using var changesRequest = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"{remoteBase}/federation/catalog/changes?since={sinceParameter}");
+        changesRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+
+        HttpResponseMessage changesResponse;
+        try
+        {
+            changesResponse = await httpClient.SendAsync(changesRequest, cancellationToken);
+        }
+        catch
+        {
+            return null;
+        }
+
+        using (changesResponse)
+        {
+            if (!changesResponse.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            CatalogChangesResponse? changes;
+            try
+            {
+                changes = await changesResponse.Content.ReadFromJsonAsync<CatalogChangesResponse>(JsonOptions, cancellationToken);
+            }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException)
+            {
+                return null;
+            }
+
+            if (changes == null)
+            {
+                return null;
+            }
+
+            var deletedRemoteIds = changes.Models
+                .Where(change => string.Equals(change.Action, "deleted", StringComparison.OrdinalIgnoreCase))
+                .Select(change => Guid.TryParse(change.Id, out var parsed) ? parsed : Guid.Empty)
+                .Where(id => id != Guid.Empty)
+                .ToHashSet();
+
+            var catalogModels = await FetchAllCatalogModelsAsync(
+                baseUrl,
+                bearerToken,
+                cancellationToken,
+                since);
+            if (catalogModels == null)
+            {
+                return null;
+            }
+
+            return new IncrementalCatalogFetchResult(catalogModels, deletedRemoteIds);
+        }
+    }
+
+    private async Task<List<CatalogModelDto>?> FetchAllCatalogModelsAsync(
+        string baseUrl,
+        string bearerToken,
+        CancellationToken cancellationToken,
+        DateTime? since = null)
+    {
+        var httpClient = httpClientFactory.CreateClient(FederationWellKnownClient.HttpClientName);
+        httpClient.Timeout = TimeSpan.FromSeconds(30);
+        var remoteBase = baseUrl.TrimEnd('/');
         var results = new List<CatalogModelDto>();
+        var sinceParameter = since.HasValue
+            ? $"&since={Uri.EscapeDataString(since.Value.ToUniversalTime().ToString("O"))}"
+            : string.Empty;
 
         for (var page = 1; page <= MaxPages; page++)
         {
             using var request = new HttpRequestMessage(
                 HttpMethod.Get,
-                $"{remoteBase}/federation/catalog?page={page}&pageSize={DefaultPageSize}");
+                $"{remoteBase}/federation/catalog?page={page}&pageSize={DefaultPageSize}{sinceParameter}");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
 
             HttpResponseMessage response;
@@ -287,6 +402,34 @@ public class FederationCatalogSyncService(
         }
 
         return results;
+    }
+
+    private async Task<int> HideStagedModelAsync(
+        FederatedModel existing,
+        DateTime now,
+        Guid actorUserId,
+        CancellationToken cancellationToken)
+    {
+        existing.SyncStatus = ModelSyncStatus.Deleted;
+        existing.IsVisible = false;
+        existing.LastSyncAt = now;
+        existing.UpdatedAt = now;
+        existing.UpdatedById = actorUserId;
+
+        if (existing.LocalModelId.HasValue)
+        {
+            var localModel = await repository.Context.Models
+                .FirstOrDefaultAsync(m => m.Id == existing.LocalModelId.Value, cancellationToken);
+            if (localModel != null)
+            {
+                localModel.IsPublic = false;
+                localModel.LastFederationSync = now;
+                localModel.UpdatedAt = now;
+                localModel.UpdatedById = actorUserId;
+            }
+        }
+
+        return 1;
     }
 
     private static void ApplyCatalogMetadata(
