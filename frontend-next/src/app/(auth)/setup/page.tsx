@@ -5,15 +5,14 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { ApiClientFactory } from "@/lib/api/clientFactory";
 import AdminAccountSetupStep from "@/setup/AdminAccountSetupStep";
-import SiteSecurityStep from "@/setup/SiteSecurityStep";
 import StorageSetupStep from "@/setup/StorageSetupStep";
 import EmailSetupStep from "@/setup/EmailSetupStep";
-import SiteEssentialsStep from "@/setup/SiteEssentialsStep";
+import SiteSetupLedgerStep from "@/setup/SiteSetupLedgerStep";
 import SetupComplete from "@/setup/SetupComplete";
 import { Card, CardContent } from "@/components/primitives/card";
 import { AuthCardSkeleton } from "@/components/ui/skeletons";
 
-type StepIndex = 0 | 1 | 2 | 3 | 4;
+type StepIndex = 0 | 1 | 2 | 3;
 
 function resumeStepFromStatus(status: {
   isAdminConfigured?: boolean;
@@ -22,18 +21,17 @@ function resumeStepFromStatus(status: {
   isSiteConfigured?: boolean;
 }): StepIndex {
   if (!status.isAdminConfigured) return 0;
-  if (!status.isStorageConfigured) return 2;
-  if (!status.isEmailConfigured) return 3;
-  if (!status.isSiteConfigured) return 4;
-  return 4;
+  if (!status.isStorageConfigured) return 1;
+  if (!status.isEmailConfigured) return 2;
+  if (!status.isSiteConfigured) return 3;
+  return 3;
 }
 
 const STEP_NAMES: Record<StepIndex, string> = {
   0: "Admin Account Setup",
-  1: "Site security",
-  2: "Object storage",
-  3: "Email",
-  4: "Site essentials",
+  1: "Object storage",
+  2: "Email",
+  3: "Site setup",
 };
 const TOTAL_STEPS = Object.keys(STEP_NAMES).length;
 
@@ -41,7 +39,6 @@ export default function SetupPage() {
   const router = useRouter();
   const { user, isLoading: isAuthLoading } = useAuth();
   const [currentStep, setCurrentStep] = useState<StepIndex>(0);
-  const [setupData, setSetupData] = useState<Record<string, unknown>>({});
   const [isComplete, setIsComplete] = useState(false);
   const [isLoadingStatus, setIsLoadingStatus] = useState(true);
   const [isCompletingSetup, setIsCompletingSetup] = useState(false);
@@ -74,28 +71,19 @@ export default function SetupPage() {
     checkStatus();
   }, [user?.id, isAuthLoading, isAdmin, router]);
 
-  const handleAdminAccountComplete = (data: Record<string, unknown>) => {
-    setSetupData((prev) => ({ ...prev, ...data }));
+  const handleAdminAccountComplete = () => {
     setCurrentStep(1);
   };
 
-  const handleSiteSecurityComplete = (data: Record<string, unknown>) => {
-    setSetupData((prev) => ({ ...prev, ...data }));
+  const handleStorageComplete = () => {
     setCurrentStep(2);
   };
 
-  const handleStorageComplete = (data: Record<string, unknown>) => {
-    setSetupData((prev) => ({ ...prev, ...data }));
+  const handleEmailComplete = () => {
     setCurrentStep(3);
   };
 
-  const handleEmailComplete = (data: Record<string, unknown>) => {
-    setSetupData((prev) => ({ ...prev, ...data }));
-    setCurrentStep(4);
-  };
-
-  const handleSiteComplete = async (data: Record<string, unknown>) => {
-    setSetupData((prev) => ({ ...prev, ...data }));
+  const handleSiteComplete = async () => {
     setIsCompletingSetup(true);
     try {
       const client = ApiClientFactory.getApiClient();
@@ -112,7 +100,8 @@ export default function SetupPage() {
     router.push("/");
   };
 
-  const wideStep = currentStep === 2 || currentStep === 3;
+  const wideStep = currentStep === 1 || currentStep === 2;
+  const ledgerStep = currentStep === 3;
 
   if (isAuthLoading || isLoadingStatus || isCompletingSetup) {
     return (
@@ -133,7 +122,11 @@ export default function SetupPage() {
   }
 
   return (
-    <div className={`w-full space-y-6 ${wideStep ? "max-w-2xl" : "max-w-lg"}`}>
+    <div
+      className={`w-full space-y-6 ${
+        ledgerStep ? "max-w-5xl" : wideStep ? "max-w-2xl" : "max-w-lg"
+      }`}
+    >
       <div className="text-center">
         <h1 className="text-2xl font-semibold text-white">Setup Wizard</h1>
         <p className="mt-1 text-sm text-white/60">
@@ -141,44 +134,42 @@ export default function SetupPage() {
         </p>
       </div>
 
-      <Card variant="glass" className="border-white/20">
-        <CardContent>
-          {currentStep === 0 && (
-            <AdminAccountSetupStep
-              onComplete={handleAdminAccountComplete}
-              onBack={() => setCurrentStep(0)}
-              isFirstStep={true}
-            />
-          )}
-          {currentStep === 1 && (
-            <SiteSecurityStep
-              onComplete={handleSiteSecurityComplete}
-              onBack={() => setCurrentStep(0)}
-              data={setupData}
-            />
-          )}
-          {currentStep === 2 && (
-            <StorageSetupStep
-              onComplete={handleStorageComplete}
-              onBack={() => setCurrentStep(1)}
-            />
-          )}
-          {currentStep === 3 && (
-            <EmailSetupStep
-              onComplete={handleEmailComplete}
-              onBack={() => setCurrentStep(2)}
-              defaultTestRecipient={user?.email ?? ""}
-            />
-          )}
-          {currentStep === 4 && (
-            <SiteEssentialsStep
+      {ledgerStep ? (
+        <Card variant="glass" className="border-white/20">
+          <CardContent className="pt-6">
+            <SiteSetupLedgerStep
               onComplete={handleSiteComplete}
-              onBack={() => setCurrentStep(3)}
-              data={setupData}
+              onBack={() => setCurrentStep(2)}
+              defaultContactEmail={user?.email ?? ""}
             />
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card variant="glass" className="border-white/20">
+          <CardContent>
+            {currentStep === 0 && (
+              <AdminAccountSetupStep
+                onComplete={handleAdminAccountComplete}
+                onBack={() => setCurrentStep(0)}
+                isFirstStep={true}
+              />
+            )}
+            {currentStep === 1 && (
+              <StorageSetupStep
+                onComplete={handleStorageComplete}
+                onBack={() => setCurrentStep(0)}
+              />
+            )}
+            {currentStep === 2 && (
+              <EmailSetupStep
+                onComplete={handleEmailComplete}
+                onBack={() => setCurrentStep(1)}
+                defaultTestRecipient={user?.email ?? ""}
+              />
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

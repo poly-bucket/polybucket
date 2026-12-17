@@ -21,7 +21,7 @@ export const defaultNonSecuritySiteSettings = {
 } as const;
 
 export const defaultSecuritySiteSettings = {
-  requireLoginForUpload: false,
+  requireLoginForUpload: true,
   requireEmailVerification: false,
   maxFailedLoginAttempts: 5,
   lockoutDurationMinutes: 15,
@@ -30,56 +30,3 @@ export const defaultSecuritySiteSettings = {
   autoApproveModels: false,
   requireModeration: true,
 } as const;
-
-function readNum(
-  v: unknown,
-  fallback: number,
-  min: number,
-  max: number
-): number {
-  const n = typeof v === "number" ? v : Number(v);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
-}
-
-function readBool(v: unknown, fallback: boolean): boolean {
-  if (typeof v === "boolean") return v;
-  return fallback;
-}
-
-export function readSiteSecurityFromData(
-  data: Record<string, unknown>
-) {
-  const d = defaultSecuritySiteSettings;
-  return {
-    requireLoginForUpload: readBool(data.requireLoginForUpload, d.requireLoginForUpload),
-    requireEmailVerification: readBool(
-      data.requireEmailVerification,
-      d.requireEmailVerification
-    ),
-    maxFailedLoginAttempts: readNum(
-      data.maxFailedLoginAttempts,
-      d.maxFailedLoginAttempts,
-      1,
-      10
-    ),
-    lockoutDurationMinutes: readNum(
-      data.lockoutDurationMinutes,
-      d.lockoutDurationMinutes,
-      5,
-      60
-    ),
-    requireStrongPasswords: readBool(
-      data.requireStrongPasswords,
-      d.requireStrongPasswords
-    ),
-    passwordMinLength: readNum(
-      data.passwordMinLength,
-      d.passwordMinLength,
-      6,
-      20
-    ),
-    autoApproveModels: readBool(data.autoApproveModels, d.autoApproveModels),
-    requireModeration: readBool(data.requireModeration, d.requireModeration),
-  };
-}

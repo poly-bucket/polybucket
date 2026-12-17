@@ -36,10 +36,6 @@ vi.mock("@/setup/AdminAccountSetupStep", () => ({
   default: () => <div>Admin step</div>,
 }));
 
-vi.mock("@/setup/SiteSecurityStep", () => ({
-  default: () => <div>Security step</div>,
-}));
-
 vi.mock("@/setup/StorageSetupStep", () => ({
   default: ({ onComplete }: { onComplete: (data: Record<string, unknown>) => void }) => (
     <button type="button" onClick={() => onComplete({ storageConfigured: true })}>
@@ -52,7 +48,7 @@ vi.mock("@/setup/EmailSetupStep", () => ({
   default: () => <div>Email step</div>,
 }));
 
-vi.mock("@/setup/SiteEssentialsStep", () => ({
+vi.mock("@/setup/SiteSetupLedgerStep", () => ({
   default: ({ onComplete }: { onComplete: (data: Record<string, unknown>) => void }) => (
     <button type="button" onClick={() => onComplete({ siteName: "Bench" })}>
       Finish site
@@ -83,29 +79,22 @@ describe("SetupPage", () => {
   });
 
   it("sends a signed-out visitor to login", async () => {
-    // Arrange
     const user = null;
 
-    // Act
     render(<SetupPage />, { mockAuth: { user, isLoading: false } });
 
-    // Assert
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
   });
 
   it("sends a non-admin to the home page", async () => {
-    // Arrange
     const user = visitor;
 
-    // Act
     render(<SetupPage />, { mockAuth: { user, isLoading: false } });
 
-    // Assert
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
   });
 
   it("resumes on the email step when admin and storage are already configured", async () => {
-    // Arrange
     mockStatus.mockResolvedValue({
       isAdminConfigured: true,
       isStorageConfigured: true,
@@ -113,18 +102,14 @@ describe("SetupPage", () => {
       isSiteConfigured: false,
     });
 
-    // Act
     render(<SetupPage />, { mockAuth: { user: admin, isLoading: false } });
 
-    // Assert
-    expect(await screen.findByText("Step 4 of 5: Email")).toBeInTheDocument();
+    expect(await screen.findByText("Step 3 of 4: Email")).toBeInTheDocument();
     expect(screen.getByText("Email step")).toBeInTheDocument();
     expect(screen.queryByText("Admin step")).not.toBeInTheDocument();
-    expect(screen.queryByText("Security step")).not.toBeInTheDocument();
   });
 
   it("moves from storage to email after storage is saved", async () => {
-    // Arrange
     mockStatus.mockResolvedValue({
       isAdminConfigured: true,
       isStorageConfigured: false,
@@ -133,18 +118,15 @@ describe("SetupPage", () => {
     });
     const user = userEvent.setup();
     render(<SetupPage />, { mockAuth: { user: admin, isLoading: false } });
-    expect(await screen.findByText("Step 3 of 5: Object storage")).toBeInTheDocument();
+    expect(await screen.findByText("Step 2 of 4: Object storage")).toBeInTheDocument();
 
-    // Act
     await user.click(screen.getByRole("button", { name: "Finish storage" }));
 
-    // Assert
-    expect(await screen.findByText("Step 4 of 5: Email")).toBeInTheDocument();
+    expect(await screen.findByText("Step 3 of 4: Email")).toBeInTheDocument();
     expect(screen.getByText("Email step")).toBeInTheDocument();
   });
 
   it("completes setup once and leaves the setup route", async () => {
-    // Arrange
     mockStatus.mockResolvedValue({
       isAdminConfigured: true,
       isStorageConfigured: true,
@@ -155,12 +137,10 @@ describe("SetupPage", () => {
     render(<SetupPage />, { mockAuth: { user: admin, isLoading: false } });
     await screen.findByRole("button", { name: "Finish site" });
 
-    // Act
     await user.click(screen.getByRole("button", { name: "Finish site" }));
     await screen.findByRole("heading", { name: "Setup complete" });
     await user.click(screen.getByRole("button", { name: "Go to Dashboard" }));
 
-    // Assert
     expect(mockComplete).toHaveBeenCalledTimes(1);
     expect(navigation.push).toHaveBeenCalledWith("/");
   });
