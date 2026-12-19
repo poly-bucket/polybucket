@@ -23,6 +23,7 @@ using PolyBucket.Api.Features.Federation;
 using PolyBucket.Api.Features.Files;
 using PolyBucket.Api.Features.Printers;
 using PolyBucket.Api.Features.Search;
+using PolyBucket.Api.Features.ApiManagement;
 
 namespace PolyBucket.Api.Extensions;
 
@@ -40,6 +41,7 @@ public static class FeatureServiceCollectionExtensions
         services.AddFilesFeature();
         services.AddPrintersFeature();
         services.AddSearchFeature();
+        services.AddApiManagementFeature();
         services.AddPluginsFeature();
         services.AddStorageFeatureServices();
         services.AddNotificationsFeature();

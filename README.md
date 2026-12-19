@@ -163,6 +163,26 @@ API environment (Compose sets these locally):
 | `FRONTEND_URL` | CORS browser origin |
 | `Admin__Password` | First admin password |
 | `ASPNETCORE_URLS` | Listen URL inside container |
+| `Mcp__Enabled` | Set to `true` to register the MCP HTTP endpoint at API startup (default `false` in Compose). After that, admins can turn MCP off or on in **Admin → System → MCP** without restart. |
+| `Mcp__EndpointPath` | MCP path (default `/mcp`) |
+| `Mcp__AllowedHosts__0` | Trusted host for MCP in production |
+
+### MCP (Model Context Protocol)
+
+PolyBucket can expose a **stateless HTTP MCP server** on the API (off by default). Agents authenticate with scoped **API keys** issued over the normal JWT session:
+
+1. `POST /api/api-keys` with a JWT — returns `Bearer pb_<key>.<secret>` once.  
+2. Point an MCP HTTP client at `http://<api-host>:11666/mcp` with header `Authorization: Bearer pb_<key>.<secret>` or `X-API-Key: pb_<key>.<secret>`.
+
+Enable in Compose:
+
+```yaml
+environment:
+  - Mcp__Enabled=true
+  - Mcp__AllowedHosts__0=localhost
+```
+
+**First-cut tools:** `search_models`, `get_model`, `list_categories`, `list_collections`, `get_notifications`, `download_model` (presigned URL metadata), `add_comment`, `upload_model` (HTTP multipart guidance). Tool access requires both permissions on the API key and matching ACL grants for the key owner. See [ADR-002](docs/decisions/002-mcp-server-support.md).
 
 Swagger UI is available in Development.
 

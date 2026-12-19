@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { ExternalLink, KeyRound, ListChecks, RefreshCw } from "lucide-react";
+import { ApiKeyPolicySection } from "@/components/admin/api-key-policy-section";
+import { McpSettingsSection } from "@/components/admin/mcp-settings-section";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/primitives/button";
@@ -35,7 +37,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTabParam } from "@/lib/hooks/use-tab-param";
 import { cn } from "@/lib/utils";
 
-const TABS = ["general", "storage", "email", "sessions"] as const;
+const TABS = ["general", "storage", "email", "sessions", "mcp"] as const;
 
 function SetupStatusSection({
   status,
@@ -211,6 +213,7 @@ export function SystemTab() {
           <AdminTabsTrigger value="storage">Storage</AdminTabsTrigger>
           <AdminTabsTrigger value="email">Email</AdminTabsTrigger>
           <AdminTabsTrigger value="sessions">Sessions</AdminTabsTrigger>
+          <AdminTabsTrigger value="mcp">MCP</AdminTabsTrigger>
         </AdminTabsList>
 
         <AdminTabsContent value="general">
@@ -306,6 +309,13 @@ export function SystemTab() {
               )}
             </AdminSection>
           )}
+        </AdminTabsContent>
+
+        <AdminTabsContent value="mcp">
+          <div className="space-y-6">
+            <McpSettingsSection />
+            <ApiKeyPolicySection />
+          </div>
         </AdminTabsContent>
       </AdminTabs>
     </div>

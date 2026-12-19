@@ -90,6 +90,10 @@ PostgreSQL, Silo, Mailpit, and Grafana in Compose have their own variables. Thos
 | `OpenTelemetry__ServiceVersion` | Service version on exported telemetry. The image default is `1.0.0`. | Yes. Read on every start. |
 | `OpenTelemetry__OtlpEndpoint` | OTLP/gRPC collector URL. The image default is `http://lgtm:4317`. Set this name to point at another collector. `OTEL_EXPORTER_OTLP_ENDPOINT` is only a fallback when this setting is absent, and the image always sets it. | Yes. Read on every start. |
 | `OTEL_SDK_DISABLED` | When `true`, the API does not export traces or metrics. In-process instrumentation still runs. | Yes. Read on every start. |
+| `Mcp__Enabled` | When `true` at startup, registers the stateless HTTP MCP server (Model Context Protocol) on the API process. The Compose default is `false`. After registration, the **Admin → System → MCP** setting can disable or re-enable the endpoint without restart. | Yes. Read on every start. Portal `Mcp:Enabled` applies per MCP request when this is `true`. |
+| `Mcp__EndpointPath` | URL path for MCP HTTP transport. The default is `/mcp`. | Yes. Read on every start. |
+| `Mcp__AllowedHosts__0` | Trusted host name for MCP requests (DNS rebinding protection). Add `__1`, `__2`, and so on for more hosts. When unset, host validation is not enforced. In production, set exact public host names. Never use `*`. | Yes. Applied to MCP requests after restart. |
+| `Mcp__CorsAllowedOrigins__0` | Optional CORS origin for browser-based MCP clients. Add `__1`, `__2`, and so on for more origins. When unset, the default API CORS policy applies. | Yes. Applied to MCP requests after restart. |
 
 ## Frontend container
 

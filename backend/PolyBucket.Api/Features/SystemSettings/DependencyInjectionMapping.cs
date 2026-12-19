@@ -28,6 +28,7 @@ public static class SystemSettingsDependencyInjectionMapping
 
         services.AddTransient<Services.IAuthenticationSettingsService, Services.AuthenticationSettingsService>();
         services.AddTransient<Services.ITokenSettingsService, Services.TokenSettingsService>();
+        services.AddScoped<Services.IMcpPortalSettingsService, Services.McpPortalSettingsService>();
         services.AddTransient<Repository.IFontAwesomeSettingsRepository, Repository.FontAwesomeSettingsRepository>();
         services.AddScoped<Services.IAllowedFileTypesSyncService, Services.AllowedFileTypesSyncService>();
 
@@ -39,6 +40,10 @@ public static class SystemSettingsDependencyInjectionMapping
             GetTokenSettings.Repository.IGetTokenSettingsRepository, GetTokenSettings.Repository.TokenSettingsPersistence>(services);
         Register<UpdateTokenSettings.Domain.IUpdateTokenSettingsService, UpdateTokenSettings.Domain.UpdateTokenSettingsService,
             UpdateTokenSettings.Repository.IUpdateTokenSettingsRepository, GetTokenSettings.Repository.TokenSettingsPersistence>(services);
+        services.AddScoped<GetMcpSettings.Domain.IGetMcpSettingsService, GetMcpSettings.Domain.GetMcpSettingsService>();
+        services.AddScoped<UpdateMcpSettings.Domain.IUpdateMcpSettingsService, UpdateMcpSettings.Domain.UpdateMcpSettingsService>();
+        services.AddScoped<GetApiKeyPolicy.Domain.IGetApiKeyPolicyService, GetApiKeyPolicy.Domain.GetApiKeyPolicyService>();
+        services.AddScoped<UpdateApiKeyPolicy.Domain.IUpdateApiKeyPolicyService, UpdateApiKeyPolicy.Domain.UpdateApiKeyPolicyService>();
 
         Register<GetFontAwesomeSettings.Domain.IGetFontAwesomeSettingsService, GetFontAwesomeSettings.Domain.GetFontAwesomeSettingsService,
             GetFontAwesomeSettings.Repository.IGetFontAwesomeSettingsRepository, GetFontAwesomeSettings.Repository.GetFontAwesomeSettingsRepository>(services);

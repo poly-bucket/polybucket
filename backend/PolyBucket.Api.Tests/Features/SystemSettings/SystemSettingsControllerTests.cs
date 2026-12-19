@@ -33,6 +33,7 @@ public class SystemSettingsControllerTests
             new object[] { typeof(PolyBucket.Api.Features.SystemSettings.GetStorageSettings.Http.GetStorageSettingsController) },
             new object[] { typeof(PolyBucket.Api.Features.SystemSettings.GetThemeSettings.Http.GetThemeSettingsController) },
             new object[] { typeof(PolyBucket.Api.Features.SystemSettings.GetTokenSettings.Http.GetTokenSettingsController) },
+            new object[] { typeof(PolyBucket.Api.Features.SystemSettings.GetMcpSettings.Http.GetMcpSettingsController) },
             new object[] { typeof(PolyBucket.Api.Features.SystemSettings.ResetExtensibleTheme.Http.ResetExtensibleThemeController) },
             new object[] { typeof(PolyBucket.Api.Features.SystemSettings.SetActiveExtensibleTheme.Http.SetActiveExtensibleThemeController) },
             new object[] { typeof(PolyBucket.Api.Features.SystemSettings.SkipEmailSetup.Http.SkipEmailSetupController) },
@@ -48,6 +49,7 @@ public class SystemSettingsControllerTests
             new object[] { typeof(PolyBucket.Api.Features.SystemSettings.UpdateStorageSettings.Http.UpdateStorageSettingsController) },
             new object[] { typeof(PolyBucket.Api.Features.SystemSettings.UpdateThemeSettings.Http.UpdateThemeSettingsController) },
             new object[] { typeof(PolyBucket.Api.Features.SystemSettings.UpdateTokenSettings.Http.UpdateTokenSettingsController) },
+            new object[] { typeof(PolyBucket.Api.Features.SystemSettings.UpdateMcpSettings.Http.UpdateMcpSettingsController) },
             new object[] { typeof(PolyBucket.Api.Features.SystemSettings.ValidateExtensibleThemeConfiguration.Http.ValidateExtensibleThemeConfigurationController) },
         };
     }

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using PolyBucket.Database.Configurations;
+using PolyBucket.Database.Entities.ApiManagement;
 using PolyBucket.Database.Entities.ACL;
 using PolyBucket.Database.Entities.Authentication;
 using PolyBucket.Database.Entities.Collections;
@@ -80,7 +81,8 @@ namespace PolyBucket.Database.Persistence;
         
         // Theme Management
         public DbSet<Theme> Themes { get; set; } = null!;
-        
+        public DbSet<ApiKey> ApiKeys { get; set; } = null!;
+        public DbSet<ApiKeyUsage> ApiKeyUsages { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -395,6 +397,8 @@ namespace PolyBucket.Database.Persistence;
                 .OnDelete(DeleteBehavior.SetNull);
                 
             modelBuilder.ApplyConfiguration(new FilamentMap());
+            modelBuilder.ApplyConfiguration(new ApiKeyMap());
+            modelBuilder.ApplyConfiguration(new ApiKeyUsageMap());
             // modelBuilder.ApplyConfiguration(new UserMap());
             // modelBuilder.ApplyConfiguration(new UserLoginMap());
             

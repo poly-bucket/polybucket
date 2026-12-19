@@ -52,6 +52,8 @@ export interface IApiClient {
     validateExtensibleThemeConfiguration_ValidateConfiguration(themeId: string, configuration: { [key: string]: any; },  cancelToken?: CancelToken): Promise<ThemeValidationResult>;
     updateTokenSettings_UpdateTokenSettings(settings: TokenSettings,  cancelToken?: CancelToken): Promise<any>;
     getTokenSettings_GetTokenSettings( cancelToken?: CancelToken): Promise<TokenSettings>;
+    updateMcpSettings_UpdateMcpSettings(request: UpdateMcpSettingsRequestDto,  cancelToken?: CancelToken): Promise<any>;
+    getMcpSettings_GetMcpSettings( cancelToken?: CancelToken): Promise<McpPortalSettings>;
     updateThemeSettings_UpdateThemeSettings(command: UpdateThemeSettingsCommand,  cancelToken?: CancelToken): Promise<UpdateThemeSettingsResponse>;
     getThemeSettings_GetThemeSettings( cancelToken?: CancelToken): Promise<GetThemeSettingsResponse>;
     updateStorageSettings_UpdateStorageSettings(request: UpdateStorageSettingsRequest,  cancelToken?: CancelToken): Promise<StorageSettingsDto>;
@@ -3232,6 +3234,150 @@ export class ApiClient implements IApiClient {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
         }
         return Promise.resolve<TokenSettings>(null as any);
+    }
+
+    updateMcpSettings_UpdateMcpSettings(request: UpdateMcpSettingsRequestDto, cancelToken?: CancelToken): Promise<any> {
+        let url_ = this.baseUrl + "/api/system-settings/mcp";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: AxiosRequestConfig = {
+            data: content_,
+            method: "PUT",
+            url: url_,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processUpdateMcpSettings_UpdateMcpSettings(_response);
+        });
+    }
+
+    protected processUpdateMcpSettings_UpdateMcpSettings(response: AxiosResponse): Promise<any> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+                result200 = resultData200 !== undefined ? resultData200 : null as any;
+    
+            return Promise.resolve<any>(result200);
+
+        } else if (status === 400) {
+            const _responseText = response.data;
+            let result400: any = null;
+            let resultData400  = _responseText;
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status === 409) {
+            const _responseText = response.data;
+            let result409: any = null;
+            let resultData409  = _responseText;
+                result409 = resultData409 !== undefined ? resultData409 : null as any;
+    
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<any>(null as any);
+    }
+
+    getMcpSettings_GetMcpSettings( cancelToken?: CancelToken): Promise<McpPortalSettings> {
+        let url_ = this.baseUrl + "/api/system-settings/mcp";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: AxiosRequestConfig = {
+            method: "GET",
+            url: url_,
+            headers: {
+                "Accept": "application/json"
+            },
+            cancelToken
+        };
+
+        return this.instance.request(options_).catch((_error: any) => {
+            if (isAxiosError(_error) && _error.response) {
+                return _error.response;
+            } else {
+                throw _error;
+            }
+        }).then((_response: AxiosResponse) => {
+            return this.processGetMcpSettings_GetMcpSettings(_response);
+        });
+    }
+
+    protected processGetMcpSettings_GetMcpSettings(response: AxiosResponse): Promise<McpPortalSettings> {
+        const status = response.status;
+        let _headers: any = {};
+        if (response.headers && typeof response.headers === "object") {
+            for (const k in response.headers) {
+                if (response.headers.hasOwnProperty(k)) {
+                    _headers[k] = response.headers[k];
+                }
+            }
+        }
+        if (status === 200) {
+            const _responseText = response.data;
+            let result200: any = null;
+            let resultData200  = _responseText;
+            result200 = McpPortalSettings.fromJS(resultData200);
+            return Promise.resolve<McpPortalSettings>(result200);
+
+        } else if (status === 401) {
+            const _responseText = response.data;
+            let result401: any = null;
+            let resultData401  = _responseText;
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+
+        } else if (status === 403) {
+            const _responseText = response.data;
+            let result403: any = null;
+            let resultData403  = _responseText;
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+
+        } else if (status !== 200 && status !== 204) {
+            const _responseText = response.data;
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+        }
+        return Promise.resolve<McpPortalSettings>(null as any);
     }
 
     updateThemeSettings_UpdateThemeSettings(command: UpdateThemeSettingsCommand, cancelToken?: CancelToken): Promise<UpdateThemeSettingsResponse> {
@@ -24085,6 +24231,90 @@ export interface IThemeValidationResult {
     isValid?: boolean;
     errors?: string[];
     warnings?: string[];
+}
+
+export class McpPortalSettings implements IMcpPortalSettings {
+    deploymentEnabled?: boolean;
+    enabled?: boolean;
+    endpointPath?: string;
+    canToggle?: boolean;
+
+    constructor(data?: IMcpPortalSettings) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.deploymentEnabled = _data["deploymentEnabled"];
+            this.enabled = _data["enabled"];
+            this.endpointPath = _data["endpointPath"];
+            this.canToggle = _data["canToggle"];
+        }
+    }
+
+    static fromJS(data: any): McpPortalSettings {
+        data = typeof data === 'object' ? data : {};
+        let result = new McpPortalSettings();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["deploymentEnabled"] = this.deploymentEnabled;
+        data["enabled"] = this.enabled;
+        data["endpointPath"] = this.endpointPath;
+        data["canToggle"] = this.canToggle;
+        return data;
+    }
+}
+
+export interface IMcpPortalSettings {
+    deploymentEnabled?: boolean;
+    enabled?: boolean;
+    endpointPath?: string;
+    canToggle?: boolean;
+}
+
+export class UpdateMcpSettingsRequestDto implements IUpdateMcpSettingsRequestDto {
+    enabled?: boolean;
+
+    constructor(data?: IUpdateMcpSettingsRequestDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.enabled = _data["enabled"];
+        }
+    }
+
+    static fromJS(data: any): UpdateMcpSettingsRequestDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateMcpSettingsRequestDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["enabled"] = this.enabled;
+        return data;
+    }
+}
+
+export interface IUpdateMcpSettingsRequestDto {
+    enabled?: boolean;
 }
 
 export class TokenSettings implements ITokenSettings {

@@ -34,6 +34,8 @@ import type {
   UpdateCategoryResponse,
   DeleteCategoryResponse,
   TokenSettings,
+  McpPortalSettings,
+  UpdateMcpSettingsRequestDto,
   CheckFirstTimeSetupResponse,
   UpdateSiteSettingsCommand,
   UpdateSiteSettingsResponse,
@@ -257,6 +259,18 @@ export async function getTokenSettings(): Promise<TokenSettings> {
 
 export async function updateTokenSettings(settings: TokenSettings): Promise<void> {
   return client().updateTokenSettings_UpdateTokenSettings(settings);
+}
+
+export type { McpPortalSettings };
+
+export async function getMcpSettings(): Promise<McpPortalSettings> {
+  return client().getMcpSettings_GetMcpSettings();
+}
+
+export async function updateMcpSettings(enabled: boolean): Promise<void> {
+  return client().updateMcpSettings_UpdateMcpSettings(
+    new UpdateMcpSettingsRequestDto({ enabled })
+  );
 }
 
 export function getAdminApiErrorMessage(error: unknown, fallback: string): string {

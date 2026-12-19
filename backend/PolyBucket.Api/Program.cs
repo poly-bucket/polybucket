@@ -64,7 +64,8 @@ public class Program
                 .AddPolyBucketOpenApi()
                 .AddPolyBucketOpenTelemetry(builder.Configuration)
                 .AddPolyBucketForwardedHeaders(builder.Configuration)
-                .AddPolyBucketRateLimiting(builder.Configuration);
+                .AddPolyBucketRateLimiting(builder.Configuration)
+                .AddPolyBucketMcp(builder.Configuration);
 
             builder.Services.AddEmail(builder.Configuration);
             builder.Services.AddObjectStorage(builder.Configuration);

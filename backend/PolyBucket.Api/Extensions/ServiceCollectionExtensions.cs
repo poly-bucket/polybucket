@@ -7,6 +7,7 @@ using System.Security.Claims;
 using System.Text;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Common.OpenApi;
+using PolyBucket.Api.Features.ApiManagement.Authentication;
 using PolyBucket.Api.Settings;
 using PolyBucket.Database.Settings;
 using PolyBucket.Api.Features.Authentication.Services;
@@ -150,7 +151,12 @@ public static class ServiceCollectionExtensions
                     return Task.CompletedTask;
                 }
             };
-        });
+        })
+        .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
+            ApiKeyAuthenticationDefaults.AuthenticationScheme,
+            _ => { });
+
+        services.AddScoped<IApiKeyValidator, ApiKeyValidator>();
 
         return services;
     }

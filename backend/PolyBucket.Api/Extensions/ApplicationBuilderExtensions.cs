@@ -10,6 +10,8 @@ using PolyBucket.Api.Seeders;
 using PolyBucket.Database.Entities.Themes;
 using PolyBucket.Database.Infrastructure;
 using PolyBucket.Api.Middleware;
+using PolyBucket.Api.Features.Mcp.Middleware;
+using PolyBucket.Api.Features.Mcp.RateLimiting;
 
 namespace PolyBucket.Api.Extensions;
 
@@ -119,6 +121,9 @@ public static class ApplicationBuilderExtensions
         app.UseRateLimiter();
 
         app.UseAuthentication();
+        app.UseMiddleware<McpAvailabilityMiddleware>();
+        app.UseMiddleware<McpHostValidationMiddleware>();
+        app.UseMiddleware<McpApiKeyRateLimitMiddleware>();
         app.UsePrivateSiteAccess();
         app.UsePrivateSiteFilesAccess();
         app.UseAuthorization();
@@ -133,5 +138,6 @@ public static class ApplicationBuilderExtensions
         app.MapHealthChecks("/health");
         
         app.MapControllers();
+        app.MapPolyBucketMcp();
     }
 } 

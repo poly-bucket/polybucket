@@ -21,6 +21,7 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://lgtm:4317
       - OTEL_SERVICE_NAME=polybucket-api
       - OTEL_RESOURCE_ATTRIBUTES=service.name=polybucket-api,service.version=1.0.0,deployment.environment=Development
+      - Mcp__Enabled=true
     depends_on:
       db:
         condition: service_healthy
