@@ -14,6 +14,7 @@ public static class FederationDependencyInjectionMapping
         services.AddScoped<Services.IFederationInstanceIdentity, Services.FederationInstanceIdentityService>();
         services.AddTransient<Services.IFederationWellKnownClient, Services.FederationWellKnownClient>();
         services.AddHostedService<Services.FederationSyncWorker>();
+        services.AddHostedService<Services.FederationPrivatePeerUrlsStartupWarning>();
         services.AddScoped<Services.IFederationTokenRenewalService, Services.FederationTokenRenewalService>();
         services.AddScoped<Domain.IFederatedProvenanceLookup, Domain.FederatedProvenanceLookup>();
         services.AddScoped<Domain.IFederatedProvenanceLookup, Domain.FederatedProvenanceLookup>();

@@ -1,8 +1,4 @@
-{
-	local_certs
-}
-
 :443 {
-	tls internal
+	tls /certs/site.pem /certs/site-key.pem
 	reverse_proxy client:3000
 }

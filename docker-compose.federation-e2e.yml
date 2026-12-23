@@ -1,16 +1,21 @@
 # Two-site federation overlay for local Playwright (@federation).
+# Prerequisites: node dev/federation-e2e/setup-tls.mjs (mkcert; see dev/federation-e2e/README.md)
 # Usage:
 #   docker compose -f docker-compose.yml -f docker-compose.federation-e2e.yml up -d
 #
 # Site A (primary): HTTP admin UI http://localhost:12001, HTTPS identity https://host.docker.internal:12443
 # Site B (peer):    HTTP admin UI http://localhost:12003, HTTPS identity https://host.docker.internal:12002
 #
-# Set email public base URLs in each site's admin UI to the HTTPS identity URLs above before running handshake.
+# Federation__AllowPrivatePeerUrls=true is for local development only. Peer URLs must still use HTTPS.
 
 services:
   api:
     environment:
       - Federation__AllowPrivatePeerUrls=true
+    entrypoint: ["/bin/sh", "/docker-api-entrypoint.sh"]
+    volumes:
+      - ./dev/federation-e2e/certs/rootCA.pem:/federation-ca/rootCA.pem:ro
+      - ./dev/federation-e2e/docker-api-entrypoint.sh:/docker-api-entrypoint.sh:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
@@ -21,6 +26,7 @@ services:
       - "12443:443"
     volumes:
       - ./dev/federation-e2e/Caddyfile.site-a:/etc/caddy/Caddyfile:ro
+      - ./dev/federation-e2e/certs:/certs:ro
     depends_on:
       client:
         condition: service_healthy
@@ -75,11 +81,14 @@ services:
         condition: service_healthy
       silo:
         condition: service_healthy
+    entrypoint: ["/bin/sh", "/docker-api-entrypoint.sh"]
     volumes:
       - ./backend:/app/backend
       - ./PolyBucket.sln:/app/PolyBucket.sln
       - /app/backend/bin
       - /app/backend/obj
+      - ./dev/federation-e2e/certs/rootCA.pem:/federation-ca/rootCA.pem:ro
+      - ./dev/federation-e2e/docker-api-entrypoint.sh:/docker-api-entrypoint.sh:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
@@ -126,6 +135,7 @@ services:
       - "12002:443"
     volumes:
       - ./dev/federation-e2e/Caddyfile.site-b:/etc/caddy/Caddyfile:ro
+      - ./dev/federation-e2e/certs:/certs:ro
     depends_on:
       client-b:
         condition: service_healthy

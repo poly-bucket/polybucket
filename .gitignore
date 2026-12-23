@@ -370,3 +370,7 @@ frontend-next/test-results/.last-run.json
 /frontend-next/playwright-report
 /frontend-next/test-results
 /test-results
+
+# Federation local demo TLS (mkcert); never commit private keys
+/dev/federation-e2e/certs/*.pem
+!/dev/federation-e2e/certs/.gitkeep

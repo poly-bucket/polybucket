@@ -61,11 +61,14 @@ Use `applyAuthenticatedProfileSession` when the test must not call the real logi
 
 Local only (not run in GitHub Actions). Exercises handshake, catalog sync, and import across two PolyBucket stacks.
 
-1. From the repo root, start both sites with TLS for peer APIs:
+1. From the repo root, generate trusted local TLS (requires [mkcert](https://github.com/FiloSottile/mkcert)), then start both sites:
 
    ```bash
-   docker compose -f docker-compose.yml -f docker-compose.federation-e2e.yml up -d
+   node dev/federation-e2e/setup-tls.mjs
+   docker compose -f docker-compose.yml -f docker-compose.federation-e2e.yml up -d --build
    ```
+
+   See [`dev/federation-e2e/README.md`](../../../dev/federation-e2e/README.md) for details.
 
 2. Complete first-time setup in each site if prompted (`http://localhost:12001` for site A, `http://localhost:12003` for site B).
 
@@ -95,7 +98,7 @@ Local only (not run in GitHub Actions). Exercises handshake, catalog sync, and i
      npx playwright test --grep "@federation"
    ```
 
-Peer URLs use HTTPS with `Federation__AllowPrivatePeerUrls=true` on both APIs (see `docker-compose.federation-e2e.yml`). Caddy terminates TLS on host ports `12443` (site A identity) and `12002` (site B identity).
+Peer URLs use HTTPS with `Federation__AllowPrivatePeerUrls=true` on both APIs (see `docker-compose.federation-e2e.yml`). Caddy serves mkcert certificates on host ports `12443` (site A identity) and `12002` (site B identity). Playwright validates TLS when checking identity URLs; run `setup-tls.mjs` so the host trusts the mkcert CA.
 
 Single-site federation admin smoke stays in `federation-smoke.spec.ts` (`@integrated` only).
 
