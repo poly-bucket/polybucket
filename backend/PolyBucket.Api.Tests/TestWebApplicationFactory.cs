@@ -78,7 +78,9 @@ namespace PolyBucket.Api.Tests
                     ["AppSettings:Security:AccessTokenExpiryMinutes"] = "60",
                     ["AppSettings:Security:RefreshTokenExpiryDays"] = "7",
                     ["ModelPreviews:WorkerEnabled"] = "false",
-                    ["RateLimiting:Enabled"] = "false"
+                    ["RateLimiting:Enabled"] = "false",
+                    ["Mcp:Enabled"] = "true",
+                    ["Mcp:EndpointPath"] = "/mcp"
                 });
             });
             

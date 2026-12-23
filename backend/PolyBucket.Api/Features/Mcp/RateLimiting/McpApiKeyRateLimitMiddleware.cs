@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection;
 using PolyBucket.Api.Features.ApiManagement.Authentication;
 using PolyBucket.Api.Features.ACL.Domain;
@@ -19,6 +20,12 @@ public class McpApiKeyRateLimitMiddleware(
         {
             await next(context);
             return;
+        }
+
+        var apiKeyAuth = await context.AuthenticateAsync(ApiKeyAuthenticationDefaults.AuthenticationScheme);
+        if (apiKeyAuth.Succeeded && apiKeyAuth.Principal is not null)
+        {
+            context.User = apiKeyAuth.Principal;
         }
 
         var user = context.User;

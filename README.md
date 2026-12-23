@@ -174,6 +174,8 @@ PolyBucket can expose a **stateless HTTP MCP server** on the API (off by default
 1. `POST /api/api-keys` with a JWT — returns `Bearer pb_<key>.<secret>` once.  
 2. Point an MCP HTTP client at `http://<api-host>:11666/mcp` with header `Authorization: Bearer pb_<key>.<secret>` or `X-API-Key: pb_<key>.<secret>`.
 
+Per-key **hourly** and **daily** limits from the API key record apply to every `/mcp` request once the key is authenticated (defaults 1000/hour and 10000/day). Exceeding a limit returns HTTP 429 with a `Retry-After` header. Admins with `api.rate_limit.override` may set custom limits when creating keys.
+
 Enable in Compose:
 
 ```yaml
