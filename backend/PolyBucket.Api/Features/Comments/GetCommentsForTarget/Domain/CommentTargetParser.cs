@@ -11,7 +11,6 @@ public static class CommentTargetParser
             "model" => CommentTargetType.Model,
             "user" or "userprofile" => CommentTargetType.UserProfile,
             "collection" => CommentTargetType.Collection,
-            "report" => CommentTargetType.Report,
             _ => null
         };
 

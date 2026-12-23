@@ -18,7 +18,7 @@ public class GetCommentsForTargetController(IGetCommentsForTargetService getComm
     /// <summary>
     /// Gets a page of top-level comments for a model, user profile, or collection, each with its replies.
     /// </summary>
-    /// <param name="targetType">model, user, userprofile, collection, or report.</param>
+    /// <param name="targetType">model, user, userprofile, or collection.</param>
     /// <param name="targetId">The target's id.</param>
     /// <param name="page">Page number, starting at 1.</param>
     /// <param name="pageSize">Comments per page, 1 to 100.</param>

@@ -120,6 +120,20 @@ public class GetCommentsForTargetIntegrationTests : CommentsIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    [Fact(DisplayName = "When the target type is report, GetCommentsForTarget returns BadRequest.")]
+    public async Task GetCommentsForTarget_ReportType_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await ClientFor("list-report-type@test.com", "User");
+
+        // Act
+        var response = await client.GetAsync($"/api/comments/target/report/{Guid.NewGuid()}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     [Theory(DisplayName = "When paging is out of range, GetCommentsForTarget returns BadRequest.")]
     [InlineData("page=0")]
     [InlineData("pageSize=0")]

@@ -17,7 +17,7 @@ public class DeleteAllCommentsForTargetController(IDeleteAllCommentsForTargetSer
     /// <summary>
     /// Deletes every comment on a target.
     /// </summary>
-    /// <param name="targetType">model, user, userprofile, collection, or report.</param>
+    /// <param name="targetType">model, user, userprofile, or collection.</param>
     /// <param name="targetId">The target's id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">The comments were deleted.</response>

@@ -1,4 +1,5 @@
 using PolyBucket.Api.Common.Plugins;
+using PolyBucket.Database.Entities.Reports;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -33,7 +34,7 @@ namespace PolyBucket.Api.Features.Comments.Plugins
         Task<IEnumerable<EnhancedComment>> GetModeratedCommentsAsync(int page = 1, int pageSize = 20);
         
         // Reporting integration
-        Task<bool> ReportCommentAsync(Guid commentId, Guid reporterId, string reason);
+        Task<bool> ReportCommentAsync(Guid commentId, Guid reporterId, ReportReason reason, string description);
         
         // Bulk operations
         Task<bool> DeleteAllCommentsForTargetAsync(CommentTarget target, Guid deletedByUserId, CancellationToken cancellationToken = default);

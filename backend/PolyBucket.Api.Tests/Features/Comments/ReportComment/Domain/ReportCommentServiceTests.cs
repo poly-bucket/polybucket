@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Moq;
@@ -5,6 +6,7 @@ using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Comments.ReportComment.Domain;
 using PolyBucket.Api.Features.Comments.ReportComment.Repository;
 using PolyBucket.Api.Features.SystemSettings.Services;
+using PolyBucket.Database.Entities.Reports;
 using Shouldly;
 using Xunit;
 
@@ -33,15 +35,15 @@ public class ReportCommentServiceTests
         var service = CreateService();
 
         // Act
-        var act = () => service.ReportAsync(Guid.NewGuid(), Guid.NewGuid(), "spam", CancellationToken.None);
+        var act = () => service.ReportAsync(Guid.NewGuid(), Guid.NewGuid(), ReportReason.Spam, "spam", CancellationToken.None);
 
         // Assert
         var error = await Should.ThrowAsync<UnauthorizedAccessException>(act);
         error.Message.ShouldBe("Reporting is disabled on this site.");
-        _repository.Verify(r => r.ReportCommentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _repository.Verify(r => r.ReportCommentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ReportReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact(DisplayName = "When report details are required and the reason is blank, the service rejects the report.")]
+    [Fact(DisplayName = "When report details are required and the description is blank, the service rejects the report.")]
     public async Task ReportAsync_BlankDetails_Throws()
     {
         // Arrange
@@ -49,7 +51,7 @@ public class ReportCommentServiceTests
         var service = CreateService();
 
         // Act
-        var act = () => service.ReportAsync(Guid.NewGuid(), Guid.NewGuid(), "   ", CancellationToken.None);
+        var act = () => service.ReportAsync(Guid.NewGuid(), Guid.NewGuid(), ReportReason.Spam, "   ", CancellationToken.None);
 
         // Assert
         var error = await Should.ThrowAsync<ArgumentException>(act);
@@ -63,11 +65,11 @@ public class ReportCommentServiceTests
         var commentId = Guid.NewGuid();
         var reporterId = Guid.NewGuid();
         _policy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Snapshot(true, false));
-        _repository.Setup(r => r.ReportCommentAsync(commentId, reporterId, "spam", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _repository.Setup(r => r.ReportCommentAsync(commentId, reporterId, ReportReason.Spam, "spam links", It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var service = CreateService();
 
         // Act
-        var result = await service.ReportAsync(commentId, reporterId, "spam", CancellationToken.None);
+        var result = await service.ReportAsync(commentId, reporterId, ReportReason.Spam, "spam links", CancellationToken.None);
 
         // Assert
         result.Success.ShouldBeTrue();
@@ -83,11 +85,11 @@ public class ReportCommentServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.ReportAsync(Guid.NewGuid(), Guid.NewGuid(), "spam", CancellationToken.None);
+        var result = await service.ReportAsync(Guid.NewGuid(), Guid.NewGuid(), ReportReason.Spam, "spam", CancellationToken.None);
 
         // Assert
         result.NotFound.ShouldBeTrue();
-        _repository.Verify(r => r.ReportCommentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _repository.Verify(r => r.ReportCommentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ReportReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private static SiteModelAdvancedPolicySnapshot Snapshot(bool reporting, bool requireDetails) =>

@@ -212,19 +212,22 @@ describe("ModelComments", () => {
     expect(screen.queryByRole("textbox", { name: /reply to printer/i })).not.toBeInTheDocument();
   });
 
-  it("reports a comment with the reason the user enters", async () => {
+  it("reports a comment with the selected category and details", async () => {
     // Arrange
     mockReport.mockResolvedValue(undefined);
-    vi.spyOn(window, "prompt").mockReturnValue("  Spam  ");
     const user = userEvent.setup();
     render(<ModelComments modelId="model-1" />, { mockAuth: { user: signedInUser } });
     const article = await screen.findByRole("article", { name: /comment by printer/i });
 
     // Act
     await user.click(within(article).getByRole("button", { name: /report/i }));
+    const dialog = await screen.findByRole("dialog", { name: /report comment/i });
+    await user.click(within(dialog).getByRole("button", { name: /^spam$/i }));
+    await user.type(within(dialog).getByLabelText(/details/i), "  repeated ads  ");
+    await user.click(within(dialog).getByRole("button", { name: /submit report/i }));
 
     // Assert
-    await waitFor(() => expect(mockReport).toHaveBeenCalledWith("c1", "Spam"));
+    await waitFor(() => expect(mockReport).toHaveBeenCalledWith("c1", "Spam", "repeated ads"));
   });
 
   it("offers to load more when there are further pages", async () => {

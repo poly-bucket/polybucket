@@ -11,8 +11,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/primitive
 import { Button } from "@/components/primitives/button";
 import { Textarea } from "@/components/ui/glass/textarea";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   applyReaction,
   COMMENT_MAX_LENGTH,
+  COMMENT_REPORT_REASONS,
   createComment,
   deleteComment,
   getComments,
@@ -23,6 +32,7 @@ import {
   updateCommentInTree,
   type CommentItem,
   type CommentReaction,
+  type CommentReportReason,
   type CommentTarget,
 } from "@/lib/services/commentsService";
 import { getAccountApiErrorMessage, isEmailUnverifiedError } from "@/lib/services/accountEmailService";
@@ -184,6 +194,10 @@ export function ModelComments({ modelId, canWrite = true }: ModelCommentsProps) 
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [reportingComment, setReportingComment] = useState<CommentItem | null>(null);
+  const [reportReason, setReportReason] = useState<CommentReportReason>("Spam");
+  const [reportDescription, setReportDescription] = useState("");
+  const [reportSubmitting, setReportSubmitting] = useState(false);
 
   const target: CommentTarget = { targetId: modelId, targetType: "Model" };
 
@@ -272,16 +286,32 @@ export function ModelComments({ modelId, canWrite = true }: ModelCommentsProps) 
     }
   };
 
-  const handleReport = async (comment: CommentItem) => {
-    const reason = window.prompt("Why are you reporting this comment?")?.trim();
-    if (!reason) {
+  const openReportDialog = (comment: CommentItem) => {
+    setReportingComment(comment);
+    setReportReason("Spam");
+    setReportDescription("");
+  };
+
+  const closeReportDialog = () => {
+    if (reportSubmitting) {
       return;
     }
+    setReportingComment(null);
+  };
+
+  const submitReport = async () => {
+    if (!reportingComment || reportSubmitting) {
+      return;
+    }
+    setReportSubmitting(true);
     try {
-      await reportComment(comment.id, reason);
+      await reportComment(reportingComment.id, reportReason, reportDescription.trim());
       toast.success("Thanks, a moderator will review this comment.");
+      setReportingComment(null);
     } catch (error) {
       toast.error(commentErrorMessage(error, "The report could not be sent."));
+    } finally {
+      setReportSubmitting(false);
     }
   };
 
@@ -334,7 +364,7 @@ export function ModelComments({ modelId, canWrite = true }: ModelCommentsProps) 
                     onReact={handleReact}
                     onReply={canWrite ? (c) => setReplyingTo(replyingTo === c.id ? null : c.id) : undefined}
                     onDelete={handleDelete}
-                    onReport={handleReport}
+                    onReport={openReportDialog}
                   />
                   {comment.replies.length > 0 && (
                     <ul className="ml-4 space-y-3">
@@ -346,7 +376,7 @@ export function ModelComments({ modelId, canWrite = true }: ModelCommentsProps) 
                             canWrite={canWrite}
                             onReact={handleReact}
                             onDelete={handleDelete}
-                            onReport={handleReport}
+                            onReport={openReportDialog}
                           />
                         </li>
                       ))}
@@ -378,6 +408,64 @@ export function ModelComments({ modelId, canWrite = true }: ModelCommentsProps) 
           </>
         )}
       </CardContent>
+
+      <Dialog open={reportingComment != null} onOpenChange={(open) => !open && closeReportDialog()}>
+        <DialogContent className="border-white/20 bg-slate-900/95 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Report comment</DialogTitle>
+            <DialogDescription className="text-white/70">
+              Tell moderators why this comment should be reviewed.
+            </DialogDescription>
+          </DialogHeader>
+          <h3 className="sr-only" id="report-reason-label">
+            Report reason
+          </h3>
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-white/80">Reason</p>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="report-reason-label">
+              {COMMENT_REPORT_REASONS.map((option) => (
+                <Button
+                  key={option.value}
+                  type="button"
+                  size="sm"
+                  variant={reportReason === option.value ? "glass" : "outline"}
+                  aria-pressed={reportReason === option.value}
+                  onClick={() => setReportReason(option.value)}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="report-comment-details" className="text-sm font-medium text-white/80">
+              Details
+            </label>
+            <Textarea
+              id="report-comment-details"
+              value={reportDescription}
+              maxLength={1000}
+              placeholder="What is wrong with this comment?"
+              onChange={(event) => setReportDescription(event.target.value)}
+              className="min-h-24 text-white"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={reportSubmitting}
+              onClick={closeReportDialog}
+              className="border-white/20 text-white/80"
+            >
+              Cancel
+            </Button>
+            <Button type="button" variant="glass" disabled={reportSubmitting} onClick={submitReport}>
+              {reportSubmitting ? "Sending..." : "Submit report"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

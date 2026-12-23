@@ -261,4 +261,19 @@ public class CreateCommentIntegrationTests : CommentsIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await response.Content.ReadAsStringAsync()).ShouldContain(RequireVerifiedEmailAttribute.ErrorCode);
     }
+
+    [Fact(DisplayName = "When the target type is Report, CreateComment returns BadRequest.")]
+    public async Task CreateComment_ReportTarget_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await ClientFor("create-report-target@test.com", "User");
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/comments", CommentBody(Guid.NewGuid(), "hello", targetType: "Report"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadBody(response)).GetProperty("message").GetString().ShouldContain("not supported");
+    }
 }

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PolyBucket.Api.Features.Comments.ReportComment.Domain;
 using PolyBucket.Api.Features.Comments.ReportComment.Http;
+using PolyBucket.Database.Entities.Reports;
 using Shouldly;
 using Xunit;
 
@@ -20,11 +21,15 @@ public class ReportCommentControllerTests
     public async Task ReportComment_Success_ReturnsOk()
     {
         // Arrange
-        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, "spam", It.IsAny<CancellationToken>())).ReturnsAsync(new ReportCommentResult(true, false));
+        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, ReportReason.Spam, "spam", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReportCommentResult(true, false));
         var controller = new ReportCommentController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.ReportComment(Guid.NewGuid(), new ReportCommentRequest { Reason = "spam" }, CancellationToken.None);
+        var result = await controller.ReportComment(
+            Guid.NewGuid(),
+            new ReportCommentRequest { Reason = ReportReason.Spam, Description = "spam" },
+            CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<OkObjectResult>();
@@ -34,11 +39,15 @@ public class ReportCommentControllerTests
     public async Task ReportComment_NotStored_ReturnsBadRequest()
     {
         // Arrange
-        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, "spam", It.IsAny<CancellationToken>())).ReturnsAsync(new ReportCommentResult(false, false));
+        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, ReportReason.Spam, "spam", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReportCommentResult(false, false));
         var controller = new ReportCommentController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.ReportComment(Guid.NewGuid(), new ReportCommentRequest { Reason = "spam" }, CancellationToken.None);
+        var result = await controller.ReportComment(
+            Guid.NewGuid(),
+            new ReportCommentRequest { Reason = ReportReason.Spam, Description = "spam" },
+            CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<BadRequestObjectResult>();
@@ -48,27 +57,33 @@ public class ReportCommentControllerTests
     public async Task ReportComment_Disabled_ReturnsForbidden()
     {
         // Arrange
-        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, "spam", It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, ReportReason.Spam, "spam", It.IsAny<CancellationToken>()))
             .ThrowsAsync(new UnauthorizedAccessException("Reporting is disabled on this site."));
         var controller = new ReportCommentController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.ReportComment(Guid.NewGuid(), new ReportCommentRequest { Reason = "spam" }, CancellationToken.None);
+        var result = await controller.ReportComment(
+            Guid.NewGuid(),
+            new ReportCommentRequest { Reason = ReportReason.Spam, Description = "spam" },
+            CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
     }
 
-    [Fact(DisplayName = "When the reason is rejected, the controller returns BadRequest.")]
-    public async Task ReportComment_InvalidReason_ReturnsBadRequest()
+    [Fact(DisplayName = "When the description is rejected, the controller returns BadRequest.")]
+    public async Task ReportComment_InvalidDescription_ReturnsBadRequest()
     {
         // Arrange
-        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, "spam", It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, ReportReason.Spam, "spam", It.IsAny<CancellationToken>()))
             .ThrowsAsync(new ArgumentException("Report details are required."));
         var controller = new ReportCommentController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.ReportComment(Guid.NewGuid(), new ReportCommentRequest { Reason = "spam" }, CancellationToken.None);
+        var result = await controller.ReportComment(
+            Guid.NewGuid(),
+            new ReportCommentRequest { Reason = ReportReason.Spam, Description = "spam" },
+            CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<BadRequestObjectResult>();
@@ -81,23 +96,29 @@ public class ReportCommentControllerTests
         var controller = new ReportCommentController(_service.Object).WithUser(null);
 
         // Act
-        var result = await controller.ReportComment(Guid.NewGuid(), new ReportCommentRequest { Reason = "spam" }, CancellationToken.None);
+        var result = await controller.ReportComment(
+            Guid.NewGuid(),
+            new ReportCommentRequest { Reason = ReportReason.Spam, Description = "spam" },
+            CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();
-        _service.Verify(s => s.ReportAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _service.Verify(s => s.ReportAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ReportReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact(DisplayName = "When the comment target is inaccessible, the controller returns NotFound.")]
     public async Task ReportComment_InaccessibleTarget_ReturnsNotFound()
     {
         // Arrange
-        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, "spam", It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, ReportReason.Spam, "spam", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReportCommentResult(false, true));
         var controller = new ReportCommentController(_service.Object).WithUser(_userId);
 
         // Act
-        var result = await controller.ReportComment(Guid.NewGuid(), new ReportCommentRequest { Reason = "spam" }, CancellationToken.None);
+        var result = await controller.ReportComment(
+            Guid.NewGuid(),
+            new ReportCommentRequest { Reason = ReportReason.Spam, Description = "spam" },
+            CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<NotFoundResult>();

@@ -13,7 +13,6 @@ public class CommentTargetParserTests
     [InlineData("user", CommentTargetType.UserProfile)]
     [InlineData("userprofile", CommentTargetType.UserProfile)]
     [InlineData("collection", CommentTargetType.Collection)]
-    [InlineData("report", CommentTargetType.Report)]
     public void TryParse_KnownType_Succeeds(string input, CommentTargetType expected)
     {
         // Arrange
@@ -33,6 +32,19 @@ public class CommentTargetParserTests
     {
         // Arrange
         var input = "printer";
+
+        // Act
+        var parsed = CommentTargetParser.TryParse(input, Guid.NewGuid(), out _);
+
+        // Assert
+        parsed.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "When the target type is report, parsing fails.")]
+    public void TryParse_Report_Fails()
+    {
+        // Arrange
+        var input = "report";
 
         // Act
         var parsed = CommentTargetParser.TryParse(input, Guid.NewGuid(), out _);

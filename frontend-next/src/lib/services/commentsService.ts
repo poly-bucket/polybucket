@@ -1,6 +1,8 @@
 import axiosInstance from "@/lib/api/axiosConfig";
 
-export type CommentTargetType = "Model" | "UserProfile" | "Collection" | "Report";
+export type CommentTargetType = "Model" | "UserProfile" | "Collection";
+
+export type CommentReportReason = "Inappropriate" | "Spam" | "Copyright" | "Other";
 
 export interface CommentTarget {
   targetId: string;
@@ -62,8 +64,14 @@ const targetPath: Record<CommentTargetType, string> = {
   Model: "model",
   UserProfile: "userprofile",
   Collection: "collection",
-  Report: "report",
 };
+
+export const COMMENT_REPORT_REASONS: { value: CommentReportReason; label: string }[] = [
+  { value: "Inappropriate", label: "Inappropriate" },
+  { value: "Spam", label: "Spam" },
+  { value: "Copyright", label: "Copyright" },
+  { value: "Other", label: "Other" },
+];
 
 export async function getComments(
   target: CommentTarget,
@@ -119,8 +127,12 @@ export async function removeCommentReaction(
   return data;
 }
 
-export async function reportComment(commentId: string, reason: string): Promise<void> {
-  await axiosInstance.post(`/api/comments/${commentId}/report`, { reason });
+export async function reportComment(
+  commentId: string,
+  reason: CommentReportReason,
+  description: string
+): Promise<void> {
+  await axiosInstance.post(`/api/comments/${commentId}/report`, { reason, description });
 }
 
 export function applyReaction(comment: CommentItem, result: CommentReactionResult): CommentItem {

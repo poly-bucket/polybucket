@@ -18,7 +18,7 @@ public class ReportCommentController(IReportCommentService reportCommentService)
     /// Reports a comment to the moderators.
     /// </summary>
     /// <param name="commentId">The comment id.</param>
-    /// <param name="request">Why the comment is being reported.</param>
+    /// <param name="request">The report category and optional details.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">The report was submitted.</response>
     /// <response code="400">The report could not be submitted.</response>
@@ -41,7 +41,12 @@ public class ReportCommentController(IReportCommentService reportCommentService)
 
         try
         {
-            var result = await reportCommentService.ReportAsync(commentId, userId.Value, request.Reason.Trim(), cancellationToken);
+            var result = await reportCommentService.ReportAsync(
+                commentId,
+                userId.Value,
+                request.Reason,
+                request.Description ?? string.Empty,
+                cancellationToken);
             if (result.NotFound)
             {
                 return NotFound();

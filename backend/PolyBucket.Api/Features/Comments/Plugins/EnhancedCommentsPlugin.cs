@@ -8,6 +8,7 @@ using PolyBucket.Api.Features.Reports.Domain;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Notifications.Domain;
+using PolyBucket.Database.Entities.Reports;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -179,34 +180,92 @@ namespace PolyBucket.Api.Features.Comments.Plugins
 
         private async Task PublishCommentNotificationsAsync(EnhancedComment comment, CommentTarget target, Guid? repliedToAuthorId)
         {
-            Guid? modelAuthorId = null;
+            Guid? targetOwnerId = null;
             string? actionUrl = null;
-            if (target.TargetType == CommentTargetType.Model)
+
+            switch (target.TargetType)
             {
-                var model = await _context.Models
-                    .AsNoTracking()
-                    .Where(m => m.Id == target.TargetId)
-                    .Select(m => new { m.AuthorId, m.Name })
-                    .FirstOrDefaultAsync();
-                if (model != null)
+                case CommentTargetType.Model:
                 {
-                    modelAuthorId = model.AuthorId;
-                    actionUrl = $"/models/{target.TargetId}#comments";
-                    await _notificationPublisher.PublishAsync(new NotificationRequest
+                    var model = await _context.Models
+                        .AsNoTracking()
+                        .Where(m => m.Id == target.TargetId)
+                        .Select(m => new { m.AuthorId, m.Name })
+                        .FirstOrDefaultAsync();
+                    if (model != null)
                     {
-                        RecipientUserId = model.AuthorId,
-                        ActorUserId = comment.AuthorId,
-                        Type = NotificationType.CommentAdded,
-                        Title = $"{NotificationRequest.ActorToken} commented on your model",
-                        Message = $"{NotificationRequest.ActorToken} commented on \"{model.Name}\": {Preview(comment.Content)}",
-                        ActionUrl = actionUrl,
-                        RelatedEntityId = comment.Id,
-                        RelatedEntityType = "Comment"
-                    });
+                        targetOwnerId = model.AuthorId;
+                        actionUrl = $"/models/{target.TargetId}#comments";
+                        await _notificationPublisher.PublishAsync(new NotificationRequest
+                        {
+                            RecipientUserId = model.AuthorId,
+                            ActorUserId = comment.AuthorId,
+                            Type = NotificationType.CommentAdded,
+                            Title = $"{NotificationRequest.ActorToken} commented on your model",
+                            Message = $"{NotificationRequest.ActorToken} commented on \"{model.Name}\": {Preview(comment.Content)}",
+                            ActionUrl = actionUrl,
+                            RelatedEntityId = comment.Id,
+                            RelatedEntityType = "Comment"
+                        });
+                    }
+
+                    break;
+                }
+                case CommentTargetType.UserProfile:
+                {
+                    var profile = await _context.Users
+                        .AsNoTracking()
+                        .Where(u => u.Id == target.TargetId && u.DeletedAt == null)
+                        .Select(u => new { u.Id, u.Username })
+                        .FirstOrDefaultAsync();
+                    if (profile != null)
+                    {
+                        targetOwnerId = profile.Id;
+                        actionUrl = $"/profile/{profile.Username}";
+                        await _notificationPublisher.PublishAsync(new NotificationRequest
+                        {
+                            RecipientUserId = profile.Id,
+                            ActorUserId = comment.AuthorId,
+                            Type = NotificationType.CommentAdded,
+                            Title = $"{NotificationRequest.ActorToken} commented on your profile",
+                            Message = $"{NotificationRequest.ActorToken} commented on your profile: {Preview(comment.Content)}",
+                            ActionUrl = actionUrl,
+                            RelatedEntityId = comment.Id,
+                            RelatedEntityType = "Comment"
+                        });
+                    }
+
+                    break;
+                }
+                case CommentTargetType.Collection:
+                {
+                    var collection = await _context.Collections
+                        .AsNoTracking()
+                        .Where(c => c.Id == target.TargetId && c.DeletedAt == null)
+                        .Select(c => new { c.OwnerId, c.Name })
+                        .FirstOrDefaultAsync();
+                    if (collection != null)
+                    {
+                        targetOwnerId = collection.OwnerId;
+                        actionUrl = $"/collections/{target.TargetId}";
+                        await _notificationPublisher.PublishAsync(new NotificationRequest
+                        {
+                            RecipientUserId = collection.OwnerId,
+                            ActorUserId = comment.AuthorId,
+                            Type = NotificationType.CommentAdded,
+                            Title = $"{NotificationRequest.ActorToken} commented on your collection",
+                            Message = $"{NotificationRequest.ActorToken} commented on \"{collection.Name}\": {Preview(comment.Content)}",
+                            ActionUrl = actionUrl,
+                            RelatedEntityId = comment.Id,
+                            RelatedEntityType = "Comment"
+                        });
+                    }
+
+                    break;
                 }
             }
 
-            if (repliedToAuthorId.HasValue && repliedToAuthorId != modelAuthorId)
+            if (repliedToAuthorId.HasValue && repliedToAuthorId != targetOwnerId)
             {
                 await _notificationPublisher.PublishAsync(new NotificationRequest
                 {
@@ -221,13 +280,13 @@ namespace PolyBucket.Api.Features.Comments.Plugins
                 });
             }
 
-            await PublishMentionNotificationsAsync(comment, actionUrl, modelAuthorId, repliedToAuthorId);
+            await PublishMentionNotificationsAsync(comment, actionUrl, targetOwnerId, repliedToAuthorId);
         }
 
         private async Task PublishMentionNotificationsAsync(
             EnhancedComment comment,
             string? actionUrl,
-            Guid? modelAuthorId,
+            Guid? targetOwnerId,
             Guid? repliedToAuthorId)
         {
             try
@@ -251,7 +310,7 @@ namespace PolyBucket.Api.Features.Comments.Plugins
                     mentionedNames,
                     matchingUsers,
                     comment.AuthorId,
-                    modelAuthorId,
+                    targetOwnerId,
                     repliedToAuthorId);
 
                 foreach (var (_, recipientId) in recipients)
@@ -459,7 +518,7 @@ namespace PolyBucket.Api.Features.Comments.Plugins
                 .ToListAsync();
         }
 
-        public async Task<bool> ReportCommentAsync(Guid commentId, Guid reporterId, string reason)
+        public async Task<bool> ReportCommentAsync(Guid commentId, Guid reporterId, ReportReason reason, string description)
         {
             if (!await _context.EnhancedComments.AnyAsync(c => c.Id == commentId))
             {
@@ -472,22 +531,31 @@ namespace PolyBucket.Api.Features.Comments.Plugins
                     ReportType.Comment,
                     commentId,
                     reporterId,
-                    ReportReason.Other,
-                    reason
-                );
+                    reason,
+                    description);
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Failed to submit report for comment {CommentId}", commentId);
                 return false;
             }
         }
 
         public async Task<bool> DeleteAllCommentsForTargetAsync(CommentTarget target, Guid deletedByUserId, CancellationToken cancellationToken = default)
         {
-            await _context.EnhancedComments
-                .Where(c => c.TargetId == target.TargetId && c.TargetType == target.TargetType)
-                .ExecuteDeleteAsync(cancellationToken);
+            var query = _context.EnhancedComments
+                .Where(c => c.TargetId == target.TargetId && c.TargetType == target.TargetType);
+            var deletedCount = await query.CountAsync(cancellationToken);
+            await query.ExecuteDeleteAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Deleted {DeletedCount} comments on {TargetType} {TargetId} by user {DeletedByUserId}",
+                deletedCount,
+                target.TargetType,
+                target.TargetId,
+                deletedByUserId);
+
             return true;
         }
 
@@ -599,6 +667,11 @@ namespace PolyBucket.Api.Features.Comments.Plugins
 
         private async Task ValidateTargetExistsAsync(CommentTarget target)
         {
+            if (target.TargetType == CommentTargetType.Report)
+            {
+                throw new InvalidOperationException($"Comment target type {target.TargetType} is not supported");
+            }
+
             bool exists = target.TargetType switch
             {
                 CommentTargetType.Model => await _context.Models.AnyAsync(m => m.Id == target.TargetId && m.DeletedAt == null),

@@ -1,11 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using PolyBucket.Database.Entities.Comments;
+using PolyBucket.Database.Entities.Reports;
 
 namespace PolyBucket.Api.Features.Comments.ReportComment.Http;
 
 public class ReportCommentRequest
 {
     [Required]
-    [StringLength(CommentLimits.MaxReasonLength, MinimumLength = 1)]
-    public string Reason { get; set; } = string.Empty;
+    public ReportReason Reason { get; set; }
+
+    [StringLength(CommentLimits.MaxReasonLength)]
+    public string Description { get; set; } = string.Empty;
 }
