@@ -184,7 +184,9 @@ environment:
   - Mcp__AllowedHosts__0=localhost
 ```
 
-**First-cut tools:** `search_models`, `get_model`, `list_categories`, `list_collections`, `get_notifications`, `download_model` (presigned URL metadata), `add_comment`, `upload_model` (HTTP multipart guidance). Tool access requires both permissions on the API key and matching ACL grants for the key owner; if policy filtering leaves the key with no effective grants, MCP tools deny the call. See [ADR-002](docs/decisions/002-mcp-server-support.md).
+**First-cut tools:** `search_models`, `get_model`, `list_categories`, `list_collections`, `get_notifications`, `download_model` (presigned URL metadata), `add_comment`, `upload_model` (HTTP multipart guidance). Tool access requires both permissions on the API key and matching ACL grants for the key owner; if policy filtering leaves the key with no effective grants, MCP tools deny the call.
+
+For multi-file ZIP downloads and model uploads, MCP tools point agents at `GET /api/models/{id}/download` and `POST /api/models` with the same API key (`Authorization: Bearer pb_<key>.<secret>` or `X-API-Key`). Per-key rate limits and usage audit apply to `/mcp` requests, not those HTTP file transfers. See [ADR-002](docs/decisions/002-mcp-server-support.md).
 
 Swagger UI is available in Development.
 

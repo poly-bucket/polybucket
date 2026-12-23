@@ -157,6 +157,7 @@ public static class ServiceCollectionExtensions
             _ => { });
 
         services.AddScoped<IApiKeyValidator, ApiKeyValidator>();
+        services.AddScoped<IApiKeyRequestAuthenticator, ApiKeyRequestAuthenticator>();
 
         return services;
     }

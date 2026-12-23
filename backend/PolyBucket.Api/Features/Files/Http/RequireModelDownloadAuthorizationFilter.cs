@@ -3,17 +3,32 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using PolyBucket.Api.Common;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
+using PolyBucket.Api.Features.ApiManagement.Authentication;
 using PolyBucket.Api.Features.SystemSettings.Services;
 
 namespace PolyBucket.Api.Features.Files.Http;
 
 public sealed class RequireModelDownloadAuthorizationFilter(
     ISiteModelDownloadPolicy downloadPolicy,
-    IPermissionService permissionService) : IAsyncAuthorizationFilter
+    IPermissionService permissionService,
+    IApiKeyRequestAuthenticator apiKeyRequestAuthenticator) : IAsyncAuthorizationFilter
 {
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        if (!await downloadPolicy.AreModelDownloadsEnabledAsync(context.HttpContext.RequestAborted))
+        var httpContext = context.HttpContext;
+        if (McpHttpFallbackRouteMatcher.IsModelZipDownloadRequest(httpContext.Request.Path))
+        {
+            var apiKeyAuth = await apiKeyRequestAuthenticator.TryAuthenticateAsync(
+                httpContext,
+                httpContext.RequestAborted);
+            if (apiKeyAuth.Outcome == ApiKeyRequestAuthenticationOutcome.Failed)
+            {
+                context.Result = ApiKeyHttpAuthorizationProblems.InvalidApiKey(apiKeyAuth.FailureDetail);
+                return;
+            }
+        }
+
+        if (!await downloadPolicy.AreModelDownloadsEnabledAsync(httpContext.RequestAborted))
         {
             context.Result = new ObjectResult(new ProblemDetails
             {
@@ -27,7 +42,16 @@ public sealed class RequireModelDownloadAuthorizationFilter(
             return;
         }
 
-        var user = context.HttpContext.User;
+        var user = httpContext.User;
+        if (user.IsApiKeyPrincipal())
+        {
+            if (!user.HasAllApiKeyPermissionClaims(ApiKeyPrincipalExtensions.ModelDownloadHttpPermissions))
+            {
+                context.Result = new ForbidResult();
+                return;
+            }
+        }
+
         var userIdClaim = user.FindUserIdClaim();
         if (!string.IsNullOrEmpty(userIdClaim) && Guid.TryParse(userIdClaim, out var userId))
         {
@@ -42,7 +66,7 @@ public sealed class RequireModelDownloadAuthorizationFilter(
             return;
         }
 
-        if (!await downloadPolicy.IsAnonymousModelDownloadAllowedAsync(context.HttpContext.RequestAborted))
+        if (!await downloadPolicy.IsAnonymousModelDownloadAllowedAsync(httpContext.RequestAborted))
         {
             context.Result = new UnauthorizedObjectResult(new ProblemDetails
             {

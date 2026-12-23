@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using PolyBucket.Api.Common;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
+using PolyBucket.Api.Features.ApiManagement.Authentication;
 using PolyBucket.Api.Features.Authentication.Authorization;
 using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Features.SystemSettings.Services;
@@ -12,11 +13,34 @@ namespace PolyBucket.Api.Features.Models.CreateModel.Http;
 public sealed class RequireModelUploadAuthorizationFilter(
     ISiteModelUploadPolicy uploadPolicy,
     IPermissionService permissionService,
-    IEmailVerificationGate emailVerificationGate) : IAsyncAuthorizationFilter
+    IEmailVerificationGate emailVerificationGate,
+    IApiKeyRequestAuthenticator apiKeyRequestAuthenticator) : IAsyncAuthorizationFilter
 {
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        var user = context.HttpContext.User;
+        var httpContext = context.HttpContext;
+        if (McpHttpFallbackRouteMatcher.IsModelCreateRequest(httpContext.Request.Path, httpContext.Request.Method))
+        {
+            var apiKeyAuth = await apiKeyRequestAuthenticator.TryAuthenticateAsync(
+                httpContext,
+                httpContext.RequestAborted);
+            if (apiKeyAuth.Outcome == ApiKeyRequestAuthenticationOutcome.Failed)
+            {
+                context.Result = ApiKeyHttpAuthorizationProblems.InvalidApiKey(apiKeyAuth.FailureDetail);
+                return;
+            }
+        }
+
+        var user = httpContext.User;
+        if (user.IsApiKeyPrincipal())
+        {
+            if (!user.HasAllApiKeyPermissionClaims(ApiKeyPrincipalExtensions.ModelUploadHttpPermissions))
+            {
+                context.Result = new ForbidResult();
+                return;
+            }
+        }
+
         var userIdClaim = user.FindUserIdClaim();
         Guid? userId = null;
         if (!string.IsNullOrEmpty(userIdClaim) && Guid.TryParse(userIdClaim, out var parsedUserId))
@@ -33,7 +57,7 @@ public sealed class RequireModelUploadAuthorizationFilter(
                 return;
             }
 
-            if (!await emailVerificationGate.IsSatisfiedAsync(user, context.HttpContext.RequestAborted))
+            if (!await emailVerificationGate.IsSatisfiedAsync(user, httpContext.RequestAborted))
             {
                 context.Result = RequireVerifiedEmailAttribute.CreateForbiddenResult();
             }
@@ -41,7 +65,7 @@ public sealed class RequireModelUploadAuthorizationFilter(
             return;
         }
 
-        if (!await uploadPolicy.IsAnonymousModelUploadAllowedAsync(context.HttpContext.RequestAborted))
+        if (!await uploadPolicy.IsAnonymousModelUploadAllowedAsync(httpContext.RequestAborted))
         {
             context.Result = new UnauthorizedObjectResult(new ProblemDetails
             {

@@ -21,12 +21,14 @@ public class DownloadModelController : ControllerBase
 
     /// <summary>
     /// Download a model as a single file or a ZIP of files and previews.
+    /// Callers may authenticate with a JWT session or an API key (Authorization Bearer pb_&lt;key&gt;.&lt;secret&gt; or X-API-Key).
     /// </summary>
     [HttpGet("{id}/download")]
     [AllowAnonymous]
     [ServiceFilter(typeof(RequireModelDownloadAuthorizationFilter))]
     [Produces("application/octet-stream", "application/zip", "application/json")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]

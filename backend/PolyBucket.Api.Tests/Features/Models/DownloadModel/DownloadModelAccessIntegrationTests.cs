@@ -5,6 +5,7 @@ using PolyBucket.Api.Tests.Factories;
 using PolyBucket.Database.Entities.SystemSettings;
 using Shouldly;
 using System.Net;
+using System.Net.Http.Headers;
 using Xunit;
 
 namespace PolyBucket.Api.Tests.Features.Models.DownloadModel;
@@ -29,6 +30,25 @@ public class DownloadModelAccessIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "When anonymous downloads are off, a signed-in JWT user is not rejected as Unauthorized on download.")]
+    public async Task Download_JwtUser_NotUnauthorizedWhenAnonymousDisabled()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await SetDownloadPolicyAsync(allowAnonDownloads: false, enableDownloads: true);
+        var user = await UserFactory.CreateTestUser();
+        await DbContext.SaveChangesAsync();
+        var client = Factory.CreateClient();
+        var token = await GetAuthTokenWithClient(client, user.Email, "TestPassword123!");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Act
+        var response = await client.GetAsync($"/api/models/{Guid.NewGuid()}/download");
+
+        // Assert
+        response.StatusCode.ShouldNotBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact(DisplayName = "When model downloads are disabled site-wide, unauthenticated download returns Forbidden.")]

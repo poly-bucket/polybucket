@@ -25,6 +25,7 @@ namespace PolyBucket.Api.Features.Models.CreateModel.Http
 
         /// <summary>
         /// Creates a new model with file uploads.
+        /// Callers may authenticate with a JWT session or an API key (Authorization Bearer pb_&lt;key&gt;.&lt;secret&gt; or X-API-Key).
         /// </summary>
         [HttpPost]
         [DisableRequestSizeLimit]
