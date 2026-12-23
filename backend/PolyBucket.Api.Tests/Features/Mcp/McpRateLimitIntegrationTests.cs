@@ -110,6 +110,9 @@ public class McpRateLimitIntegrationTests : SystemSettingsHostTest
         first.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
         second.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         second.Headers.Contains("Retry-After").ShouldBeTrue();
+        var retryAfterSeconds = int.Parse(second.Headers.GetValues("Retry-After").Single());
+        retryAfterSeconds.ShouldBeGreaterThanOrEqualTo(1);
+        retryAfterSeconds.ShouldBeLessThanOrEqualTo(3600);
     }
 
     private static object McpInitializeBody() => new

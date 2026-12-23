@@ -192,7 +192,7 @@ public class McpApiKeyRateLimitMiddlewareTests
         // Assert
         nextCalled.ShouldBeFalse();
         context.Response.StatusCode.ShouldBe(StatusCodes.Status429TooManyRequests);
-        context.Response.Headers.RetryAfter.ToString().ShouldNotBeNullOrWhiteSpace();
+        context.Response.Headers.RetryAfter.ToString().ShouldBe("30");
     }
 
     [Fact(DisplayName = "When ApiKey authentication does not succeed, the middleware skips rate limiting and calls next.")]

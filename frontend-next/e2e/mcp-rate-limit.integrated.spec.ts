@@ -139,6 +139,8 @@ test.describe("Integrated · MCP rate limit", { tag: "@integrated" }, () => {
     // Assert
     expect(first.status).not.toBe(429);
     expect(second.status).toBe(429);
-    expect(second.headers["retry-after"]).toBeTruthy();
+    const retryAfter = Number.parseInt(second.headers["retry-after"] ?? "", 10);
+    expect(retryAfter).toBeGreaterThanOrEqualTo(1);
+    expect(retryAfter).toBeLessThanOrEqualTo(3600);
   });
 });
