@@ -605,6 +605,31 @@ export async function startFederationHandshake(
   return data;
 }
 
+export type FederationHandshakeHistoryItem = {
+  id: string;
+  peerUrl: string;
+  peerName: string;
+  initiatorUrl: string;
+  responderUrl: string;
+  direction: string;
+  status: string;
+  errorMessage?: string | null;
+  createdAt: string;
+  updatedAt?: string | null;
+  completedAt?: string | null;
+  expiresAt: string;
+};
+
+export async function getFederationHandshakeHistory(): Promise<
+  FederationHandshakeHistoryItem[]
+> {
+  const axios = (await import("@/lib/api/axiosConfig")).default;
+  const { data } = await axios.get<FederationHandshakeHistoryItem[]>(
+    "/api/federation/handshakes"
+  );
+  return data;
+}
+
 export type RegenerateFederationInviteCodeResponse = {
   federationInviteCode: string;
 };

@@ -27,6 +27,7 @@ namespace PolyBucket.Api.Features.Federation.Repository
         
         // Handshakes
         Task<FederationHandshake?> GetHandshakeAsync(Guid id);
+        Task<IEnumerable<FederationHandshake>> GetAllHandshakesAsync();
         Task<IEnumerable<FederationHandshake>> GetHandshakesAsync(Guid instanceId);
         Task<FederationHandshake> AddHandshakeAsync(FederationHandshake handshake);
         Task<FederationHandshake> UpdateHandshakeAsync(FederationHandshake handshake);

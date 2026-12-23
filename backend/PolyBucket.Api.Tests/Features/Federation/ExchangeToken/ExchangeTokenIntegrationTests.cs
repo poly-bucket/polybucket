@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using PolyBucket.Database.Entities.Federation;
+using PolyBucket.Api.Features.Federation.GetHandshakeHistory.Http;
 using Shouldly;
 
 namespace PolyBucket.Api.Tests.Features.Federation.ExchangeToken;
@@ -122,6 +123,14 @@ public class ExchangeTokenIntegrationTests : FederationIntegrationTest
         peer.Status.ShouldBe(FederationStatus.Active);
         peer.OurToken.ShouldNotBeNullOrWhiteSpace();
         peer.TheirToken.ShouldNotBeNullOrWhiteSpace();
+
+        var (adminClient, _) = await AdminClientWithUser("exchange-history-admin@test.com");
+        var historyResponse = await adminClient.GetAsync("/api/federation/handshakes");
+        historyResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var history = await ReadAsync<List<FederationHandshakeHistoryItemDto>>(historyResponse);
+        history.Count.ShouldBe(1);
+        history[0].Status.ShouldBe(HandshakeStatus.TokenExchanged.ToString());
+        history[0].Direction.ShouldBe("Inbound");
     }
 
     private async Task<FederationHandshake> SeedHandshakeAsync(DateTime expiresAt)

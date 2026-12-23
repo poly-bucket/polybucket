@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using PolyBucket.Api.Features.Federation.GetHandshakeHistory.Http;
 using PolyBucket.Api.Features.Federation.StartHandshake.Http;
 using PolyBucket.Database.Entities.Federation;
 using Shouldly;
@@ -168,6 +169,18 @@ public class StartHandshakeIntegrationTests : FederationIntegrationTest
         peer.BaseUrl.ShouldBe("https://remote.example.com");
         peer.OurToken.ShouldNotBeNullOrWhiteSpace();
         peer.TheirToken.ShouldNotBeNullOrWhiteSpace();
+
+        var handshake = await DbContext.FederationHandshakes.SingleAsync();
+        handshake.Status.ShouldBe(HandshakeStatus.TokenExchanged);
+        handshake.ResponderInstanceId.ShouldBe(peer.Id);
+
+        var historyResponse = await client.GetAsync("/api/federation/handshakes");
+        historyResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var history = await ReadAsync<List<FederationHandshakeHistoryItemDto>>(historyResponse);
+        history.Count.ShouldBe(1);
+        history[0].Status.ShouldBe(HandshakeStatus.TokenExchanged.ToString());
+        history[0].PeerUrl.ShouldBe("https://remote.example.com");
+        history[0].Direction.ShouldBe("Outbound");
     }
 
     private static object Body(

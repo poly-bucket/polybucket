@@ -12,6 +12,7 @@ const mockGetStagedFederatedModels = vi.fn();
 const mockImportFederatedModel = vi.fn();
 const mockSyncFederatedInstance = vi.fn();
 const mockStartFederationHandshake = vi.fn();
+const mockGetFederationHandshakeHistory = vi.fn();
 const mockUpdateFederatedInstance = vi.fn();
 
 vi.mock("sonner", () => ({
@@ -41,6 +42,7 @@ vi.mock("@/lib/services/adminService", () => ({
   deleteFederatedInstance: (...args: unknown[]) => mockDeleteFederatedInstance(...args),
   getFederationHealth: (...args: unknown[]) => mockGetFederationHealth(...args),
   startFederationHandshake: (...args: unknown[]) => mockStartFederationHandshake(...args),
+  getFederationHandshakeHistory: (...args: unknown[]) => mockGetFederationHandshakeHistory(...args),
   syncFederatedInstance: (...args: unknown[]) => mockSyncFederatedInstance(...args),
   getStagedFederatedModels: (...args: unknown[]) => mockGetStagedFederatedModels(...args),
   importFederatedModel: (...args: unknown[]) => mockImportFederatedModel(...args),
@@ -66,6 +68,7 @@ describe("FederationTab", () => {
     mockImportFederatedModel.mockReset();
     mockSyncFederatedInstance.mockReset();
     mockStartFederationHandshake.mockReset();
+    mockGetFederationHandshakeHistory.mockReset();
     mockUpdateFederatedInstance.mockReset();
     vi.mocked(toast.success).mockClear();
     vi.mocked(toast.error).mockClear();
@@ -75,6 +78,7 @@ describe("FederationTab", () => {
     mockDeleteFederatedInstance.mockResolvedValue(undefined);
     mockGetFederationHealth.mockResolvedValue({ isReachable: true, responseTimeMs: 12 });
     mockGetStagedFederatedModels.mockResolvedValue([]);
+    mockGetFederationHandshakeHistory.mockResolvedValue([]);
   });
 
   it("shows an empty state when there are no instances", async () => {
@@ -500,10 +504,59 @@ describe("FederationTab", () => {
     expect(mockSyncFederatedInstance).not.toHaveBeenCalled();
   });
 
+  it("shows handshake history empty state when there are no handshakes", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    render(<FederationTab />);
+
+    // Act
+    await user.click(await screen.findByRole("tab", { name: "Handshakes" }));
+
+    // Assert
+    expect(await screen.findByText("No handshakes yet")).toBeInTheDocument();
+  });
+
+  it("renders handshake history with in-progress rows first", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockGetFederationHandshakeHistory.mockResolvedValue([
+      {
+        id: "hs-done",
+        peerName: "Done Peer",
+        peerUrl: "https://done.example.com",
+        direction: "Outbound",
+        status: "TokenExchanged",
+        createdAt: "2026-01-02T00:00:00Z",
+        updatedAt: "2026-01-02T00:10:00Z",
+      },
+      {
+        id: "hs-pending",
+        peerName: "Pending Peer",
+        peerUrl: "https://pending.example.com",
+        direction: "Outbound",
+        status: "Accepted",
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:05:00Z",
+      },
+    ]);
+    render(<FederationTab />);
+
+    // Act
+    await user.click(await screen.findByRole("tab", { name: "Handshakes" }));
+
+    // Assert
+    const rows = await screen.findAllByRole("row");
+    const bodyRows = rows.slice(1);
+    expect(bodyRows[0]).toHaveTextContent("Pending Peer");
+    expect(bodyRows[0]).toHaveTextContent("Accepted");
+    expect(bodyRows[1]).toHaveTextContent("Done Peer");
+  });
+
   it("starts a handshake with the remote URL and invite code", async () => {
     // Arrange
     const user = userEvent.setup();
     mockStartFederationHandshake.mockResolvedValue({ instanceId: "inst-2", status: "Active" });
+    mockGetFederationHandshakeHistory.mockResolvedValue([]);
     render(<FederationTab />);
     await user.click(await screen.findByRole("tab", { name: "Handshakes" }));
     const open = await screen.findByRole("button", { name: "Initiate Handshake" });
@@ -522,6 +575,7 @@ describe("FederationTab", () => {
       remoteName: undefined,
       remoteInviteCode: "invite-1",
     });
+    await waitFor(() => expect(mockGetFederationHandshakeHistory).toHaveBeenCalledTimes(2));
   });
 
   it("keeps Initiate disabled until the remote URL and invite code are filled", async () => {

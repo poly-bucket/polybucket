@@ -56,7 +56,9 @@ import {
   deleteFederatedInstance,
   getFederationHealth,
   startFederationHandshake,
+  getFederationHandshakeHistory,
   syncFederatedInstance,
+  type FederationHandshakeHistoryItem,
   getStagedFederatedModels,
   importFederatedModel,
   type FederatedInstanceItem,
@@ -77,17 +79,42 @@ function statusTone(status?: string): AdminTone {
   switch (status?.toLowerCase()) {
     case "active":
     case "synced":
+    case "tokenexchanged":
+    case "completed":
       return "success";
     case "pending":
     case "syncing":
+    case "initiated":
+    case "accepted":
       return "warning";
     case "error":
     case "failed":
     case "deleted":
+    case "rejected":
+    case "expired":
       return "danger";
     default:
       return "neutral";
   }
+}
+
+const IN_PROGRESS_HANDSHAKE_STATUSES = new Set(["initiated", "accepted"]);
+
+function sortHandshakeHistory(
+  items: FederationHandshakeHistoryItem[]
+): FederationHandshakeHistoryItem[] {
+  return [...items].sort((a, b) => {
+    const aProgress = IN_PROGRESS_HANDSHAKE_STATUSES.has(a.status.toLowerCase())
+      ? 0
+      : 1;
+    const bProgress = IN_PROGRESS_HANDSHAKE_STATUSES.has(b.status.toLowerCase())
+      ? 0
+      : 1;
+    if (aProgress !== bProgress) {
+      return aProgress - bProgress;
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
 }
 
 function formatFileSize(bytes: number): string {
@@ -916,6 +943,28 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
   const [remoteInviteCode, setRemoteInviteCode] = useState("");
   const [initiating, setInitiating] = useState(false);
 
+  const {
+    data: history,
+    isLoading,
+    error,
+    refetch,
+  } = useAdminQuery(getFederationHandshakeHistory);
+
+  const historyList = history ?? [];
+  const hasInProgressHandshake = historyList.some((item) =>
+    IN_PROGRESS_HANDSHAKE_STATUSES.has(item.status.toLowerCase())
+  );
+
+  useEffect(() => {
+    if (!hasInProgressHandshake) {
+      return;
+    }
+    const interval = window.setInterval(() => {
+      void refetch();
+    }, 3000);
+    return () => window.clearInterval(interval);
+  }, [hasInProgressHandshake, refetch]);
+
   const initiateMutation = useAdminMutation(
     (r: { remoteUrl: string; remoteName?: string; remoteInviteCode: string }) =>
       startFederationHandshake(r),
@@ -935,10 +984,13 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
       setRemoteUrl("");
       setRemoteName("");
       setRemoteInviteCode("");
+      await refetch();
     } finally {
       setInitiating(false);
     }
   };
+
+  const sortedHistory = sortHandshakeHistory(historyList);
 
   return (
     <AdminSection
@@ -964,13 +1016,58 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
         </AdminNotice>
       )}
 
-      <div className="rounded-xl border border-dashed border-white/15">
-        <AdminEmptyState
-          icon={Handshake}
-          title="Handshake history is not available yet"
-          description="Initiate a handshake with the remote instance base URL and name to connect."
-        />
-      </div>
+      {error && <AdminErrorState message={error} onRetry={refetch} />}
+
+      {isLoading ? (
+        <TableRowsSkeleton variant="default" rows={4} />
+      ) : sortedHistory.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-white/15">
+          <AdminEmptyState
+            icon={Handshake}
+            title="No handshakes yet"
+            description="Initiate a handshake with a remote instance base URL and invite code to connect."
+          />
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-white/10 bg-black/10">
+          <table className="w-full text-sm">
+            <thead className="bg-black/15">
+              <tr className="border-b border-white/[0.08]">
+                <th className={adminTableHeadClass}>Peer</th>
+                <th className={adminTableHeadClass}>Peer URL</th>
+                <th className={adminTableHeadClass}>Direction</th>
+                <th className={adminTableHeadClass}>Status</th>
+                <th className={adminTableHeadClass}>Created</th>
+                <th className={adminTableHeadClass}>Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sortedHistory.map((item) => (
+                <tr key={item.id} className={adminTableRowClass}>
+                  <td className={`${adminTableCellClass} font-medium text-white`}>
+                    {item.peerName || item.peerUrl}
+                  </td>
+                  <td className={`${adminTableCellClass} max-w-[14rem] truncate text-white/70`}>
+                    {item.peerUrl}
+                  </td>
+                  <td className={adminTableCellClass}>
+                    <StatusPill tone="neutral">{item.direction}</StatusPill>
+                  </td>
+                  <td className={adminTableCellClass}>
+                    <StatusPill tone={statusTone(item.status)}>{item.status}</StatusPill>
+                  </td>
+                  <td className={`${adminTableCellClass} text-sm text-white/55`}>
+                    {formatDate(item.createdAt)}
+                  </td>
+                  <td className={`${adminTableCellClass} text-sm text-white/55`}>
+                    {item.updatedAt ? formatDate(item.updatedAt) : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <Dialog open={initiateOpen} onOpenChange={setInitiateOpen}>
         <DialogContent variant="glass">

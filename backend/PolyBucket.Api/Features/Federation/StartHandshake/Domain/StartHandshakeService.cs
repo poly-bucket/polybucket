@@ -68,6 +68,19 @@ public class StartHandshakeService(
             return new UnprocessableEntityObjectResult(detail);
         }
 
+        var localHandshake = new FederationHandshake
+        {
+            Id = Guid.NewGuid(),
+            InitiatorUrl = identity.BaseUrl.TrimEnd('/'),
+            ResponderUrl = remoteBase,
+            Status = HandshakeStatus.Initiated,
+            ExpiresAt = DateTime.UtcNow.AddHours(24),
+            CreatedById = Guid.Empty,
+            CreatedAt = DateTime.UtcNow
+        };
+        repository.Context.FederationHandshakes.Add(localHandshake);
+        await repository.Context.SaveChangesAsync(cancellationToken);
+
         var httpClient = httpClientFactory.CreateClient(FederationWellKnownClient.HttpClientName);
 
         var initiateBody = new InitiateHandshakeRequest
@@ -84,16 +97,23 @@ public class StartHandshakeService(
 
         if (!initiateResponse.IsSuccessStatusCode)
         {
+            await MarkHandshakeFailedAsync(localHandshake, "Remote instance rejected the handshake", cancellationToken);
             return new UnprocessableEntityObjectResult("Remote instance rejected the handshake");
         }
 
         var initiate = await ReadPeerJsonAsync<InitiateHandshakeResponse>(initiateResponse, cancellationToken);
         if (initiate == null || initiate.HandshakeId == Guid.Empty || string.IsNullOrWhiteSpace(initiate.HandshakeToken))
         {
+            await MarkHandshakeFailedAsync(localHandshake, "Invalid handshake response from remote instance", cancellationToken);
             return new UnprocessableEntityObjectResult("Invalid handshake response from remote instance");
         }
 
         var localPeer = await GetOrCreateLocalPeerAsync(remoteBase, request.RemoteName ?? initiate.ResponderName, cancellationToken);
+
+        localHandshake.Status = HandshakeStatus.Accepted;
+        localHandshake.ResponderInstanceId = localPeer.Id;
+        localHandshake.UpdatedAt = DateTime.UtcNow;
+        await repository.Context.SaveChangesAsync(cancellationToken);
 
         var ourToken = await tokenService.GenerateTokenAsync(localPeer.Id, localPeer.Id, identity.BaseUrl, 90);
 
@@ -112,17 +132,20 @@ public class StartHandshakeService(
 
         if (!exchangeResponse.IsSuccessStatusCode)
         {
+            await MarkHandshakeFailedAsync(localHandshake, "Remote instance failed token exchange", cancellationToken);
             return new UnprocessableEntityObjectResult("Remote instance failed token exchange");
         }
 
         var exchange = await ReadPeerJsonAsync<ExchangeTokenResponse>(exchangeResponse, cancellationToken);
         if (exchange == null || string.IsNullOrWhiteSpace(exchange.OurToken))
         {
+            await MarkHandshakeFailedAsync(localHandshake, "Invalid token exchange response from remote instance", cancellationToken);
             return new UnprocessableEntityObjectResult("Invalid token exchange response from remote instance");
         }
 
         if (!string.Equals(exchange.Status, HandshakeStatus.TokenExchanged.ToString(), StringComparison.OrdinalIgnoreCase))
         {
+            await MarkHandshakeFailedAsync(localHandshake, "Remote instance did not complete token exchange", cancellationToken);
             return new UnprocessableEntityObjectResult("Remote instance did not complete token exchange");
         }
 
@@ -132,6 +155,10 @@ public class StartHandshakeService(
         localPeer.TheirTokenExpiry = exchange.TokenExpiry;
         localPeer.Status = FederationStatus.Active;
         localPeer.Name = request.RemoteName?.Trim() ?? initiate.ResponderName ?? localPeer.Name;
+
+        localHandshake.Status = HandshakeStatus.TokenExchanged;
+        localHandshake.CompletedAt = DateTime.UtcNow;
+        localHandshake.UpdatedAt = DateTime.UtcNow;
 
         await repository.Context.SaveChangesAsync(cancellationToken);
 
@@ -143,6 +170,17 @@ public class StartHandshakeService(
             Status = exchange.Status,
             Message = exchange.Message
         });
+    }
+
+    private async Task MarkHandshakeFailedAsync(
+        FederationHandshake handshake,
+        string errorMessage,
+        CancellationToken cancellationToken)
+    {
+        handshake.Status = HandshakeStatus.Failed;
+        handshake.ErrorMessage = errorMessage;
+        handshake.UpdatedAt = DateTime.UtcNow;
+        await repository.Context.SaveChangesAsync(cancellationToken);
     }
 
     private async Task<FederatedInstance> GetOrCreateLocalPeerAsync(
@@ -173,7 +211,6 @@ public class StartHandshakeService(
         return peer;
     }
 
-// this absolutely sucks lmao
     private static async Task<T?> ReadPeerJsonAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
         where T : class
     {

@@ -37,6 +37,8 @@ public static class FederationDependencyInjectionMapping
             GetFederatedInstance.Repository.IGetFederatedInstanceRepository, GetFederatedInstance.Repository.GetFederatedInstanceRepository>(services);
         Register<GetFederatedInstances.Domain.IGetFederatedInstancesService, GetFederatedInstances.Domain.GetFederatedInstancesService,
             GetFederatedInstances.Repository.IGetFederatedInstancesRepository, GetFederatedInstances.Repository.GetFederatedInstancesRepository>(services);
+        Register<GetHandshakeHistory.Domain.IGetHandshakeHistoryService, GetHandshakeHistory.Domain.GetHandshakeHistoryService,
+            GetHandshakeHistory.Repository.IGetHandshakeHistoryRepository, GetHandshakeHistory.Repository.GetHandshakeHistoryRepository>(services);
         Register<UpdateFederatedInstance.Domain.IUpdateFederatedInstanceService, UpdateFederatedInstance.Domain.UpdateFederatedInstanceService,
             UpdateFederatedInstance.Repository.IUpdateFederatedInstanceRepository, UpdateFederatedInstance.Repository.UpdateFederatedInstanceRepository>(services);
         Register<GetFederationHealth.Domain.IGetFederationHealthService, GetFederationHealth.Domain.GetFederationHealthService,

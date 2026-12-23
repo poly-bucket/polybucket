@@ -68,6 +68,12 @@ test.describe(
       await expect(page.getByText("Handshake initiated")).toBeVisible({
         timeout: VISIBLE_TIMEOUT,
       });
+      await expect(page.getByText(getSiteBPublicHttpsUrl())).toBeVisible({
+        timeout: VISIBLE_TIMEOUT,
+      });
+      await expect(page.getByText("TokenExchanged")).toBeVisible({
+        timeout: VISIBLE_TIMEOUT,
+      });
       await page.getByRole("tab", { name: "Instances" }).click();
       await expect(page.getByText("Active").first()).toBeVisible({ timeout: VISIBLE_TIMEOUT });
 

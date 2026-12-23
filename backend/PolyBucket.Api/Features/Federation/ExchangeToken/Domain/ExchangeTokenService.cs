@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using PolyBucket.Api.Features.Federation.ExchangeToken.Http;
 using PolyBucket.Api.Features.Federation.ExchangeToken.Repository;
 using PolyBucket.Api.Features.Federation.Services;
+using PolyBucket.Database.Entities.Federation;
 
 namespace PolyBucket.Api.Features.Federation.ExchangeToken.Domain;
 
@@ -76,6 +77,7 @@ public class ExchangeTokenService(
             instance.TheirToken = await tokenService.EncryptTokenAsync(request.TheirToken);
             instance.TheirTokenExpiry = theirTokenExpiry;
             handshake.Status = HandshakeStatus.TokenExchanged;
+            handshake.CompletedAt = DateTime.UtcNow;
             instance.Status = FederationStatus.Active;
         }
         else
@@ -124,15 +126,15 @@ public class ExchangeTokenService(
             };
 
             repository.Context.FederatedInstances.Add(instance);
+        }
 
-            if (isInitiator)
-            {
-                handshake.ResponderInstanceId = instance.Id;
-            }
-            else
-            {
-                handshake.InitiatorInstanceId = instance.Id;
-            }
+        if (isInitiator)
+        {
+            handshake.ResponderInstanceId = instance.Id;
+        }
+        else
+        {
+            handshake.InitiatorInstanceId = instance.Id;
         }
 
         return instance;

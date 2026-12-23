@@ -153,6 +153,28 @@ describe("adminService", () => {
       expect(result).toEqual({ id: "local-1", isFederated: true });
     });
 
+    it("getFederationHandshakeHistory loads handshake rows from the admin API", async () => {
+      // Arrange
+      const rows = [
+        {
+          id: "hs-1",
+          peerUrl: "https://remote.example.com",
+          peerName: "Remote",
+          direction: "Outbound",
+          status: "TokenExchanged",
+          createdAt: "2026-01-01T00:00:00Z",
+        },
+      ];
+      mockAxiosGet.mockResolvedValue({ data: rows });
+
+      // Act
+      const result = await adminService.getFederationHandshakeHistory();
+
+      // Assert
+      expect(mockAxiosGet).toHaveBeenCalledWith("/api/federation/handshakes");
+      expect(result).toEqual(rows);
+    });
+
     it("startFederationHandshake posts the remote URL and invite code", async () => {
       // Arrange
       const request = {

@@ -77,6 +77,12 @@ public class StartHandshakeServiceTests
         decryptedOurToken.ShouldBe(handler.CapturedExchangeRequest.TheirToken);
         (await localTokenService.ValidateTokenAsync(decryptedOurToken, peer.Id)).ShouldBeTrue();
         (await localTokenService.DecryptTokenAsync(peer.TheirToken!)).ShouldBe(remoteToken);
+
+        var localHandshake = await context.FederationHandshakes.SingleAsync();
+        localHandshake.Status.ShouldBe(HandshakeStatus.TokenExchanged);
+        localHandshake.ResponderInstanceId.ShouldBe(peer.Id);
+        localHandshake.CompletedAt.ShouldNotBeNull();
+        localHandshake.HandshakeToken.ShouldBeNull();
     }
 
     [Fact(DisplayName = "Start returns 422 and leaves the local peer Pending without tokens when remote status stays Accepted.")]
@@ -117,6 +123,10 @@ public class StartHandshakeServiceTests
         peer.OurTokenExpiry.ShouldBeNull();
         peer.TheirToken.ShouldBeNull();
         peer.TheirTokenExpiry.ShouldBeNull();
+
+        var localHandshake = await context.FederationHandshakes.SingleAsync();
+        localHandshake.Status.ShouldBe(HandshakeStatus.Failed);
+        localHandshake.ErrorMessage.ShouldNotBeNullOrWhiteSpace();
     }
 
     [Theory(DisplayName = "Start returns 400 and stores no peer when the remote URL is internal.")]

@@ -201,6 +201,15 @@ namespace PolyBucket.Api.Features.Federation.Repository
                 .FirstOrDefaultAsync(h => h.Id == id);
         }
 
+        public async Task<IEnumerable<FederationHandshake>> GetAllHandshakesAsync()
+        {
+            return await _context.FederationHandshakes
+                .Include(h => h.InitiatorInstance)
+                .Include(h => h.ResponderInstance)
+                .OrderByDescending(h => h.CreatedAt)
+                .ToListAsync();
+        }
+
         public async Task<IEnumerable<FederationHandshake>> GetHandshakesAsync(Guid instanceId)
         {
             return await _context.FederationHandshakes

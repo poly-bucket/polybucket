@@ -95,6 +95,45 @@ public class ExchangeTokenServiceTests
         savedInstance.TheirToken.ShouldBeNull();
     }
 
+    [Fact(DisplayName = "Exchange links handshake to an existing peer when the remote instance already exists.")]
+    public async Task ExchangeToken_ExistingPeer_SetsHandshakeInstanceId()
+    {
+        // Arrange
+        var (service, context, localTokenService, handshake) = CreateService();
+        var existingPeer = new FederatedInstance
+        {
+            Id = Guid.NewGuid(),
+            Name = "Existing Peer",
+            BaseUrl = "https://site-a.example.com",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            CreatedById = Guid.Empty,
+            CreatedAt = DateTime.UtcNow
+        };
+        context.FederatedInstances.Add(existingPeer);
+        await context.SaveChangesAsync();
+
+        var theirToken = await localTokenService.GenerateTokenAsync(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "https://site-a.example.com",
+            90);
+
+        // Act
+        var result = await service.ExchangeTokenAsync(new ExchangeTokenRequest
+        {
+            HandshakeId = handshake.Id,
+            HandshakeToken = handshake.HandshakeToken!,
+            InstanceName = "Site A",
+            TheirToken = theirToken
+        });
+
+        // Assert
+        result.Result.ShouldBeOfType<OkObjectResult>();
+        var savedHandshake = await context.FederationHandshakes.SingleAsync(h => h.Id == handshake.Id);
+        savedHandshake.InitiatorInstanceId.ShouldBe(existingPeer.Id);
+    }
+
     [Fact(DisplayName = "Exchange returns 400 when TheirToken cannot be parsed for an expiration.")]
     public async Task ExchangeToken_UnreadableTheirToken_ReturnsBadRequest()
     {
