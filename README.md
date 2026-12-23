@@ -107,7 +107,7 @@ Moderators and admins: model queue, reports, user bans, audit log, moderation se
 
 ### Administration
 
-Admins: dashboard, users/roles/permissions, upload and site policy, session TTL, theme presets or custom colors, plugin reload and marketplace (see [`examples/plugins`](examples/plugins)), **federation**—connect peer instances, health checks, handshake.
+Admins: dashboard, users/roles/permissions, upload and site policy, session TTL, theme presets or custom colors, plugin reload and marketplace (see [`examples/plugins`](examples/plugins)), **federation**—private, invite-only peering between specific instances (share an invite link, preview the remote site, handshake). This is not an open federated network like the Fediverse.
 
 ## Compare
 

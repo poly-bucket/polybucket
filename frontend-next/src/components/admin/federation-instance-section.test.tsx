@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@/test/test-utils";
 import { FederationInstanceSection } from "./federation-instance-section";
+import { buildFederationInviteLink } from "@/lib/federation/inviteLink";
 
 const mockGetSiteSettings = vi.fn();
 const mockUpdateSiteSettings = vi.fn();
@@ -53,5 +54,43 @@ describe("FederationInstanceSection", () => {
     const inviteInput = screen.getByLabelText("Federation invite code");
     expect(inviteInput).toHaveValue("abcd••••••••9876");
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("abcd1234wxyz9876");
+  });
+
+  it("copies an invite link built from the public site URL", async () => {
+    // Arrange
+    mockGetEmailSettings.mockResolvedValue({ publicBaseUrl: "https://models.example.com" });
+    mockGetSiteSettings.mockResolvedValue({
+      enableFederation: true,
+      instanceName: "Node",
+      federationInviteCode: "code-xyz",
+    });
+
+    // Act
+    render(<FederationInstanceSection />);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Copy invite link")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByLabelText("Copy invite link"));
+
+    // Assert
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      buildFederationInviteLink("https://models.example.com", "code-xyz")
+    );
+  });
+
+  it("disables copy invite link when the public site URL is missing", async () => {
+    // Arrange
+    mockGetEmailSettings.mockResolvedValue({ publicBaseUrl: "" });
+    mockGetSiteSettings.mockResolvedValue({
+      enableFederation: true,
+      instanceName: "Node",
+      federationInviteCode: "code-xyz",
+    });
+
+    // Act
+    render(<FederationInstanceSection />);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Copy invite link")).toBeDisabled();
+    });
   });
 });

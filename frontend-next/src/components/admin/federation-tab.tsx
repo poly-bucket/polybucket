@@ -56,6 +56,7 @@ import {
   deleteFederatedInstance,
   getFederationHealth,
   startFederationHandshake,
+  previewFederationPeer,
   getFederationHandshakeHistory,
   syncFederatedInstance,
   type FederationHandshakeHistoryItem,
@@ -72,6 +73,8 @@ import { CreateFederatedInstanceRequest } from "@/lib/api/client";
 import { toast } from "sonner";
 import { TableRowsSkeleton } from "@/components/ui/skeletons";
 import { FederationInstanceSection } from "./federation-instance-section";
+import { parseFederationInviteLink } from "@/lib/federation/inviteLink";
+import { getEmailSettings } from "@/lib/services/emailService";
 
 const HEALTH_COOLDOWN_MS = 10000;
 
@@ -936,12 +939,39 @@ function StagedCatalogTab({
   );
 }
 
+function normalizeFederationBaseUrl(url: string): string {
+  try {
+    const parsed = new URL(url.trim());
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname.replace(/\/$/, "") || ""}`.toLowerCase();
+  } catch {
+    return url.trim().toLowerCase().replace(/\/$/, "");
+  }
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
   const [initiateOpen, setInitiateOpen] = useState(false);
+  const [inviteLinkInput, setInviteLinkInput] = useState("");
   const [remoteUrl, setRemoteUrl] = useState("");
   const [remoteName, setRemoteName] = useState("");
   const [remoteInviteCode, setRemoteInviteCode] = useState("");
   const [initiating, setInitiating] = useState(false);
+  const [localPublicBaseUrl, setLocalPublicBaseUrl] = useState("");
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewIdentity, setPreviewIdentity] = useState<{
+    instanceName: string;
+    software: string;
+    federationEnabled: boolean;
+  } | null>(null);
 
   const {
     data: history,
@@ -965,6 +995,110 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
     return () => window.clearInterval(interval);
   }, [hasInProgressHandshake, refetch]);
 
+  useEffect(() => {
+    let cancelled = false;
+    getEmailSettings()
+      .then((email) => {
+        if (!cancelled) {
+          setLocalPublicBaseUrl(email.publicBaseUrl?.trim() ?? "");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLocalPublicBaseUrl("");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const clearPreview = useCallback(() => {
+    setPreviewIdentity(null);
+    setPreviewError(null);
+    setPreviewLoading(false);
+  }, []);
+
+  const runPreview = useCallback(
+    async (url: string) => {
+      const trimmed = url.trim();
+      if (!isHttpsUrl(trimmed)) {
+        clearPreview();
+        return;
+      }
+      if (
+        localPublicBaseUrl &&
+        normalizeFederationBaseUrl(trimmed) === normalizeFederationBaseUrl(localPublicBaseUrl)
+      ) {
+        setPreviewIdentity(null);
+        setPreviewError("Remote URL must point at a different instance than this site.");
+        setPreviewLoading(false);
+        return;
+      }
+      setPreviewLoading(true);
+      setPreviewError(null);
+      setPreviewIdentity(null);
+      try {
+        const result = await previewFederationPeer({ remoteUrl: trimmed });
+        setPreviewIdentity({
+          instanceName: result.instanceName?.trim() || trimmed,
+          software: result.software?.trim() || "PolyBucket",
+          federationEnabled: result.federationEnabled ?? true,
+        });
+      } catch {
+        setPreviewError("Could not preview the remote instance. Check the URL and try again.");
+      } finally {
+        setPreviewLoading(false);
+      }
+    },
+    [clearPreview, localPublicBaseUrl]
+  );
+
+  const applyInviteLink = useCallback(
+    (raw: string) => {
+      const parsed = parseFederationInviteLink(raw);
+      if (!parsed) {
+        return false;
+      }
+      setRemoteUrl(parsed.url);
+      setRemoteInviteCode(parsed.code);
+      void runPreview(parsed.url);
+      return true;
+    },
+    [runPreview]
+  );
+
+  useEffect(() => {
+    const parsed = parseFederationInviteLink(window.location.href);
+    if (!parsed) {
+      return;
+    }
+    setInitiateOpen(true);
+    setInviteLinkInput("");
+    setRemoteUrl(parsed.url);
+    setRemoteInviteCode(parsed.code);
+    const { pathname, search } = window.location;
+    window.history.replaceState(null, "", `${pathname}${search}`);
+    void runPreview(parsed.url);
+  }, [runPreview]);
+
+  useEffect(() => {
+    if (!initiateOpen) {
+      return;
+    }
+    const trimmed = remoteUrl.trim();
+    if (!trimmed || !isHttpsUrl(trimmed)) {
+      clearPreview();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void runPreview(trimmed);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [remoteUrl, initiateOpen, runPreview, clearPreview]);
+
+  const previewReady = Boolean(previewIdentity) && !previewError && !previewLoading;
+
   const initiateMutation = useAdminMutation(
     (r: { remoteUrl: string; remoteName?: string; remoteInviteCode: string }) =>
       startFederationHandshake(r),
@@ -981,9 +1115,11 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
         remoteInviteCode: remoteInviteCode.trim(),
       });
       setInitiateOpen(false);
+      setInviteLinkInput("");
       setRemoteUrl("");
       setRemoteName("");
       setRemoteInviteCode("");
+      clearPreview();
       await refetch();
     } finally {
       setInitiating(false);
@@ -1025,7 +1161,7 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
           <AdminEmptyState
             icon={Handshake}
             title="No handshakes yet"
-            description="Initiate a handshake with a remote instance base URL and invite code to connect."
+            description="Paste an invite link from a peer admin, or enter their public URL and invite code."
           />
         </div>
       ) : (
@@ -1074,11 +1210,37 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
           <DialogHeader>
             <DialogTitle>Initiate Handshake</DialogTitle>
             <DialogDescription>
-              Connect with a remote federation instance. Enter the remote
-              instance&apos;s base URL and optionally its name.
+              Federation is invite-only. Paste an invite link from the peer admin
+              or enter their HTTPS public URL and invite code. Confirm the identity
+              preview, then initiate the handshake.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            <AdminFormField
+              label="Invite link"
+              description="Paste the full link from the other admin. URL and invite code will fill in below."
+            >
+              <Input
+                variant="glass"
+                value={inviteLinkInput}
+                onChange={(e) => setInviteLinkInput(e.target.value)}
+                onPaste={(e) => {
+                  const text = e.clipboardData.getData("text");
+                  if (applyInviteLink(text)) {
+                    e.preventDefault();
+                    setInviteLinkInput("");
+                  }
+                }}
+                onBlur={() => {
+                  if (inviteLinkInput.trim()) {
+                    applyInviteLink(inviteLinkInput);
+                    setInviteLinkInput("");
+                  }
+                }}
+                placeholder="Paste invite link"
+                className="text-white"
+              />
+            </AdminFormField>
             <AdminFormField label="Remote instance URL">
               <Input
                 variant="glass"
@@ -1106,6 +1268,21 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
                 className="text-white font-mono"
               />
             </AdminFormField>
+            {(previewLoading || previewError || previewIdentity) && (
+              <AdminNotice tone={previewError ? "warning" : previewLoading ? "info" : "success"}>
+                {previewLoading && "Checking remote instance…"}
+                {previewError && previewError}
+                {previewIdentity && !previewError && !previewLoading && (
+                  <span>
+                    <span className="font-medium text-white">{previewIdentity.instanceName}</span>
+                    {" · "}
+                    {previewIdentity.software}
+                    {" · "}
+                    Federation {previewIdentity.federationEnabled ? "enabled" : "disabled"}
+                  </span>
+                )}
+              </AdminNotice>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setInitiateOpen(false)}>
@@ -1114,7 +1291,12 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
             <Button
               variant="default"
               onClick={handleInitiate}
-              disabled={initiating || !remoteUrl.trim() || !remoteInviteCode.trim()}
+              disabled={
+                initiating ||
+                !remoteUrl.trim() ||
+                !remoteInviteCode.trim() ||
+                !previewReady
+              }
             >
               {initiating ? "Initiating..." : "Initiate"}
             </Button>
@@ -1142,7 +1324,7 @@ export function FederationTab() {
       <AdminPageHeader
         eyebrow="Admin / Network"
         title="Federation"
-        description="Connect this instance to other PolyBucket servers and share catalogs."
+        description="Connect this instance to specific peers by invite. Federation is private and invite-only—not an open network."
       />
 
       <div className="mb-6">

@@ -12,6 +12,7 @@ const mockGetStagedFederatedModels = vi.fn();
 const mockImportFederatedModel = vi.fn();
 const mockSyncFederatedInstance = vi.fn();
 const mockStartFederationHandshake = vi.fn();
+const mockPreviewFederationPeer = vi.fn();
 const mockGetFederationHandshakeHistory = vi.fn();
 const mockUpdateFederatedInstance = vi.fn();
 
@@ -35,6 +36,10 @@ vi.mock("./federation-instance-section", async () => {
   };
 });
 
+vi.mock("@/lib/services/emailService", () => ({
+  getEmailSettings: vi.fn().mockResolvedValue({ publicBaseUrl: "https://local.example.com" }),
+}));
+
 vi.mock("@/lib/services/adminService", () => ({
   getFederatedInstances: (...args: unknown[]) => mockGetFederatedInstances(...args),
   createFederatedInstance: (...args: unknown[]) => mockCreateFederatedInstance(...args),
@@ -42,6 +47,7 @@ vi.mock("@/lib/services/adminService", () => ({
   deleteFederatedInstance: (...args: unknown[]) => mockDeleteFederatedInstance(...args),
   getFederationHealth: (...args: unknown[]) => mockGetFederationHealth(...args),
   startFederationHandshake: (...args: unknown[]) => mockStartFederationHandshake(...args),
+  previewFederationPeer: (...args: unknown[]) => mockPreviewFederationPeer(...args),
   getFederationHandshakeHistory: (...args: unknown[]) => mockGetFederationHandshakeHistory(...args),
   syncFederatedInstance: (...args: unknown[]) => mockSyncFederatedInstance(...args),
   getStagedFederatedModels: (...args: unknown[]) => mockGetStagedFederatedModels(...args),
@@ -68,6 +74,7 @@ describe("FederationTab", () => {
     mockImportFederatedModel.mockReset();
     mockSyncFederatedInstance.mockReset();
     mockStartFederationHandshake.mockReset();
+    mockPreviewFederationPeer.mockReset();
     mockGetFederationHandshakeHistory.mockReset();
     mockUpdateFederatedInstance.mockReset();
     vi.mocked(toast.success).mockClear();
@@ -79,6 +86,12 @@ describe("FederationTab", () => {
     mockGetFederationHealth.mockResolvedValue({ isReachable: true, responseTimeMs: 12 });
     mockGetStagedFederatedModels.mockResolvedValue([]);
     mockGetFederationHandshakeHistory.mockResolvedValue([]);
+    mockPreviewFederationPeer.mockResolvedValue({
+      instanceName: "Remote Node",
+      software: "PolyBucket",
+      federationEnabled: true,
+      remoteUrl: "https://remote.example.com",
+    });
   });
 
   it("shows an empty state when there are no instances", async () => {
@@ -566,6 +579,7 @@ describe("FederationTab", () => {
     await user.click(open);
     await user.type(screen.getByLabelText("Remote instance URL"), "  https://remote.example.com  ");
     await user.type(screen.getByLabelText("Remote invite code"), " invite-1 ");
+    await waitFor(() => expect(mockPreviewFederationPeer).toHaveBeenCalled());
     await user.click(screen.getByRole("button", { name: "Initiate", exact: true }));
 
     // Assert
@@ -578,9 +592,10 @@ describe("FederationTab", () => {
     await waitFor(() => expect(mockGetFederationHandshakeHistory).toHaveBeenCalledTimes(2));
   });
 
-  it("keeps Initiate disabled until the remote URL and invite code are filled", async () => {
+  it("keeps Initiate disabled until preview succeeds and the invite code is filled", async () => {
     // Arrange
     const user = userEvent.setup();
+    mockPreviewFederationPeer.mockRejectedValue(new Error("unreachable"));
     render(<FederationTab />);
     await user.click(await screen.findByRole("tab", { name: "Handshakes" }));
     const open = await screen.findByRole("button", { name: "Initiate Handshake" });
@@ -589,10 +604,35 @@ describe("FederationTab", () => {
     // Act
     await user.click(open);
     await user.type(screen.getByLabelText("Remote instance URL"), "https://remote.example.com");
+    await user.type(screen.getByLabelText("Remote invite code"), "invite-1");
 
     // Assert
-    expect(screen.getByRole("button", { name: "Initiate", exact: true })).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Initiate", exact: true })).toBeDisabled()
+    );
     expect(mockStartFederationHandshake).not.toHaveBeenCalled();
+  });
+
+  it("fills URL and invite code when an invite link is pasted", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    const { buildFederationInviteLink } = await import("@/lib/federation/inviteLink");
+    const link = buildFederationInviteLink("https://peer.example", "invite-abc")!;
+    render(<FederationTab />);
+    await user.click(await screen.findByRole("tab", { name: "Handshakes" }));
+    await user.click(await screen.findByRole("button", { name: "Initiate Handshake" }));
+
+    // Act
+    const inviteField = screen.getByPlaceholderText("Paste invite link");
+    await user.click(inviteField);
+    await user.paste(link);
+
+    // Assert
+    await waitFor(() => {
+      expect(screen.getByLabelText("Remote instance URL")).toHaveValue("https://peer.example");
+    });
+    expect(screen.getByLabelText("Remote invite code")).toHaveValue("invite-abc");
+    await waitFor(() => expect(screen.getByText(/Remote Node/)).toBeInTheDocument());
   });
 
   it("continues Import all after one model fails and reports the failure count", async () => {

@@ -5,7 +5,7 @@
  * - E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD (bootstrap admin on both sites; default Dev: admin@polybucket.app / Polybucket123)
  *
  * By default prepares site B in beforeAll (publish a public model). Set FED_E2E_SKIP_PEER_PREP=1 and
- * FED_E2E_SITE_B_INVITE_CODE when site B is already configured.
+ * FED_E2E_SITE_B_INVITE_CODE when site B is already configured (used to build an invite link).
  *
  * Run against site A with POLYBUCKET_API_URL / dev server pointed at site A (http://localhost:12001):
  *   npx playwright test --grep "@federation"
@@ -13,7 +13,7 @@
 import { expect, test } from "@playwright/test";
 import { loginAsAdmin } from "./helpers/integratedCredentials";
 import {
-  getSiteBInviteCode,
+  getSiteBInviteLink,
   getSiteBPublicHttpsUrl,
   hasFederationTwoSiteEnv,
   prepareImporterSite,
@@ -25,7 +25,7 @@ import { setPublicBrowsingOverride } from "./publicBrowsingCookie";
 
 const VISIBLE_TIMEOUT = 90_000;
 
-let peerInviteCode = "";
+let peerInviteLink = "";
 
 test.describe(
   "Integrated · Federation two-site",
@@ -36,9 +36,9 @@ test.describe(
         return;
       }
       if (shouldAutoPreparePeerSite()) {
-        peerInviteCode = await preparePeerSite(browser);
+        peerInviteLink = await preparePeerSite(browser);
       } else {
-        peerInviteCode = getSiteBInviteCode() ?? "";
+        peerInviteLink = getSiteBInviteLink() ?? "";
       }
     });
 
@@ -47,11 +47,11 @@ test.describe(
     }) => {
       test.skip(!hasFederationTwoSiteEnv(), "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD");
       test.skip(
-        !peerInviteCode && !getSiteBInviteCode(),
-        "Peer invite code missing; run peer prep or set FED_E2E_SITE_B_INVITE_CODE"
+        !peerInviteLink && !getSiteBInviteLink(),
+        "Peer invite link missing; run peer prep or set FED_E2E_SITE_B_INVITE_CODE"
       );
 
-      const inviteCode = peerInviteCode || getSiteBInviteCode()!;
+      const inviteLink = peerInviteLink || getSiteBInviteLink()!;
 
       // Arrange
       const loggedIn = await loginAsAdmin(page);
@@ -62,8 +62,15 @@ test.describe(
       await page.goto("/admin/federation");
       await page.getByRole("tab", { name: "Handshakes" }).click();
       await page.getByRole("button", { name: "Initiate Handshake" }).click();
-      await page.getByLabel("Remote instance URL").fill(getSiteBPublicHttpsUrl());
-      await page.getByLabel("Remote invite code").fill(inviteCode);
+      const inviteLinkField = page.getByPlaceholder("Paste invite link");
+      await inviteLinkField.fill(inviteLink);
+      await inviteLinkField.blur();
+      await expect(page.getByLabel("Remote instance URL")).toHaveValue(getSiteBPublicHttpsUrl(), {
+        timeout: VISIBLE_TIMEOUT,
+      });
+      await expect(page.getByText("Federation E2E Site B").or(page.getByText(/PolyBucket/))).toBeVisible({
+        timeout: VISIBLE_TIMEOUT,
+      });
       await page.getByRole("button", { name: "Initiate", exact: true }).click();
 
       // Assert

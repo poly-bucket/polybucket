@@ -15,6 +15,7 @@ import { getEmailSettings } from "@/lib/services/emailService";
 import Link from "next/link";
 import { Button } from "@/components/primitives/button";
 import { maskInviteCode } from "@/lib/federation/maskInviteCode";
+import { buildFederationInviteLink } from "@/lib/federation/inviteLink";
 import { regenerateFederationInviteCode } from "@/lib/services/adminService";
 
 type FederationInstanceSectionProps = {
@@ -29,6 +30,7 @@ export function FederationInstanceSection({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [missingPublicUrl, setMissingPublicUrl] = useState(false);
+  const [publicBaseUrl, setPublicBaseUrl] = useState("");
   const [regeneratingCode, setRegeneratingCode] = useState(false);
 
   const load = useCallback(async () => {
@@ -55,13 +57,16 @@ export function FederationInstanceSection({
   useEffect(() => {
     if (!form?.enableFederation) {
       setMissingPublicUrl(false);
+      setPublicBaseUrl("");
       return;
     }
     let cancelled = false;
     getEmailSettings()
       .then((email) => {
         if (!cancelled) {
-          setMissingPublicUrl(!email.publicBaseUrl?.trim());
+          const url = email.publicBaseUrl?.trim() ?? "";
+          setPublicBaseUrl(url);
+          setMissingPublicUrl(!url);
         }
       })
       .catch(() => {
@@ -89,6 +94,18 @@ export function FederationInstanceSection({
       toast.success("Invite code copied");
     } catch {
       toast.error("Failed to copy invite code");
+    }
+  };
+
+  const copyInviteLink = async () => {
+    const code = form?.federationInviteCode?.trim();
+    const link = buildFederationInviteLink(publicBaseUrl, code ?? "");
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success("Invite link copied");
+    } catch {
+      toast.error("Failed to copy invite link");
     }
   };
 
@@ -188,7 +205,7 @@ export function FederationInstanceSection({
       {form.enableFederation && (
         <AdminField
           label="Federation invite code"
-          description="Share this code with admins of instances you want to connect. They enter it when starting a handshake toward this site."
+          description="Federation is invite-only. Share an invite link or code with another admin so they can pair their instance with yours."
         >
           <div className="flex items-center gap-2">
             <Input
@@ -207,6 +224,17 @@ export function FederationInstanceSection({
               aria-label="Copy invite code"
             >
               <Copy className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={copyInviteLink}
+              disabled={!form.federationInviteCode?.trim() || !publicBaseUrl}
+              aria-label="Copy invite link"
+            >
+              <Copy className="size-4" />
+              Link
             </Button>
             <Button
               type="button"

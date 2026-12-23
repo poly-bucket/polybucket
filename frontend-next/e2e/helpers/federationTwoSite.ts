@@ -1,5 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import path from "node:path";
+import { buildFederationInviteLink } from "../../src/lib/federation/inviteLink";
 import { E2E_CUBE_STL } from "../fixtures/paths";
 import { loginViaUi } from "./loginViaUi";
 import { hasAdminCredentials } from "./integratedCredentials";
@@ -46,6 +47,14 @@ export function getSiteBInviteCode(): string | undefined {
   return process.env.FED_E2E_SITE_B_INVITE_CODE?.trim() || undefined;
 }
 
+export function buildSiteBInviteLink(inviteCode: string): string {
+  const link = buildFederationInviteLink(getSiteBPublicHttpsUrl(), inviteCode);
+  if (!link) {
+    throw new Error("Could not build site B invite link; check public URL and invite code");
+  }
+  return link;
+}
+
 export function shouldAutoPreparePeerSite(): boolean {
   return process.env.FED_E2E_SKIP_PEER_PREP !== "1";
 }
@@ -57,7 +66,19 @@ export function hasFederationTwoSiteEnv(): boolean {
   if (shouldAutoPreparePeerSite()) {
     return true;
   }
-  return Boolean(getSiteBInviteCode());
+  return Boolean(getSiteBInviteCode() && getSiteBPublicHttpsUrl());
+}
+
+export function getSiteBInviteLink(): string | undefined {
+  const code = getSiteBInviteCode();
+  if (!code) {
+    return undefined;
+  }
+  try {
+    return buildSiteBInviteLink(code);
+  } catch {
+    return undefined;
+  }
 }
 
 export async function saveEmailPublicSiteUrl(page: Page, publicUrl: string): Promise<void> {
@@ -168,14 +189,14 @@ export async function preparePeerSite(browser: Browser): Promise<string> {
     await loginViaUi(page, email, password);
     await saveEmailPublicSiteUrl(page, getSiteBPublicHttpsUrl());
     await saveFederationInstance(page, "Federation E2E Site B");
-    await page.getByLabel("Copy invite code").click();
-    const inviteCode = (await page.evaluate(() => navigator.clipboard.readText())).trim();
-    if (!inviteCode) {
-      throw new Error("Site B federation invite code was empty after copy");
+    await page.getByLabel("Copy invite link").click();
+    const inviteLink = (await page.evaluate(() => navigator.clipboard.readText())).trim();
+    if (!inviteLink) {
+      throw new Error("Site B federation invite link was empty after copy");
     }
     await publishPublicModelAsAdmin(page);
     await publishPrivateModelAsAdmin(page);
-    return inviteCode;
+    return inviteLink;
   } finally {
     await context.close();
   }

@@ -175,6 +175,28 @@ describe("adminService", () => {
       expect(result).toEqual(rows);
     });
 
+    it("previewFederationPeer posts the remote URL", async () => {
+      // Arrange
+      const preview = {
+        remoteUrl: "https://remote.example.com",
+        instanceName: "Remote",
+        software: "PolyBucket",
+        federationEnabled: true,
+      };
+      mockAxiosPost.mockResolvedValue({ data: preview });
+
+      // Act
+      const result = await adminService.previewFederationPeer({
+        remoteUrl: "https://remote.example.com",
+      });
+
+      // Assert
+      expect(mockAxiosPost).toHaveBeenCalledWith("/api/federation/handshake/preview", {
+        remoteUrl: "https://remote.example.com",
+      });
+      expect(result).toEqual(preview);
+    });
+
     it("startFederationHandshake posts the remote URL and invite code", async () => {
       // Arrange
       const request = {

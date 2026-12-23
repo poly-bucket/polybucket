@@ -9,7 +9,12 @@ public interface IFederationWellKnownClient
     Task<WellKnownFetchResult> FetchAsync(string publicSiteBaseUrl, CancellationToken cancellationToken = default);
 }
 
-public sealed record WellKnownFetchResult(bool IsValid, string? ErrorMessage);
+public sealed record WellKnownFetchResult(
+    bool IsValid,
+    string? ErrorMessage,
+    string InstanceName = "",
+    string Software = "",
+    bool FederationEnabled = false);
 
 public sealed class FederationWellKnownClient(
     IHttpClientFactory httpClientFactory,
@@ -47,17 +52,30 @@ public sealed class FederationWellKnownClient(
                 return new WellKnownFetchResult(false, "Document missing");
             }
 
-            if (!string.Equals(document.Software, SoftwareName, StringComparison.Ordinal))
+            var software = document.Software ?? string.Empty;
+            var instanceName = document.InstanceName ?? string.Empty;
+
+            if (!string.Equals(software, SoftwareName, StringComparison.Ordinal))
             {
-                return new WellKnownFetchResult(false, "Not a PolyBucket instance");
+                return new WellKnownFetchResult(
+                    false,
+                    "Not a PolyBucket instance",
+                    instanceName,
+                    software,
+                    document.FederationEnabled);
             }
 
             if (!document.FederationEnabled)
             {
-                return new WellKnownFetchResult(false, "Federation disabled on remote instance");
+                return new WellKnownFetchResult(
+                    false,
+                    "Federation disabled on remote instance",
+                    instanceName,
+                    software,
+                    false);
             }
 
-            return new WellKnownFetchResult(true, null);
+            return new WellKnownFetchResult(true, null, instanceName, software, true);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -80,7 +98,10 @@ public sealed class FederationWellKnownClient(
     private sealed class WellKnownDocument
     {
         [JsonPropertyName("software")]
-        public string Software { get; set; } = string.Empty;
+        public string? Software { get; set; }
+
+        [JsonPropertyName("instanceName")]
+        public string? InstanceName { get; set; }
 
         [JsonPropertyName("federationEnabled")]
         public bool FederationEnabled { get; set; }

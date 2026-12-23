@@ -64,6 +64,7 @@ public static class FederationDependencyInjectionMapping
             RegenerateFederationInviteCode.Repository.IRegenerateFederationInviteCodeRepository, RegenerateFederationInviteCode.Repository.RegenerateFederationInviteCodeRepository>(services);
         Register<StartHandshake.Domain.IStartHandshakeService, StartHandshake.Domain.StartHandshakeService,
             StartHandshake.Repository.IStartHandshakeRepository, StartHandshake.Repository.StartHandshakeRepository>(services);
+        services.AddScoped<PreviewFederationPeer.Domain.IPreviewFederationPeerService, PreviewFederationPeer.Domain.PreviewFederationPeerService>();
         Register<GetCatalogModel.Domain.IGetCatalogModelService, GetCatalogModel.Domain.GetCatalogModelService,
             GetCatalogModel.Repository.IGetCatalogModelRepository, GetCatalogModel.Repository.GetCatalogModelRepository>(services);
         Register<GetCatalogModelFile.Domain.IGetCatalogModelFileService, GetCatalogModelFile.Domain.GetCatalogModelFileService,

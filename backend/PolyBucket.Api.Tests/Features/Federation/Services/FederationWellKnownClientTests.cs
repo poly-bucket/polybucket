@@ -25,6 +25,46 @@ public class FederationWellKnownClientTests
         // Assert
         result.IsValid.ShouldBeTrue();
         result.ErrorMessage.ShouldBeNull();
+        result.InstanceName.ShouldBe("");
+        result.Software.ShouldBe("PolyBucket");
+        result.FederationEnabled.ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = "Fetch returns parsed identity fields on success.")]
+    public async Task Fetch_ValidDocument_ReturnsIdentityFields()
+    {
+        // Arrange
+        var client = CreateClient(
+            HttpStatusCode.OK,
+            """{"software":"PolyBucket","instanceName":"Remote Node","federationEnabled":true}""",
+            "application/json");
+
+        // Act
+        var result = await client.FetchAsync("https://remote.example");
+
+        // Assert
+        result.IsValid.ShouldBeTrue();
+        result.InstanceName.ShouldBe("Remote Node");
+        result.Software.ShouldBe("PolyBucket");
+        result.FederationEnabled.ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = "Fetch rejects federation disabled on the remote instance.")]
+    public async Task Fetch_FederationDisabled_ReturnsInvalid()
+    {
+        // Arrange
+        var client = CreateClient(
+            HttpStatusCode.OK,
+            """{"software":"PolyBucket","instanceName":"Remote","federationEnabled":false}""",
+            "application/json");
+
+        // Act
+        var result = await client.FetchAsync("https://remote.example");
+
+        // Assert
+        result.IsValid.ShouldBeFalse();
+        result.ErrorMessage.ShouldBe("Federation disabled on remote instance");
+        result.FederationEnabled.ShouldBeFalse();
     }
 
     [Fact(DisplayName = "Fetch rejects an HTML body without throwing.")]
