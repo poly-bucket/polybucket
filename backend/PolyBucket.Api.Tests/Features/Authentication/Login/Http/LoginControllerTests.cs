@@ -76,7 +76,7 @@ public class LoginControllerTests : IDisposable
 
         // Assert
         result.ShouldBeOfType<UnauthorizedObjectResult>();
-        Message(result).ShouldContain("Email login is not enabled");
+        Message(result).ShouldContain(AuthenticationAccountState.InvalidCredentialsMessage);
     }
 
     [Fact(DisplayName = "When username login is disabled, login returns Unauthorized.")]
@@ -99,7 +99,7 @@ public class LoginControllerTests : IDisposable
 
         // Assert
         result.ShouldBeOfType<UnauthorizedObjectResult>();
-        Message(result).ShouldContain("Username login is not enabled");
+        Message(result).ShouldContain(AuthenticationAccountState.InvalidCredentialsMessage);
     }
 
     [Fact(DisplayName = "When the user is unknown, login returns the same invalid-credentials message.")]

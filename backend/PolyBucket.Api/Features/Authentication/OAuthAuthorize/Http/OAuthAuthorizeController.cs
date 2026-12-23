@@ -8,6 +8,7 @@ namespace PolyBucket.Api.Features.Authentication.OAuthAuthorize.Http;
 [Route("api/auth/oauth")]
 public class OAuthAuthorizeController(
     IOAuthService oauthService,
+    IOAuthStateStore oauthStateStore,
     ILogger<OAuthAuthorizeController> logger) : ControllerBase
 {
     /// <summary>
@@ -20,7 +21,7 @@ public class OAuthAuthorizeController(
     {
         try
         {
-            var stateParam = state ?? Guid.NewGuid().ToString();
+            var stateParam = oauthStateStore.CreateState(provider);
             var authUrl = await oauthService.GetAuthorizationUrlAsync(provider, redirectUri, stateParam);
             return Ok(new { authorizationUrl = authUrl, state = stateParam });
         }

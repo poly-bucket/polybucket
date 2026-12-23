@@ -27,40 +27,62 @@ namespace PolyBucket.Api.Features.Authentication.RefreshToken.Domain
             }
 
             var refreshToken = await _refreshTokenRepository.GetRefreshTokenAsync(command.RefreshToken);
-            if (refreshToken == null || !refreshToken.IsActive)
+            if (refreshToken == null)
             {
-                throw new UnauthorizedAccessException("Invalid or expired refresh token");
+                throw new UnauthorizedAccessException(AuthenticationAccountState.InvalidCredentialsMessage);
             }
 
-            // Get user
-            var user = await _refreshTokenRepository.GetUserByEmailAsync(refreshToken.User.Email);
+            if (refreshToken.RevokedAt != null || !string.IsNullOrEmpty(refreshToken.ReplacedByToken))
+            {
+                await _refreshTokenRepository.RevokeAllRefreshTokensForUserAsync(
+                    refreshToken.UserId,
+                    "Refresh token reuse detected",
+                    command.Client.IpAddress);
+                _logger.LogWarning("Refresh token reuse detected for user {UserId}", refreshToken.UserId);
+                throw new UnauthorizedAccessException(AuthenticationAccountState.InvalidCredentialsMessage);
+            }
+
+            if (!refreshToken.IsActive)
+            {
+                throw new UnauthorizedAccessException(AuthenticationAccountState.InvalidCredentialsMessage);
+            }
+
+            var user = await _refreshTokenRepository.GetUserByIdAsync(refreshToken.UserId, cancellationToken);
             if (user == null)
             {
-                throw new UnauthorizedAccessException("User not found");
+                throw new UnauthorizedAccessException(AuthenticationAccountState.InvalidCredentialsMessage);
             }
 
-            // Revoke the current refresh token
-            await _refreshTokenRepository.RevokeRefreshTokenAsync(command.RefreshToken, "Replaced by new token", command.Client.IpAddress);
+            AuthenticationAccountState.EnsureCanAuthenticate(user);
 
             var authResponse = _tokenService.GenerateAuthenticationResponse(user);
+            var newRawRefresh = authResponse.RefreshToken;
+            var newRefreshHash = string.IsNullOrEmpty(newRawRefresh)
+                ? null
+                : TokenHasher.Hash(newRawRefresh);
 
-            if (!string.IsNullOrEmpty(authResponse.RefreshToken))
+            await _refreshTokenRepository.RevokeRefreshTokenAsync(
+                command.RefreshToken,
+                "Replaced by new token",
+                command.Client.IpAddress,
+                newRefreshHash);
+
+            if (!string.IsNullOrEmpty(newRawRefresh) && newRefreshHash != null)
             {
                 var newRefreshToken = new PolyBucket.Database.Entities.Authentication.RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    Token = authResponse.RefreshToken,
+                    Token = newRefreshHash,
                     UserId = user.Id,
                     ExpiresAt = authResponse.RefreshTokenExpiresAt,
                     CreatedAt = DateTime.UtcNow,
-                    CreatedByIp = command.Client.IpAddress,
-                    ReplacedByToken = authResponse.RefreshToken
+                    CreatedByIp = command.Client.IpAddress
                 };
 
                 await _refreshTokenRepository.CreateRefreshTokenAsync(newRefreshToken);
             }
 
-            _logger.LogInformation("Token refreshed successfully for user: {Email}", user.Email);
+            _logger.LogInformation("Token refreshed successfully for user {UserId}", user.Id);
 
             return new RefreshTokenCommandResponse
             {
@@ -68,4 +90,4 @@ namespace PolyBucket.Api.Features.Authentication.RefreshToken.Domain
             };
         }
     }
-} 
+}

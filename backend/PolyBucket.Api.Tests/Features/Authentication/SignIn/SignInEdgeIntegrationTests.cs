@@ -38,7 +38,7 @@ public class LoginEdgeIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await AuthHostSupport.ReadMessageAsync(response)).ShouldContain("Email login is not enabled");
+        (await AuthHostSupport.ReadMessageAsync(response)).ShouldContain(AuthenticationAccountState.InvalidCredentialsMessage);
     }
 
     [Fact(DisplayName = "When username login is disabled, login returns Unauthorized.")]
@@ -59,7 +59,7 @@ public class LoginEdgeIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await AuthHostSupport.ReadMessageAsync(response)).ShouldContain("Username login is not enabled");
+        (await AuthHostSupport.ReadMessageAsync(response)).ShouldContain(AuthenticationAccountState.InvalidCredentialsMessage);
     }
 
     [Fact(DisplayName = "When failed attempts reach the limit, login returns the lockout message.")]
@@ -89,7 +89,7 @@ public class LoginEdgeIntegrationTests : BaseIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await AuthHostSupport.ReadMessageAsync(response)).ShouldContain("temporarily locked");
+        (await AuthHostSupport.ReadMessageAsync(response)).ShouldContain(AuthenticationAccountState.InvalidCredentialsMessage);
     }
 }
 
@@ -125,7 +125,7 @@ public class RefreshTokenIntegrationTests : BaseIntegrationTest
         // Assert
         rotated.StatusCode.ShouldBe(HttpStatusCode.OK);
         reuse.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        again.StatusCode.ShouldBe(HttpStatusCode.OK);
+        again.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 }
 

@@ -41,62 +41,45 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
 
         public async Task<LoginCommandResponse> Handle(LoginCommand command, CancellationToken cancellationToken)
         {
-            _logger.LogInformation("Login attempt received - EmailOrUsername: {EmailOrUsername}, Email: {Email}", 
-                command.EmailOrUsername, command.Email);
-            
-            // Normalize the login identifier
             var loginIdentifier = !string.IsNullOrEmpty(command.EmailOrUsername) 
                 ? command.EmailOrUsername 
-                : command.Email; // Legacy support
-
-            _logger.LogInformation("Normalized login identifier: {LoginIdentifier}", loginIdentifier);
+                : command.Email;
 
             if (string.IsNullOrEmpty(loginIdentifier))
             {
                 _logger.LogWarning("Login attempt with empty identifier");
-                throw new UnauthorizedAccessException("Invalid credentials");
+                throw new UnauthorizedAccessException(AuthenticationAccountState.InvalidCredentialsMessage);
             }
 
-            // Determine if the identifier is an email or username
             var isEmail = IsEmailAddress(loginIdentifier);
-            _logger.LogInformation("Identifier type - IsEmail: {IsEmail}, Identifier: {Identifier}", isEmail, loginIdentifier);
-            
-            // Validate login method based on settings
             var authSettings = await _authenticationSettingsService.GetAuthenticationSettingsAsync();
-            _logger.LogInformation("Retrieved authentication settings: AllowEmailLogin={AllowEmailLogin}, AllowUsernameLogin={AllowUsernameLogin}", 
-                authSettings.AllowEmailLogin, authSettings.AllowUsernameLogin);
             
             if (isEmail && !authSettings.AllowEmailLogin)
             {
-                _logger.LogWarning("Email login attempted but not enabled for {Email}", loginIdentifier);
-                throw new UnauthorizedAccessException("Email login is not enabled");
+                _logger.LogWarning("Login rejected because email login is disabled");
+                throw new UnauthorizedAccessException(AuthenticationAccountState.InvalidCredentialsMessage);
             }
             
             if (!isEmail && !authSettings.AllowUsernameLogin)
             {
-                _logger.LogWarning("Username login attempted but not enabled for {Username}", loginIdentifier);
-                throw new UnauthorizedAccessException("Username login is not enabled");
+                _logger.LogWarning("Login rejected because username login is disabled");
+                throw new UnauthorizedAccessException(AuthenticationAccountState.InvalidCredentialsMessage);
             }
 
-            // Find user based on identifier type
             User? user = null;
             if (isEmail)
             {
                 user = await _authRepository.GetUserByEmailAsync(loginIdentifier);
-                _logger.LogInformation("Looking up user by email: {Email}, Found: {Found}", loginIdentifier, user != null);
             }
             else
             {
                 user = await _authRepository.GetUserByUsernameAsync(loginIdentifier);
-                _logger.LogInformation("Looking up user by username: {Username}, Found: {Found}", loginIdentifier, user != null);
             }
 
             if (user == null)
             {
-                _logger.LogWarning("User not found for identifier: {Identifier}", loginIdentifier);
-                // Log failed login attempt
                 await LogLoginAttempt(loginIdentifier, false, null, command);
-                throw new UnauthorizedAccessException("Invalid credentials");
+                throw new UnauthorizedAccessException(AuthenticationAccountState.InvalidCredentialsMessage);
             }
 
             if (authSettings.MaxFailedLoginAttempts > 0)
@@ -106,17 +89,18 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
                 if (failedCount >= authSettings.MaxFailedLoginAttempts)
                 {
                     _logger.LogWarning("Login rejected for locked account {UserId}", user.Id);
-                    throw new UnauthorizedAccessException("Account is temporarily locked. Try again later.");
+                    throw new UnauthorizedAccessException(AuthenticationAccountState.InvalidCredentialsMessage);
                 }
             }
 
             if (!_passwordHasher.VerifyPassword(command.Password, user.PasswordHash))
             {
-                _logger.LogWarning("Invalid password for user: {UserId}", user.Id);
-                // Log failed login attempt
+                _logger.LogWarning("Login failed for user {UserId}", user.Id);
                 await LogLoginAttempt(loginIdentifier, false, user.Id, command);
-                throw new UnauthorizedAccessException("Invalid credentials");
+                throw new UnauthorizedAccessException(AuthenticationAccountState.InvalidCredentialsMessage);
             }
+
+            AuthenticationAccountState.EnsureCanAuthenticate(user);
 
             // Check if user has 2FA enabled
             var twoFactorAuth = await _loginTwoFactorAuthRepository.GetByUserIdAsync(user.Id);
@@ -183,7 +167,7 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
                 var refreshToken = new RefreshTokenModel
                 {
                     Id = Guid.NewGuid(),
-                    Token = authResponse.RefreshToken,
+                    Token = TokenHasher.Hash(authResponse.RefreshToken),
                     UserId = user.Id,
                     ExpiresAt = authResponse.RefreshTokenExpiresAt,
                     CreatedAt = DateTime.UtcNow,
@@ -192,6 +176,8 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
 
                 await _authRepository.CreateRefreshTokenAsync(refreshToken);
             }
+
+            _logger.LogInformation("Login succeeded for user {UserId}", user.Id);
 
             // Check if user requires password change or first-time setup
             var requiresPasswordChange = user.RequiresPasswordChange;
@@ -258,7 +244,6 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
             // Skip logging failed login attempts for non-existent users to avoid foreign key constraint issues
             if (!success && userId == null)
             {
-                _logger.LogWarning("Skipping login attempt logging for non-existent user: {Identifier}", identifier);
                 return;
             }
 
@@ -273,7 +258,6 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
             };
 
             await _authRepository.CreateLoginRecordAsync(loginRecord);
-            _logger.LogInformation("Login attempt for {Identifier}. Success: {Success}", identifier, success);
         }
     }
 } 

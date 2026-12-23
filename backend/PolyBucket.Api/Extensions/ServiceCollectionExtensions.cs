@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -126,20 +127,32 @@ public static class ServiceCollectionExtensions
             };
             options.Events = new JwtBearerEvents
             {
-                OnTokenValidated = context =>
+                OnTokenValidated = async context =>
                 {
                     if (context.Principal?.Identity is not ClaimsIdentity identity)
-                        return Task.CompletedTask;
+                        return;
 
-                    if (identity.FindFirst(ClaimTypes.NameIdentifier) != null)
-                        return Task.CompletedTask;
-
-                    var userId = identity.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+                    var userId = identity.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                        ?? identity.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
                         ?? identity.FindFirst("sub")?.Value;
-                    if (!string.IsNullOrEmpty(userId))
+                    if (string.IsNullOrEmpty(userId))
+                        return;
+
+                    if (identity.FindFirst(ClaimTypes.NameIdentifier) == null)
                         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, userId));
 
-                    return Task.CompletedTask;
+                    if (!Guid.TryParse(userId, out var userGuid))
+                    {
+                        context.Fail("Invalid user identifier in token.");
+                        return;
+                    }
+
+                    var accountState = context.HttpContext.RequestServices
+                        .GetRequiredService<IAuthenticationAccountStateService>();
+                    if (!await accountState.CanAuthenticateAsync(userGuid, context.HttpContext.RequestAborted))
+                    {
+                        context.Fail("The account cannot authenticate.");
+                    }
                 }
             };
         })

@@ -43,22 +43,22 @@ namespace PolyBucket.Api.Features.Authentication.Register.Http
             }
             catch (UserRegistrationClosedException ex)
             {
-                _logger.LogWarning(ex, "Registration rejected for {Email} — registration is disabled", command.Email);
+                _logger.LogWarning(ex, "Registration rejected — registration is disabled");
                 return StatusCode(403, new { message = ex.Message });
             }
             catch (InvalidOperationException ex) when (ex.Message.Contains("already"))
             {
-                _logger.LogWarning(ex, "Registration failed - duplicate data for {Email}", command.Email);
+                _logger.LogWarning(ex, "Registration failed - duplicate data");
                 return Conflict(new { message = ex.Message });
             }
             catch (InvalidOperationException ex)
             {
-                _logger.LogWarning(ex, "Registration validation failed for {Email}", command.Email);
+                _logger.LogWarning(ex, "Registration validation failed");
                 return BadRequest(new { message = ex.Message });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error during registration for {Email}", command.Email);
+                _logger.LogError(ex, "Error during registration");
                 return StatusCode(500, new { message = "An unexpected error occurred during registration" });
             }
         }

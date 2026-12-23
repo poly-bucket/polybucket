@@ -6,7 +6,6 @@ namespace PolyBucket.Api.Features.Authentication.Services
 {
     public interface ITokenService
     {
-        string GenerateAccessToken(User user);
         Task<string> GenerateAccessTokenAsync(User user);
         Task<IssuedAccessToken> GenerateIssuedAccessTokenAsync(User user);
         Task<IssuedAccessToken> GenerateImpersonationAccessTokenAsync(

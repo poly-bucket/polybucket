@@ -12,6 +12,17 @@ public static class ImpersonationRestrictedPaths
             return true;
         }
 
+        if (value.Equals("/api/api-keys", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (value.StartsWith("/api/api-keys/", StringComparison.OrdinalIgnoreCase)
+            && HttpMethods.IsDelete(method))
+        {
+            return true;
+        }
+
         if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method))
         {
             return false;
@@ -28,7 +39,8 @@ public static class ImpersonationRestrictedPaths
             || value.Equals("/api/auth/recovery-codes/regenerate", StringComparison.OrdinalIgnoreCase)
             || value.Equals("/api/auth/recovery-codes/acknowledge", StringComparison.OrdinalIgnoreCase)
             || value.Equals("/api/auth/account/sessions/revoke-all", StringComparison.OrdinalIgnoreCase)
-            || value.Equals("/api/auth/impersonation", StringComparison.OrdinalIgnoreCase))
+            || value.Equals("/api/auth/impersonation", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("/api/plugins/install", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
@@ -36,6 +48,24 @@ public static class ImpersonationRestrictedPaths
         if (value.StartsWith("/api/auth/oauth/", StringComparison.OrdinalIgnoreCase))
         {
             return true;
+        }
+
+        if (value.StartsWith("/api/plugins/marketplace/", StringComparison.OrdinalIgnoreCase)
+            && value.EndsWith("/install", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (HttpMethods.IsDelete(method)
+            && value.StartsWith("/api/plugins/", StringComparison.OrdinalIgnoreCase)
+            && !value.StartsWith("/api/plugins/marketplace/", StringComparison.OrdinalIgnoreCase))
+        {
+            var remainder = value["/api/plugins/".Length..];
+            if (!remainder.Contains('/', StringComparison.Ordinal)
+                && !remainder.Equals("install", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
         }
 
         return value.StartsWith("/api/auth/account/sessions/", StringComparison.OrdinalIgnoreCase)

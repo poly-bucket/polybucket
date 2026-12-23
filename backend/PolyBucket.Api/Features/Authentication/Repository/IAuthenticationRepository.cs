@@ -24,7 +24,7 @@ namespace PolyBucket.Api.Features.Authentication.Repository
         // Refresh Token methods
         Task<RefreshTokenModel> CreateRefreshTokenAsync(RefreshTokenModel refreshToken);
         Task<RefreshTokenModel?> GetRefreshTokenAsync(string token);
-        Task RevokeRefreshTokenAsync(string token, string reason, string revokedByIp);
+        Task RevokeRefreshTokenAsync(string presentedToken, string reason, string revokedByIp, string? replacedByTokenHash = null);
         Task<RefreshTokenModel?> GetActiveRefreshTokenByIdAsync(Guid tokenId, Guid userId);
         Task<IReadOnlyList<RefreshTokenModel>> GetActiveRefreshTokensForUserAsync(Guid userId);
         Task RevokeRefreshTokenByIdAsync(Guid tokenId, string reason, string revokedByIp);

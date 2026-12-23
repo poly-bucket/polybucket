@@ -45,19 +45,17 @@ namespace PolyBucket.Api.Features.Authentication.Login.Http
                 }
 
                 command.Client = ClientRequestInfoMapper.From(HttpContext);
-                _logger.LogInformation("Login attempt for {Email}", command.Email);
                 var response = await _handler.Handle(command, cancellationToken);
-                _logger.LogInformation("Login successful for {Email}", command.Email);
                 return Ok(response);
             }
             catch (UnauthorizedAccessException ex)
             {
-                _logger.LogWarning(ex, "Unauthorized login attempt for {Email}", command.Email);
+                _logger.LogWarning(ex, "Unauthorized login attempt");
                 return Unauthorized(new { message = ex.Message });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error during login for {Email}", command.Email);
+                _logger.LogError(ex, "Error during login");
                 return StatusCode(500, new { message = "An unexpected error occurred" });
             }
         }

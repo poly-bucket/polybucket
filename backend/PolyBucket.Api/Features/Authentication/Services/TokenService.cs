@@ -122,12 +122,6 @@ namespace PolyBucket.Api.Features.Authentication.Services
             return new IssuedAccessToken(tokenHandler.WriteToken(token), expires);
         }
 
-        public string GenerateAccessToken(User user)
-        {
-            // Synchronous wrapper for backward compatibility
-            return GenerateAccessTokenAsync(user).GetAwaiter().GetResult();
-        }
-
         public string GenerateRefreshToken()
         {
             var randomNumber = new byte[64];

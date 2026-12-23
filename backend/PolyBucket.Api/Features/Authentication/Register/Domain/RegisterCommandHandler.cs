@@ -97,7 +97,7 @@ namespace PolyBucket.Api.Features.Authentication.Register.Domain
                 UserAuditAction.RecoveryCodesGenerated,
                 cancellationToken);
 
-            _logger.LogInformation("User registered successfully: {Email}", user.Email);
+            _logger.LogInformation("User registered successfully: {UserId}", user.Id);
 
             var emailSettings = await _emailSettingsResolver.GetEffectiveSettingsAsync(cancellationToken);
             var isEmailServiceConfigured = emailSettings.CanDeliver;
@@ -123,7 +123,7 @@ namespace PolyBucket.Api.Features.Authentication.Register.Domain
                     await _registerRepository.CreateEmailVerificationTokenAsync(verificationToken);
                     await _accountEmailService.SendVerificationAsync(user, emailVerificationToken, EmailVerificationLifetime, cancellationToken: cancellationToken);
 
-                    _logger.LogInformation("Email verification queued for user: {Email}", user.Email);
+                    _logger.LogInformation("Email verification queued for user: {UserId}", user.Id);
 
                     return new RegisterCommandResponse
                     {
@@ -134,11 +134,11 @@ namespace PolyBucket.Api.Features.Authentication.Register.Domain
                 }
 
                 await _accountEmailService.SendWelcomeAsync(user, cancellationToken: cancellationToken);
-                _logger.LogInformation("Welcome email queued for user: {Email}", user.Email);
+                _logger.LogInformation("Welcome email queued for user: {UserId}", user.Id);
             }
             else
             {
-                _logger.LogWarning("Email service is not configured. Skipping email sending for user: {Email}", user.Email);
+                _logger.LogWarning("Email service is not configured. Skipping email sending for user: {UserId}", user.Id);
             }
 
             var authResponse = _tokenService.GenerateAuthenticationResponse(user);
@@ -148,7 +148,7 @@ namespace PolyBucket.Api.Features.Authentication.Register.Domain
                 await _registerRepository.CreateRefreshTokenAsync(new PolyBucket.Database.Entities.Authentication.RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    Token = authResponse.RefreshToken,
+                    Token = TokenHasher.Hash(authResponse.RefreshToken),
                     UserId = user.Id,
                     ExpiresAt = authResponse.RefreshTokenExpiresAt,
                     CreatedAt = DateTime.UtcNow,

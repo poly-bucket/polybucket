@@ -10,6 +10,7 @@ namespace PolyBucket.Api.Features.Authentication.OAuthCallback.Http;
 [Route("api/auth/oauth")]
 public class OAuthCallbackController(
     IOAuthService oauthService,
+    IOAuthStateStore oauthStateStore,
     IConfiguration configuration,
     ILogger<OAuthCallbackController> logger) : ControllerBase
 {
@@ -36,6 +37,13 @@ public class OAuthCallbackController(
         {
             logger.LogWarning("OAuth error from {Provider}: {Error} - {Description}", provider, command.Error, command.ErrorDescription);
             return BadRequest(new { message = command.ErrorDescription ?? "OAuth authentication failed" });
+        }
+
+        if (string.IsNullOrWhiteSpace(command.State)
+            || !oauthStateStore.TryConsumeState(provider, command.State))
+        {
+            logger.LogWarning("OAuth callback rejected due to invalid state for provider {Provider}", provider);
+            return Unauthorized(new { message = "Invalid OAuth state" });
         }
 
         try

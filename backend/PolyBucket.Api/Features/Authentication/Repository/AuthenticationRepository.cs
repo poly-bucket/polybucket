@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Api.Features.Authentication.Domain;
@@ -20,7 +21,7 @@ namespace PolyBucket.Api.Features.Authentication.Repository
                 .Include(u => u.UserRoles)
                     .ThenInclude(membership => membership.Role)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Email == email);
+                .FirstOrDefaultAsync(u => u.Email == email && u.DeletedAt == null);
         }
 
         public Task<User?> GetUserForUpdateByEmailAsync(string email, CancellationToken cancellationToken = default)
@@ -29,7 +30,7 @@ namespace PolyBucket.Api.Features.Authentication.Repository
                 .Include(u => u.Role)
                 .Include(u => u.UserRoles)
                     .ThenInclude(membership => membership.Role)
-                .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+                .FirstOrDefaultAsync(u => u.Email == email && u.DeletedAt == null, cancellationToken);
         }
 
         public Task<User?> GetUserForUpdateByIdAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -38,7 +39,7 @@ namespace PolyBucket.Api.Features.Authentication.Repository
                 .Include(u => u.Role)
                 .Include(u => u.UserRoles)
                     .ThenInclude(membership => membership.Role)
-                .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+                .FirstOrDefaultAsync(u => u.Id == userId && u.DeletedAt == null, cancellationToken);
         }
 
         public async Task<User?> GetUserByUsernameAsync(string username)
@@ -48,7 +49,7 @@ namespace PolyBucket.Api.Features.Authentication.Repository
                 .Include(u => u.UserRoles)
                     .ThenInclude(membership => membership.Role)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Username == username);
+                .FirstOrDefaultAsync(u => u.Username == username && u.DeletedAt == null);
         }
 
         public Task SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -91,21 +92,23 @@ namespace PolyBucket.Api.Features.Authentication.Repository
             return refreshToken;
         }
 
-        public async Task<RefreshTokenModel?> GetRefreshTokenAsync(string token)
-        {
-            return await _context.RefreshTokens
-                .Include(rt => rt.User)
-                .FirstOrDefaultAsync(rt => rt.Token == token);
-        }
+        public Task<RefreshTokenModel?> GetRefreshTokenAsync(string token) =>
+            RefreshTokenLookup.FindByPresentedTokenAsync(_context, token);
 
-        public async Task RevokeRefreshTokenAsync(string token, string reason, string revokedByIp)
+        public async Task RevokeRefreshTokenAsync(string presentedToken, string reason, string revokedByIp, string? replacedByTokenHash = null)
         {
-            var refreshToken = await _context.RefreshTokens.FirstOrDefaultAsync(rt => rt.Token == token);
+            var refreshToken = await _context.RefreshTokens
+                .FirstOrDefaultAsync(rt => rt.Token == TokenHasher.Hash(presentedToken) || rt.Token == presentedToken);
             if (refreshToken != null)
             {
                 refreshToken.RevokedAt = DateTime.UtcNow;
                 refreshToken.ReasonRevoked = reason;
                 refreshToken.RevokedByIp = revokedByIp;
+                if (!string.IsNullOrEmpty(replacedByTokenHash))
+                {
+                    refreshToken.ReplacedByToken = replacedByTokenHash;
+                }
+
                 await _context.SaveChangesAsync();
             }
         }

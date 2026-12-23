@@ -14,6 +14,12 @@ public class ImpersonationRestrictedPathsTests
     [InlineData("POST", "/api/auth/account/sessions/revoke-all")]
     [InlineData("POST", "/api/auth/impersonation")]
     [InlineData("GET", "/api/auth/account/export")]
+    [InlineData("GET", "/api/api-keys")]
+    [InlineData("POST", "/api/api-keys")]
+    [InlineData("DELETE", "/api/api-keys/550e8400-e29b-41d4-a716-446655440000")]
+    [InlineData("POST", "/api/plugins/install")]
+    [InlineData("DELETE", "/api/plugins/my-plugin")]
+    [InlineData("POST", "/api/plugins/marketplace/some-plugin/install")]
     public void IsRestricted_SecurityMutations_ReturnsTrue(string method, string path)
     {
         // Arrange

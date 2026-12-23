@@ -85,6 +85,8 @@ public static class FeatureServiceCollectionExtensions
         // Authentication
         services.AddTransient<Features.Authentication.Repository.IAuthenticationRepository, Features.Authentication.Repository.AuthenticationRepository>();
         services.AddTransient<Features.Authentication.Services.ITokenService, Features.Authentication.Services.TokenService>();
+        services.AddScoped<Features.Authentication.Services.IAuthenticationAccountStateService, Features.Authentication.Services.AuthenticationAccountStateService>();
+        services.AddSingleton<Features.Authentication.Services.IOAuthStateStore, Features.Authentication.Services.OAuthStateStore>();
         // Two-Factor Authentication Services (Feature-specific)
         services.AddTransient<Features.Authentication.TwoFactorAuth.InitializeTwoFactorAuth.Domain.IInitializeTwoFactorAuthService, Features.Authentication.TwoFactorAuth.InitializeTwoFactorAuth.Domain.InitializeTwoFactorAuthService>();
         services.AddTransient<Features.Authentication.TwoFactorAuth.InitializeTwoFactorAuth.Repository.IInitializeTwoFactorAuthRepository, Features.Authentication.TwoFactorAuth.InitializeTwoFactorAuth.Repository.InitializeTwoFactorAuthRepository>();

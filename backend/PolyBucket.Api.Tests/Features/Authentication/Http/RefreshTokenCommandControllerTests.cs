@@ -129,9 +129,9 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             _authRepositoryMock.Setup(x => x.GetRefreshTokenAsync(command.RefreshToken))
                 .ReturnsAsync(validRefreshToken);
-            _authRepositoryMock.Setup(x => x.GetUserByEmailAsync(user.Email))
+            _authRepositoryMock.Setup(x => x.GetUserByIdAsync(user.Id, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(user);
-            _authRepositoryMock.Setup(x => x.RevokeRefreshTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+            _authRepositoryMock.Setup(x => x.RevokeRefreshTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>()))
                 .Returns(Task.CompletedTask);
             _tokenServiceMock.Setup(x => x.GenerateAuthenticationResponse(user))
                 .Returns(newAuthResponse);
@@ -151,8 +151,14 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             // Verify all expected calls were made
             _authRepositoryMock.Verify(x => x.GetRefreshTokenAsync(command.RefreshToken), Times.Once);
-            _authRepositoryMock.Verify(x => x.GetUserByEmailAsync(user.Email), Times.Once);
-            _authRepositoryMock.Verify(x => x.RevokeRefreshTokenAsync(command.RefreshToken, "Replaced by new token", "127.0.0.1"), Times.Once);
+            _authRepositoryMock.Verify(x => x.GetUserByIdAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
+            _authRepositoryMock.Verify(
+                x => x.RevokeRefreshTokenAsync(
+                    command.RefreshToken,
+                    "Replaced by new token",
+                    "127.0.0.1",
+                    TokenHasher.Hash("new-refresh-token")),
+                Times.Once);
             _tokenServiceMock.Verify(x => x.GenerateAuthenticationResponse(user), Times.Once);
             _authRepositoryMock.Verify(x => x.CreateRefreshTokenAsync(It.IsAny<RefreshTokenModel>()), Times.Once);
         }
@@ -179,8 +185,8 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             // Verify only token lookup was made
             _authRepositoryMock.Verify(x => x.GetRefreshTokenAsync(command.RefreshToken), Times.Once);
-            _authRepositoryMock.Verify(x => x.GetUserByEmailAsync(It.IsAny<string>()), Times.Never);
-            _authRepositoryMock.Verify(x => x.RevokeRefreshTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            _authRepositoryMock.Verify(x => x.GetUserByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+            _authRepositoryMock.Verify(x => x.RevokeRefreshTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>()), Times.Never);
         }
 
         [Fact(DisplayName = "When refreshing with an expired refresh token, the refresh token controller returns Unauthorized.")]
@@ -233,7 +239,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             // Verify only token lookup was made
             _authRepositoryMock.Verify(x => x.GetRefreshTokenAsync(command.RefreshToken), Times.Once);
-            _authRepositoryMock.Verify(x => x.GetUserByEmailAsync(It.IsAny<string>()), Times.Never);
+            _authRepositoryMock.Verify(x => x.GetUserByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact(DisplayName = "When refreshing with a revoked refresh token, the refresh token controller returns Unauthorized.")]
@@ -277,6 +283,8 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             _authRepositoryMock.Setup(x => x.GetRefreshTokenAsync(command.RefreshToken))
                 .ReturnsAsync(revokedRefreshToken);
+            _authRepositoryMock.Setup(x => x.RevokeAllRefreshTokensForUserAsync(user.Id, It.IsAny<string>(), It.IsAny<string>()))
+                .Returns(Task.CompletedTask);
 
             // Act
             var result = await _controller.RefreshToken(command, CancellationToken.None);
@@ -286,9 +294,11 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
             var unauthorizedResult = (UnauthorizedObjectResult)result;
             unauthorizedResult.Value.ShouldNotBeNull();
 
-            // Verify only token lookup was made
             _authRepositoryMock.Verify(x => x.GetRefreshTokenAsync(command.RefreshToken), Times.Once);
-            _authRepositoryMock.Verify(x => x.GetUserByEmailAsync(It.IsAny<string>()), Times.Never);
+            _authRepositoryMock.Verify(
+                x => x.RevokeAllRefreshTokensForUserAsync(user.Id, "Refresh token reuse detected", "127.0.0.1"),
+                Times.Once);
+            _authRepositoryMock.Verify(x => x.GetUserByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact(DisplayName = "When refreshing a token but the associated user is not found, the refresh token controller returns Unauthorized.")]
@@ -330,7 +340,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             _authRepositoryMock.Setup(x => x.GetRefreshTokenAsync(command.RefreshToken))
                 .ReturnsAsync(validRefreshToken);
-            _authRepositoryMock.Setup(x => x.GetUserByEmailAsync(user.Email))
+            _authRepositoryMock.Setup(x => x.GetUserByIdAsync(user.Id, It.IsAny<CancellationToken>()))
                 .ReturnsAsync((User?)null);
 
             // Act
@@ -343,8 +353,8 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             // Verify token lookup and user lookup were made
             _authRepositoryMock.Verify(x => x.GetRefreshTokenAsync(command.RefreshToken), Times.Once);
-            _authRepositoryMock.Verify(x => x.GetUserByEmailAsync(user.Email), Times.Once);
-            _authRepositoryMock.Verify(x => x.RevokeRefreshTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            _authRepositoryMock.Verify(x => x.GetUserByIdAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
+            _authRepositoryMock.Verify(x => x.RevokeRefreshTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>()), Times.Never);
         }
 
         [Fact(DisplayName = "When refreshing a token with an invalid model state, the refresh token controller returns BadRequest.")]
@@ -393,7 +403,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             // Verify only the first repository call was made
             _authRepositoryMock.Verify(x => x.GetRefreshTokenAsync(command.RefreshToken), Times.Once);
-            _authRepositoryMock.Verify(x => x.GetUserByEmailAsync(It.IsAny<string>()), Times.Never);
+            _authRepositoryMock.Verify(x => x.GetUserByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact(DisplayName = "When refreshing a token and the token service throws an exception, the refresh token controller returns InternalServerError.")]
@@ -435,9 +445,9 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             _authRepositoryMock.Setup(x => x.GetRefreshTokenAsync(command.RefreshToken))
                 .ReturnsAsync(validRefreshToken);
-            _authRepositoryMock.Setup(x => x.GetUserByEmailAsync(user.Email))
+            _authRepositoryMock.Setup(x => x.GetUserByIdAsync(user.Id, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(user);
-            _authRepositoryMock.Setup(x => x.RevokeRefreshTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+            _authRepositoryMock.Setup(x => x.RevokeRefreshTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>()))
                 .Returns(Task.CompletedTask);
             _tokenServiceMock.Setup(x => x.GenerateAuthenticationResponse(user))
                 .Throws(new Exception("Token generation failed"));
@@ -453,8 +463,14 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             // Verify all expected calls were made up to the point of failure
             _authRepositoryMock.Verify(x => x.GetRefreshTokenAsync(command.RefreshToken), Times.Once);
-            _authRepositoryMock.Verify(x => x.GetUserByEmailAsync(user.Email), Times.Once);
-            _authRepositoryMock.Verify(x => x.RevokeRefreshTokenAsync(command.RefreshToken, "Replaced by new token", "127.0.0.1"), Times.Once);
+            _authRepositoryMock.Verify(x => x.GetUserByIdAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
+            _authRepositoryMock.Verify(
+                x => x.RevokeRefreshTokenAsync(
+                    command.RefreshToken,
+                    "Replaced by new token",
+                    "127.0.0.1",
+                    TokenHasher.Hash("new-refresh-token")),
+                Times.Once);
             _tokenServiceMock.Verify(x => x.GenerateAuthenticationResponse(user), Times.Once);
             _authRepositoryMock.Verify(x => x.CreateRefreshTokenAsync(It.IsAny<RefreshTokenModel>()), Times.Never);
         }

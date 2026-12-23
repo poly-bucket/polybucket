@@ -89,6 +89,25 @@ public class OAuthIntegrationTests : BaseIntegrationTest
         (await response.Content.ReadAsStringAsync()).ShouldContain("Invalid OAuth provider");
     }
 
+    [Fact(DisplayName = "When the OAuth callback has no state, the response is Unauthorized.")]
+    public async Task Callback_MissingState_Returns401()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await using var host = CreateHost(_ => { });
+        var client = host.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/auth/oauth/google/callback", new
+        {
+            provider = "google",
+            code = "unused"
+        });
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
     [Fact(DisplayName = "When the OAuth callback reports an error, the response is BadRequest and contains no token.")]
     public async Task Callback_Error_Returns400()
     {

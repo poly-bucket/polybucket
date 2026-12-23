@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -19,16 +20,19 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
     public class OAuthAuthorizeControllerTests
     {
         private readonly Mock<IOAuthService> _oauthServiceMock;
+        private readonly IOAuthStateStore _oauthStateStore;
         private readonly Mock<ILogger<OAuthAuthorizeController>> _authorizeLoggerMock;
         private readonly OAuthAuthorizeController _controller;
 
         public OAuthAuthorizeControllerTests()
         {
             _oauthServiceMock = new Mock<IOAuthService>();
+            _oauthStateStore = new OAuthStateStore(new MemoryCache(new MemoryCacheOptions()));
             _authorizeLoggerMock = new Mock<ILogger<OAuthAuthorizeController>>();
 
             _controller = new OAuthAuthorizeController(
                 _oauthServiceMock.Object,
+                _oauthStateStore,
                 _authorizeLoggerMock.Object)
             {
                 ControllerContext = new ControllerContext
@@ -44,14 +48,16 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
             // Arrange
             var provider = "google";
             var redirectUri = "http://localhost:3000/auth/callback";
-            var state = "test-state";
-            var expectedAuthUrl = "https://accounts.google.com/oauth/authorize?client_id=test&redirect_uri=http://localhost:3000/auth/callback&state=test-state";
+            var clientState = "client-supplied-state";
+            var expectedAuthUrl = "https://accounts.google.com/oauth/authorize?client_id=test&redirect_uri=http://localhost:3000/auth/callback";
+            string? serverState = null;
 
-            _oauthServiceMock.Setup(x => x.GetAuthorizationUrlAsync(provider, redirectUri, state))
+            _oauthServiceMock.Setup(x => x.GetAuthorizationUrlAsync(provider, redirectUri, It.IsAny<string>()))
+                .Callback<string, string, string>((_, _, state) => serverState = state)
                 .ReturnsAsync(expectedAuthUrl);
 
             // Act
-            var result = await _controller.GetAuthorizationUrl(provider, redirectUri, state);
+            var result = await _controller.GetAuthorizationUrl(provider, redirectUri, clientState);
 
             // Assert
             result.ShouldBeOfType<OkObjectResult>();
@@ -59,19 +65,19 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
             var response = okResult.Value;
             response.ShouldNotBeNull();
 
-            // Verify the response structure
-            var responseObject = response.GetType();
+            var responseObject = response!.GetType();
             var authUrlProperty = responseObject.GetProperty("authorizationUrl");
             var stateProperty = responseObject.GetProperty("state");
             
             authUrlProperty.ShouldNotBeNull();
             stateProperty.ShouldNotBeNull();
-            
             authUrlProperty.GetValue(response).ShouldBe(expectedAuthUrl);
-            stateProperty.GetValue(response).ShouldBe(state);
+            var returnedState = stateProperty.GetValue(response) as string;
+            returnedState.ShouldNotBeNullOrEmpty();
+            returnedState.ShouldNotBe(clientState);
+            returnedState.ShouldBe(serverState);
 
-            // Verify service was called correctly
-            _oauthServiceMock.Verify(x => x.GetAuthorizationUrlAsync(provider, redirectUri, state), Times.Once);
+            _oauthServiceMock.Verify(x => x.GetAuthorizationUrlAsync(provider, redirectUri, returnedState!), Times.Once);
         }
 
         [Fact(DisplayName = "When requesting an authorization URL without providing a state, the OAuth controller returns Ok with a generated state.")]
@@ -111,13 +117,11 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
             // Arrange
             var provider = "invalid-provider";
             var redirectUri = "http://localhost:3000/auth/callback";
-            var state = "test-state";
-
-            _oauthServiceMock.Setup(x => x.GetAuthorizationUrlAsync(provider, redirectUri, state))
+            _oauthServiceMock.Setup(x => x.GetAuthorizationUrlAsync(provider, redirectUri, It.IsAny<string>()))
                 .ThrowsAsync(new Exception("Invalid OAuth provider"));
 
             // Act
-            var result = await _controller.GetAuthorizationUrl(provider, redirectUri, state);
+            var result = await _controller.GetAuthorizationUrl(provider, redirectUri, "ignored-state");
 
             // Assert
             result.ShouldBeOfType<BadRequestObjectResult>();
@@ -125,7 +129,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
             badRequestResult.Value.ShouldNotBeNull();
 
             // Verify service was called
-            _oauthServiceMock.Verify(x => x.GetAuthorizationUrlAsync(provider, redirectUri, state), Times.Once);
+            _oauthServiceMock.Verify(x => x.GetAuthorizationUrlAsync(provider, redirectUri, It.IsAny<string>()), Times.Once);
         }
 
         [Theory(DisplayName = "When requesting an authorization URL for a supported OAuth provider, the OAuth controller returns Ok")]
@@ -136,26 +140,25 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
         {
             // Arrange
             var redirectUri = "http://localhost:3000/auth/callback";
-            var state = "test-state";
             var expectedAuthUrl = $"https://{provider}.com/oauth/authorize";
 
-            _oauthServiceMock.Setup(x => x.GetAuthorizationUrlAsync(provider, redirectUri, state))
+            _oauthServiceMock.Setup(x => x.GetAuthorizationUrlAsync(provider, redirectUri, It.IsAny<string>()))
                 .ReturnsAsync(expectedAuthUrl);
 
             // Act
-            var result = await _controller.GetAuthorizationUrl(provider, redirectUri, state);
+            var result = await _controller.GetAuthorizationUrl(provider, redirectUri, null);
 
             // Assert
             result.ShouldBeOfType<OkObjectResult>();
 
-            // Verify service was called
-            _oauthServiceMock.Verify(x => x.GetAuthorizationUrlAsync(provider, redirectUri, state), Times.Once);
+            _oauthServiceMock.Verify(x => x.GetAuthorizationUrlAsync(provider, redirectUri, It.IsAny<string>()), Times.Once);
         }
     }
 
     public class OAuthCallbackControllerTests
     {
         private readonly Mock<IOAuthService> _oauthServiceMock;
+        private readonly IOAuthStateStore _oauthStateStore;
         private readonly Mock<IConfiguration> _configurationMock;
         private readonly Mock<ILogger<OAuthCallbackController>> _loggerMock;
         private readonly OAuthCallbackController _controller;
@@ -163,11 +166,13 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
         public OAuthCallbackControllerTests()
         {
             _oauthServiceMock = new Mock<IOAuthService>();
+            _oauthStateStore = new OAuthStateStore(new MemoryCache(new MemoryCacheOptions()));
             _configurationMock = new Mock<IConfiguration>();
             _loggerMock = new Mock<ILogger<OAuthCallbackController>>();
 
             _controller = new OAuthCallbackController(
                 _oauthServiceMock.Object,
+                _oauthStateStore,
                 _configurationMock.Object,
                 _loggerMock.Object)
             {
@@ -183,11 +188,12 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
         {
             // Arrange
             var provider = "google";
+            var state = _oauthStateStore.CreateState(provider);
             var command = new OAuthCallbackCommand
             {
                 Provider = provider,
                 Code = "valid-auth-code",
-                State = "test-state",
+                State = state,
                 UserAgent = "Test User Agent"
             };
 
@@ -332,11 +338,12 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
         {
             // Arrange
             var provider = "google";
+            var state = _oauthStateStore.CreateState(provider);
             var command = new OAuthCallbackCommand
             {
                 Provider = provider,
                 Code = "invalid-auth-code",
-                State = "test-state",
+                State = state,
                 UserAgent = "Test User Agent"
             };
 
@@ -370,11 +377,12 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
         {
             // Arrange
             var provider = "google";
+            var state = _oauthStateStore.CreateState(provider);
             var command = new OAuthCallbackCommand
             {
                 Provider = provider,
                 Code = "valid-auth-code",
-                State = "test-state",
+                State = state,
                 UserAgent = "Test User Agent"
             };
 
@@ -426,6 +434,77 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
             var badRequestResult = (BadRequestObjectResult)result;
             var errorResponse = badRequestResult.Value?.GetType().GetProperty("message");
             errorResponse!.GetValue(badRequestResult.Value).ShouldBe("OAuth authentication failed");
+        }
+
+        [Fact(DisplayName = "When OAuth callback state is missing, the OAuth controller returns Unauthorized.")]
+        public async Task OAuthCallback_MissingState_ReturnsUnauthorized()
+        {
+            // Arrange
+            var provider = "google";
+            var command = new OAuthCallbackCommand
+            {
+                Provider = provider,
+                Code = "valid-auth-code",
+                State = null,
+                UserAgent = "Test User Agent"
+            };
+
+            // Act
+            var result = await _controller.OAuthCallback(provider, command, CancellationToken.None);
+
+            // Assert
+            result.ShouldBeOfType<UnauthorizedObjectResult>();
+            _oauthServiceMock.Verify(
+                x => x.AuthenticateWithOAuthAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
+                Times.Never);
+        }
+
+        [Fact(DisplayName = "When OAuth callback state is unknown, the OAuth controller returns Unauthorized.")]
+        public async Task OAuthCallback_WrongState_ReturnsUnauthorized()
+        {
+            // Arrange
+            var provider = "google";
+            var command = new OAuthCallbackCommand
+            {
+                Provider = provider,
+                Code = "valid-auth-code",
+                State = "not-a-valid-state",
+                UserAgent = "Test User Agent"
+            };
+
+            // Act
+            var result = await _controller.OAuthCallback(provider, command, CancellationToken.None);
+
+            // Assert
+            result.ShouldBeOfType<UnauthorizedObjectResult>();
+            _oauthServiceMock.Verify(
+                x => x.AuthenticateWithOAuthAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
+                Times.Never);
+        }
+
+        [Fact(DisplayName = "When OAuth callback state is reused, the OAuth controller returns Unauthorized.")]
+        public async Task OAuthCallback_ReusedState_ReturnsUnauthorized()
+        {
+            // Arrange
+            var provider = "google";
+            var state = _oauthStateStore.CreateState(provider);
+            _oauthStateStore.TryConsumeState(provider, state).ShouldBeTrue();
+            var command = new OAuthCallbackCommand
+            {
+                Provider = provider,
+                Code = "valid-auth-code",
+                State = state,
+                UserAgent = "Test User Agent"
+            };
+
+            // Act
+            var result = await _controller.OAuthCallback(provider, command, CancellationToken.None);
+
+            // Assert
+            result.ShouldBeOfType<UnauthorizedObjectResult>();
+            _oauthServiceMock.Verify(
+                x => x.AuthenticateWithOAuthAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
+                Times.Never);
         }
     }
 }
