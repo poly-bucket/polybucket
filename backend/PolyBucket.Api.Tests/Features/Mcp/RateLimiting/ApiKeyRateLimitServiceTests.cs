@@ -77,6 +77,25 @@ public class ApiKeyRateLimitServiceTests
         second.RetryAfter!.Value.ShouldBe(TimeSpan.FromMinutes(45));
     }
 
+    [Fact(DisplayName = "When the daily limit rejects, the hourly counter is unchanged.")]
+    public void Check_DailyReject_DoesNotConsumeHourlyQuota()
+    {
+        // Arrange
+        var utc = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc);
+        var clock = new FixedTimeProvider(utc);
+        var service = new ApiKeyRateLimitService(clock);
+        var keyId = Guid.NewGuid();
+
+        // Act
+        service.Check(keyId, rateLimitPerHour: 5, rateLimitPerDay: 1);
+        var dailyReject = service.Check(keyId, rateLimitPerHour: 5, rateLimitPerDay: 1);
+        var hourlyProbe = service.Check(keyId, rateLimitPerHour: 5, rateLimitPerDay: 0);
+
+        // Assert
+        dailyReject.IsAllowed.ShouldBeFalse();
+        hourlyProbe.IsAllowed.ShouldBeTrue();
+    }
+
     [Fact(DisplayName = "When the daily limit is exceeded at 10:00:00 UTC, Retry-After is 14 hours.")]
     public void Check_OverDailyLimit_RetryAfterIsUntilNextUtcDay()
     {

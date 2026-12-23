@@ -12,6 +12,7 @@ public class CreateApiKeyController(ICreateApiKeyService service) : ControllerBa
 {
     /// <summary>
     /// Creates a new API key for the authenticated user. The secret is returned only once.
+    /// Returns 400 when validation fails, including an ExpiresAt value that is not in the future.
     /// </summary>
     [HttpPost]
     [ProducesResponseType(typeof(CreateApiKeyResponseDto), StatusCodes.Status201Created)]

@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
 using ModelContextProtocol.AspNetCore;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Mcp.Auditing;
 using PolyBucket.Api.Features.Mcp.Authorization;
 using PolyBucket.Api.Features.Mcp.RateLimiting;
+using PolyBucket.Api.Features.Mcp.Services;
 using PolyBucket.Api.Features.ApiManagement.Authentication;
 using PolyBucket.Api.Settings;
 
@@ -13,7 +15,13 @@ public static class McpServiceCollectionExtensions
 {
     public static IServiceCollection AddPolyBucketMcp(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<McpSettings>(configuration.GetSection(McpSettings.SectionName));
+        services.AddSingleton<IValidateOptions<McpSettings>, McpSettingsValidator>();
+        services.AddSingleton<IPostConfigureOptions<McpSettings>, McpSettingsPostConfigure>();
+        services.AddOptions<McpSettings>()
+            .Bind(configuration.GetSection(McpSettings.SectionName))
+            .ValidateOnStart();
+
+        services.AddHostedService<McpAllowedHostsStartupLogger>();
 
         services.AddSingleton<IApiKeyRateLimitService, ApiKeyRateLimitService>();
         services.AddScoped<IMcpUsageRecorder, McpUsageRecorder>();
@@ -22,6 +30,24 @@ public static class McpServiceCollectionExtensions
         services.AddAuthorization(options => ConfigureMcpPolicies(options));
 
         var mcpSettings = configuration.GetSection(McpSettings.SectionName).Get<McpSettings>() ?? new McpSettings();
+        if (mcpSettings.CorsAllowedOrigins.Length > 0)
+        {
+            var corsOrigins = McpSettingsNormalizer.NormalizeCorsOrigins(mcpSettings.CorsAllowedOrigins);
+            services.AddCors(options =>
+            {
+                options.AddPolicy(McpCorsPolicy.Name, policy =>
+                    policy.WithOrigins(corsOrigins)
+                        .WithMethods("GET", "POST", "OPTIONS")
+                        .WithHeaders(
+                            "Authorization",
+                            "X-API-Key",
+                            "Content-Type",
+                            "Accept",
+                            "MCP-Protocol-Version")
+                        .AllowCredentials());
+            });
+        }
+
         if (!mcpSettings.Enabled)
         {
             return services;
@@ -38,15 +64,20 @@ public static class McpServiceCollectionExtensions
 
     public static WebApplication MapPolyBucketMcp(this WebApplication app)
     {
-        var settings = app.Configuration.GetSection(McpSettings.SectionName).Get<McpSettings>() ?? new McpSettings();
+        var settings = app.Services.GetRequiredService<IOptions<McpSettings>>().Value;
         if (!settings.Enabled)
         {
             return app;
         }
 
         var endpointPath = string.IsNullOrWhiteSpace(settings.EndpointPath) ? "/mcp" : settings.EndpointPath.TrimEnd('/');
-        app.MapMcp(endpointPath)
+        var endpoint = app.MapMcp(endpointPath)
             .RequireAuthorization(McpAuthorizationPolicies.McpAccess);
+
+        if (settings.EffectiveCorsOrigins.Length > 0)
+        {
+            endpoint.RequireCors(McpCorsPolicy.Name);
+        }
 
         return app;
     }

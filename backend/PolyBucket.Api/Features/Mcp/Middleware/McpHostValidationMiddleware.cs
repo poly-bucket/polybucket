@@ -8,14 +8,14 @@ public class McpHostValidationMiddleware(RequestDelegate next, IOptions<McpSetti
     public async Task InvokeAsync(HttpContext context)
     {
         var settings = mcpSettings.Value;
-        if (!settings.Enabled || settings.AllowedHosts.Length == 0 || !IsMcpPath(context.Request.Path, settings.EndpointPath))
+        if (!settings.Enabled || settings.NormalizedAllowedHosts.Length == 0 || !IsMcpPath(context.Request.Path, settings.EndpointPath))
         {
             await next(context);
             return;
         }
 
         var host = context.Request.Host.Host;
-        if (!settings.AllowedHosts.Contains(host, StringComparer.OrdinalIgnoreCase))
+        if (!settings.NormalizedAllowedHosts.Contains(host, StringComparer.OrdinalIgnoreCase))
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
             await context.Response.WriteAsync("Invalid host.");

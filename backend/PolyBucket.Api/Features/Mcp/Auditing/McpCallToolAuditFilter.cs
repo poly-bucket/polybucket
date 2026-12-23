@@ -20,10 +20,16 @@ public static class McpCallToolAuditFilter
                 await TryRecordAsync(request, 200, stopwatch.ElapsedMilliseconds, cancellationToken);
                 return result;
             }
+            catch (OperationCanceledException)
+            {
+                stopwatch.Stop();
+                await TryRecordAsync(request, 499, stopwatch.ElapsedMilliseconds, CancellationToken.None);
+                throw;
+            }
             catch
             {
                 stopwatch.Stop();
-                await TryRecordAsync(request, 500, stopwatch.ElapsedMilliseconds, cancellationToken);
+                await TryRecordAsync(request, 500, stopwatch.ElapsedMilliseconds, CancellationToken.None);
                 throw;
             }
         };

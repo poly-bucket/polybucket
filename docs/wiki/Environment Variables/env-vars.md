@@ -92,8 +92,8 @@ PostgreSQL, Silo, Mailpit, and Grafana in Compose have their own variables. Thos
 | `OTEL_SDK_DISABLED` | When `true`, the API does not export traces or metrics. In-process instrumentation still runs. | Yes. Read on every start. |
 | `Mcp__Enabled` | When `true` at startup, registers the stateless HTTP MCP server (Model Context Protocol) on the API process. The Compose default is `false`. After registration, the **Admin → System → MCP** setting can disable or re-enable the endpoint without restart. | Yes. Read on every start. Portal `Mcp:Enabled` applies per MCP request when this is `true`. |
 | `Mcp__EndpointPath` | URL path for MCP HTTP transport. The default is `/mcp`. | Yes. Read on every start. |
-| `Mcp__AllowedHosts__0` | Trusted host name for MCP requests (DNS rebinding protection). Add `__1`, `__2`, and so on for more hosts. When unset, host validation is not enforced. In production, set exact public host names. Never use `*`. | Yes. Applied to MCP requests after restart. |
-| `Mcp__CorsAllowedOrigins__0` | Optional CORS origin for browser-based MCP clients. Add `__1`, `__2`, and so on for more origins. When unset, the default API CORS policy applies. | Yes. Applied to MCP requests after restart. |
+| `Mcp__AllowedHosts__0` | Trusted hostname for MCP requests (DNS rebinding protection). Each entry may be a bare hostname, `hostname:port`, or `https://hostname/...`; the API normalizes to the hostname and compares `Host` on `/mcp` requests. Add `__1`, `__2`, and so on for more hosts. When unset, host validation is not enforced. Never use `*`. | Yes. Applied to MCP requests after restart. |
+| `Mcp__CorsAllowedOrigins__0` | Optional `https://origin` (or `http://origin`) for browser MCP clients. When set, `/mcp` uses a dedicated `McpCors` policy for those origins only. When unset, the default API CORS policy applies. | Yes. Applied to MCP requests after restart. |
 
 ## Frontend container
 

@@ -50,6 +50,12 @@ export default function ApiKeysSettingsPage() {
   const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
   const [created, setCreated] = useState<CreateApiKeyResponseDto | null>(null);
 
+  const minExpiresAtLocal = useMemo(() => {
+    const now = new Date();
+    const offsetMs = now.getTimezoneOffset() * 60_000;
+    return new Date(now.getTime() - offsetMs).toISOString().slice(0, 16);
+  }, []);
+
   const load = useCallback(async () => {
     try {
       setLoading(true);
@@ -191,6 +197,7 @@ export default function ApiKeysSettingsPage() {
             <Input
               variant="glass"
               type="datetime-local"
+              min={minExpiresAtLocal}
               value={expiresAt}
               onChange={(e) => setExpiresAt(e.target.value)}
             />

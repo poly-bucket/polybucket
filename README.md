@@ -165,7 +165,8 @@ API environment (Compose sets these locally):
 | `ASPNETCORE_URLS` | Listen URL inside container |
 | `Mcp__Enabled` | Set to `true` to register the MCP HTTP endpoint at API startup (default `false` in Compose). After that, admins can turn MCP off or on in **Admin → System → MCP** without restart. |
 | `Mcp__EndpointPath` | MCP path (default `/mcp`) |
-| `Mcp__AllowedHosts__0` | Trusted host for MCP in production |
+| `Mcp__AllowedHosts__0` | Trusted hostname for MCP DNS-rebinding protection (bare host, `host:port`, or `https://host` entries normalize to the hostname) |
+| `Mcp__CorsAllowedOrigins__0` | Optional dedicated CORS origin for browser MCP clients on `/mcp` only |
 
 ### MCP (Model Context Protocol)
 
@@ -174,7 +175,9 @@ PolyBucket can expose a **stateless HTTP MCP server** on the API (off by default
 1. `POST /api/api-keys` with a JWT — returns `Bearer pb_<key>.<secret>` once.  
 2. Point an MCP HTTP client at `http://<api-host>:11666/mcp` with header `Authorization: Bearer pb_<key>.<secret>` or `X-API-Key: pb_<key>.<secret>`.
 
-Per-key **hourly** and **daily** limits from the API key record apply to every `/mcp` request once the key is authenticated (defaults 1000/hour and 10000/day). Exceeding a limit returns HTTP 429 with a `Retry-After` header. Admins with `api.rate_limit.override` may set custom limits when creating keys.
+Per-key **hourly** and **daily** limits from the API key record apply to every `/mcp` request once the key is authenticated (defaults 1000/hour and 10000/day). Exceeding a limit returns HTTP 429 with a `Retry-After` header. Admins with `api.rate_limit.override` may set custom limits when creating keys. Counters live in the API process memory: they reset on restart and are not shared across API replicas (plan for a single API instance or accept per-replica budgets until distributed limits exist).
+
+API keys with an optional expiration must set `expiresAt` in the future at creation time.
 
 Enable in Compose:
 

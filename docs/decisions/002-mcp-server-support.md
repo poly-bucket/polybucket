@@ -45,6 +45,7 @@ Ship MCP through the existing plugin manifest system.
 
 - Operators can enable MCP with configuration (`Mcp__Enabled`) without changing the default-off Compose profile. After MCP is registered at startup, admins can turn the endpoint off from the portal without restart; see [ADR-003](003-mcp-admin-toggle.md).
 - API key issuance uses the same CQRS feature layout as other API areas; each HTTP action has its own controller class and tests.
-- Per-key rate limits and `ApiKeyUsage` auditing apply to MCP tool calls.
+- Per-key rate limits and `ApiKeyUsage` auditing apply to MCP tool calls. Rate-limit counters are held in process memory (reset on restart, not shared across API replicas). Rejected daily-limit requests do not consume hourly quota. Client disconnects during a tool call are audited as HTTP 499, not 500.
+- `Mcp:AllowedHosts` entries are normalized at startup to hostnames; `Mcp:CorsAllowedOrigins` registers an MCP-only CORS policy on `/mcp` when configured. API key `ExpiresAt` must be in the future at creation.
 - Database migrations must add `ApiKeys` and `ApiKeyUsages` tables before MCP can run in production.
 - Future OAuth clients must not use token passthrough to downstream services; scope elevation follows MCP spec guidance.

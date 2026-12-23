@@ -17,7 +17,7 @@ Accepted
 1. **`Mcp__Enabled` remains the master switch.** When it is false at API startup, the MCP server is not registered and `/mcp` is not mapped. The admin portal shows a locked control and returns `409` on update attempts.
 2. **When `Mcp__Enabled` is true at startup**, the API maps `/mcp`. A `SystemSettings` row `Mcp:Enabled` stores the portal choice. Each MCP request checks that value; `false` yields HTTP 404.
 3. **Missing `Mcp:Enabled` row means on** when deployment already enabled MCP, so existing deployments keep current behavior until an admin disables MCP in the portal.
-4. **Endpoint path, allowed hosts, and CORS** stay deployment-only (`McpSettings`); the portal does not edit them.
+4. **Endpoint path, allowed hosts, and CORS** stay deployment-only (`McpSettings`); the portal does not edit them. `Mcp:CorsAllowedOrigins` is read at startup and applies the `McpCors` policy to `/mcp` when non-empty.
 
 ## Alternatives considered
 

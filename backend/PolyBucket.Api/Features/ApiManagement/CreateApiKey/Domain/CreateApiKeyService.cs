@@ -19,6 +19,11 @@ public class CreateApiKeyService(
             return new CreateApiKeyResult(null, "Name is required.", false);
         }
 
+        if (command.ExpiresAt.HasValue && command.ExpiresAt.Value <= DateTime.UtcNow)
+        {
+            return new CreateApiKeyResult(null, "ExpiresAt must be in the future.", false);
+        }
+
         if (!await policyService.CanUserCreateKeysAsync(userId, cancellationToken))
         {
             return new CreateApiKeyResult(null, "API key creation is disabled for your account.", true);
