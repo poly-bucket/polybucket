@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Http.Json;
+using PolyBucket.Api.Features.Plugins.GetPluginsOverview.Domain;
 using Shouldly;
 using Xunit;
 
@@ -53,5 +54,26 @@ public class GetPluginsOverviewIntegrationTests : PluginsIntegrationTest
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact(DisplayName = "When the caller is an admin, GetPluginsOverview does not list a federation plugin.")]
+    public async Task GetPluginsOverview_Admin_DoesNotListFederationPlugin()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await AdminClient("overview-fed-plugin@test.com");
+
+        // Act
+        var response = await client.GetAsync("/api/plugins/overview");
+        var body = await response.Content.ReadFromJsonAsync<GetPluginsOverviewResponse>();
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        body.ShouldNotBeNull();
+        body.PluginSummaries.Select(summary => summary.Id).ShouldNotContain("default-federation-plugin");
+        body.PluginSummaries.Any(summary =>
+                summary.Id.Contains("federation", StringComparison.OrdinalIgnoreCase)
+                && summary.Name.Contains("Federation Plugin", StringComparison.OrdinalIgnoreCase))
+            .ShouldBeFalse();
     }
 }

@@ -135,6 +135,25 @@ export async function publishPublicModelAsAdmin(page: Page, title?: string): Pro
   return modelId;
 }
 
+export async function publishPrivateModelAsAdmin(page: Page, title?: string): Promise<string> {
+  const modelTitle = title ?? e2eName("fed-peer-private");
+  await gotoUploadWizard(page);
+  await attachStlFile(page, path.resolve(E2E_CUBE_STL));
+  await fillComposeMetadata(page, {
+    title: modelTitle,
+    license: "MIT",
+    visibility: "Private",
+  });
+  await goToReviewStep(page);
+  await publishFromReview(page, { waitForCreate: true });
+  await expectUploadSuccess(page, modelTitle);
+  const modelId = page.url().match(/\/models\/([0-9a-f-]{36})/i)?.[1];
+  if (!modelId) {
+    throw new Error(`Published model URL did not include an id: ${page.url()}`);
+  }
+  return modelTitle;
+}
+
 export async function preparePeerSite(browser: Browser): Promise<string> {
   const email = process.env.E2E_ADMIN_EMAIL;
   const password = process.env.E2E_ADMIN_PASSWORD;
@@ -155,6 +174,7 @@ export async function preparePeerSite(browser: Browser): Promise<string> {
       throw new Error("Site B federation invite code was empty after copy");
     }
     await publishPublicModelAsAdmin(page);
+    await publishPrivateModelAsAdmin(page);
     return inviteCode;
   } finally {
     await context.close();

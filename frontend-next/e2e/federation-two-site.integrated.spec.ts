@@ -85,8 +85,12 @@ test.describe(
       // Assert
       await expect(page.getByText(/Synced \d+ models/)).toBeVisible({ timeout: VISIBLE_TIMEOUT });
 
-      // Act — import
+      // Assert — staged catalog shows public peer models only
       await page.getByRole("tab", { name: "Catalog" }).click();
+      await expect(page.getByText(/fed-peer-model-/)).toBeVisible({ timeout: VISIBLE_TIMEOUT });
+      await expect(page.getByText(/fed-peer-private-/)).toHaveCount(0);
+
+      // Act — import
       const importButton = page.getByRole("button", { name: "Import", exact: true }).first();
       await expect(importButton).toBeEnabled({ timeout: VISIBLE_TIMEOUT });
       await importButton.click();
