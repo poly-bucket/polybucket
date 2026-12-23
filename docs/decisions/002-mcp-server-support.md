@@ -18,7 +18,7 @@ The API already defines scoped API access permissions (`api.read.access`, `api.w
 
 1. **Transport:** Host a **stateless HTTP** MCP endpoint (default `/mcp`) inside `PolyBucket.Api` using the official `ModelContextProtocol.AspNetCore` package. Do not ship stdio MCP from the same process because Serilog writes to standard output.
 2. **Authentication:** MCP clients authenticate with **API keys** (public key + secret). Secrets are stored as BCrypt hashes. HTTP requests use `Authorization: Bearer pb_<key>.<secret>` or `X-API-Key` with the same token shape.
-3. **Authorization:** Effective permission for an MCP tool call is the **intersection** of permissions stored on the API key and permissions granted to the key owner through the ACL system (`IPermissionService`).
+3. **Authorization:** Effective permission for an MCP tool call is the **intersection** of permissions stored on the API key and permissions granted to the key owner through the ACL system (`IPermissionService`). For API-key principals, an empty key permission set always denies tools that require grants; owner ACL permissions alone are not sufficient.
 4. **Files:** MCP tools return **presigned download URLs** or HTTP upload guidance. They do not embed binary 3D payloads in MCP tool results.
 5. **OAuth readiness:** Register MCP protected-resource metadata support so OAuth 2.1 clients can be enabled later without relocating the server.
 6. **Scope (v1):** Read tools for search, model metadata, categories, collections, and notifications; write tools for comments and model upload metadata. Federation, moderation, and marketplace packaging remain out of scope.

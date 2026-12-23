@@ -28,9 +28,16 @@ public class McpPermissionAuthorizationHandler(IPermissionService permissionServ
             .Select(c => c.Value)
             .ToHashSet(StringComparer.Ordinal);
 
+        var isApiKeyPrincipal = context.User.Identities.Any(i =>
+            i.AuthenticationType == ApiKeyAuthenticationDefaults.AuthenticationScheme)
+            || string.Equals(
+                context.User.FindFirst(System.Security.Claims.ClaimTypes.AuthenticationMethod)?.Value,
+                ApiKeyAuthenticationDefaults.AuthenticationScheme,
+                StringComparison.Ordinal);
+
         foreach (var permission in requirement.Permissions)
         {
-            if (keyPermissions.Count > 0 && !keyPermissions.Contains(permission))
+            if (isApiKeyPrincipal && !keyPermissions.Contains(permission))
             {
                 return;
             }
