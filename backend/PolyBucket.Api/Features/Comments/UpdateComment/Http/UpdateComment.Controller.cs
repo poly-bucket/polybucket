@@ -25,12 +25,14 @@ public class UpdateCommentController(IUpdateCommentService updateCommentService)
     /// <response code="400">The comment could not be updated.</response>
     /// <response code="401">The caller is not signed in.</response>
     /// <response code="403">The caller cannot edit the comment, or their email must be verified first.</response>
+    /// <response code="404">The comment does not exist or the caller cannot view its target.</response>
     [HttpPut("{commentId:guid}")]
     [RequireVerifiedEmail]
     [ProducesResponseType(typeof(CommentResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateComment(Guid commentId, [FromBody] UpdateCommentContentRequest request, CancellationToken cancellationToken)
     {
         var userId = User.GetCommentUserId();
@@ -40,6 +42,11 @@ public class UpdateCommentController(IUpdateCommentService updateCommentService)
         }
 
         var result = await updateCommentService.UpdateAsync(commentId, userId.Value, request.Content, User.IsCommentAdmin(), cancellationToken);
+        if (result.NotFound)
+        {
+            return NotFound();
+        }
+
         if (result.Forbidden)
         {
             return Forbid();

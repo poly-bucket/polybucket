@@ -24,13 +24,20 @@ public class GetCommentStatisticsController(IGetCommentStatisticsService getComm
     /// <response code="200">The statistics.</response>
     /// <response code="400">The target type is invalid.</response>
     /// <response code="401">The caller is not signed in.</response>
+    /// <response code="404">The target does not exist or the caller cannot view it.</response>
     [HttpGet("statistics/{targetType}/{targetId:guid}")]
     [ProducesResponseType(typeof(CommentStatistics), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetStatistics(string targetType, Guid targetId, CancellationToken cancellationToken)
     {
-        var result = await getCommentStatisticsService.GetAsync(targetType, targetId, cancellationToken);
+        var result = await getCommentStatisticsService.GetAsync(targetType, targetId, User.GetCommentUserId(), cancellationToken);
+        if (result.NotFound)
+        {
+            return NotFound();
+        }
+
         return result.ErrorMessage == null
             ? Ok(result.Statistics)
             : BadRequest(new { message = result.ErrorMessage });

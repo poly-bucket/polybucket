@@ -19,10 +19,17 @@ public class GetCommentServiceTests
     private readonly Mock<IGetCommentRepository> _repository = new();
     private readonly Mock<ICommentResponseMapper> _mapper = new();
     private readonly Mock<ICommentPermissionEvaluator> _permissions = new();
+    private readonly Mock<ICommentTargetAccessEvaluator> _targetAccess = new();
     private readonly Guid _userId = Guid.NewGuid();
 
+    public GetCommentServiceTests()
+    {
+        _targetAccess.Setup(a => a.CanAccessCommentAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+    }
+
     private GetCommentService CreateService() =>
-        new(_repository.Object, _mapper.Object, _permissions.Object);
+        new(_repository.Object, _mapper.Object, _permissions.Object, _targetAccess.Object);
 
     [Fact(DisplayName = "When the comment is missing, the result is not found.")]
     public async Task GetAsync_Missing_ReturnsNotFound()

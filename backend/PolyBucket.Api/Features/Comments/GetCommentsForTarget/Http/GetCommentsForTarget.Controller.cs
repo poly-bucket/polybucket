@@ -27,10 +27,12 @@ public class GetCommentsForTargetController(IGetCommentsForTargetService getComm
     /// <response code="200">The page of comments with statistics.</response>
     /// <response code="400">The target type or paging values are invalid.</response>
     /// <response code="401">The caller is not signed in.</response>
+    /// <response code="404">The target does not exist or the caller cannot view it.</response>
     [HttpGet("target/{targetType}/{targetId:guid}")]
     [ProducesResponseType(typeof(CommentsPagedResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetCommentsForTarget(
         string targetType,
         Guid targetId,
@@ -48,6 +50,11 @@ public class GetCommentsForTargetController(IGetCommentsForTargetService getComm
             User.GetCommentUserId(),
             User.IsCommentAdmin(),
             cancellationToken);
+
+        if (result.NotFound)
+        {
+            return NotFound();
+        }
 
         return result.ErrorMessage == null
             ? Ok(result.Page)

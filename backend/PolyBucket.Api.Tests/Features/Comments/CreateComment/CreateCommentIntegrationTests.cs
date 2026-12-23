@@ -44,8 +44,8 @@ public class CreateCommentIntegrationTests : CommentsIntegrationTest
         (await FindCommentAsync(id))!.Content.ShouldBe("Printed well");
     }
 
-    [Fact(DisplayName = "When the model does not exist, CreateComment returns BadRequest.")]
-    public async Task CreateComment_UnknownModel_ReturnsBadRequest()
+    [Fact(DisplayName = "When the model does not exist, CreateComment returns NotFound.")]
+    public async Task CreateComment_UnknownModel_ReturnsNotFound()
     {
         // Arrange
         await ResetStateAsync();
@@ -55,10 +55,7 @@ public class CreateCommentIntegrationTests : CommentsIntegrationTest
         var response = await client.PostAsJsonAsync("/api/comments", CommentBody(Guid.NewGuid(), "hello"));
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        var message = (await ReadBody(response)).GetProperty("message").GetString();
-        message.ShouldNotBeNull();
-        message.ShouldContain("not found");
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact(DisplayName = "When the content is blank, CreateComment returns BadRequest.")]

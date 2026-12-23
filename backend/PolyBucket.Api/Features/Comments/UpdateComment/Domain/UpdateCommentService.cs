@@ -14,15 +14,21 @@ public interface IUpdateCommentService
     Task<UpdateCommentResult> UpdateAsync(Guid commentId, Guid userId, string content, bool isAdmin, CancellationToken cancellationToken = default);
 }
 
-public sealed record UpdateCommentResult(CommentResponse? Comment, string? ErrorMessage, bool Forbidden);
+public sealed record UpdateCommentResult(CommentResponse? Comment, string? ErrorMessage, bool Forbidden, bool NotFound = false);
 
 public class UpdateCommentService(
     IUpdateCommentRepository repository,
     ICommentResponseMapper mapper,
-    ICommentPermissionEvaluator permissions) : IUpdateCommentService
+    ICommentPermissionEvaluator permissions,
+    ICommentTargetAccessEvaluator targetAccess) : IUpdateCommentService
 {
     public async Task<UpdateCommentResult> UpdateAsync(Guid commentId, Guid userId, string content, bool isAdmin, CancellationToken cancellationToken = default)
     {
+        if (!await targetAccess.CanAccessCommentAsync(commentId, userId, cancellationToken))
+        {
+            return new UpdateCommentResult(null, null, false, NotFound: true);
+        }
+
         try
         {
             var canEditAny = await permissions.CanEditAnyCommentAsync(userId, cancellationToken);

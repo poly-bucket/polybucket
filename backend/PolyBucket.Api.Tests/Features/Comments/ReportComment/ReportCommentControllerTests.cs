@@ -20,7 +20,7 @@ public class ReportCommentControllerTests
     public async Task ReportComment_Success_ReturnsOk()
     {
         // Arrange
-        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, "spam", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, "spam", It.IsAny<CancellationToken>())).ReturnsAsync(new ReportCommentResult(true, false));
         var controller = new ReportCommentController(_service.Object).WithUser(_userId);
 
         // Act
@@ -34,7 +34,7 @@ public class ReportCommentControllerTests
     public async Task ReportComment_NotStored_ReturnsBadRequest()
     {
         // Arrange
-        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, "spam", It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, "spam", It.IsAny<CancellationToken>())).ReturnsAsync(new ReportCommentResult(false, false));
         var controller = new ReportCommentController(_service.Object).WithUser(_userId);
 
         // Act
@@ -86,5 +86,20 @@ public class ReportCommentControllerTests
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();
         _service.Verify(s => s.ReportAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When the comment target is inaccessible, the controller returns NotFound.")]
+    public async Task ReportComment_InaccessibleTarget_ReturnsNotFound()
+    {
+        // Arrange
+        _service.Setup(s => s.ReportAsync(It.IsAny<Guid>(), _userId, "spam", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReportCommentResult(false, true));
+        var controller = new ReportCommentController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.ReportComment(Guid.NewGuid(), new ReportCommentRequest { Reason = "spam" }, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<NotFoundResult>();
     }
 }

@@ -16,12 +16,13 @@ public interface IGetCommentsForTargetService
     Task<GetCommentsForTargetResult> GetAsync(string targetType, Guid targetId, int page, int pageSize, bool includeHidden, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default);
 }
 
-public sealed record GetCommentsForTargetResult(CommentsPagedResponse? Page, string? ErrorMessage);
+public sealed record GetCommentsForTargetResult(CommentsPagedResponse? Page, string? ErrorMessage, bool NotFound = false);
 
 public class GetCommentsForTargetService(
     IGetCommentsForTargetRepository repository,
     ICommentResponseMapper mapper,
-    ICommentPermissionEvaluator permissions) : IGetCommentsForTargetService
+    ICommentPermissionEvaluator permissions,
+    ICommentTargetAccessEvaluator targetAccess) : IGetCommentsForTargetService
 {
     public async Task<GetCommentsForTargetResult> GetAsync(string targetType, Guid targetId, int page, int pageSize, bool includeHidden, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
     {
@@ -33,6 +34,11 @@ public class GetCommentsForTargetService(
         if (page < 1 || pageSize < 1 || pageSize > CommentLimits.MaxPageSize)
         {
             return new GetCommentsForTargetResult(null, $"Page must be at least 1 and page size between 1 and {CommentLimits.MaxPageSize}");
+        }
+
+        if (!await targetAccess.CanAccessTargetAsync(target, currentUserId, cancellationToken))
+        {
+            return new GetCommentsForTargetResult(null, null, NotFound: true);
         }
 
         var canModerate = await permissions.CanModerateCommentsAsync(currentUserId, cancellationToken);

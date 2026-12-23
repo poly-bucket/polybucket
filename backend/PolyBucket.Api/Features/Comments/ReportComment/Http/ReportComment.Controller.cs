@@ -24,11 +24,13 @@ public class ReportCommentController(IReportCommentService reportCommentService)
     /// <response code="400">The report could not be submitted.</response>
     /// <response code="401">The caller is not signed in.</response>
     /// <response code="403">Reporting is disabled on this site.</response>
+    /// <response code="404">The comment does not exist or the caller cannot view its target.</response>
     [HttpPost("{commentId:guid}/report")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ReportComment(Guid commentId, [FromBody] ReportCommentRequest request, CancellationToken cancellationToken)
     {
         var userId = User.GetCommentUserId();
@@ -39,8 +41,13 @@ public class ReportCommentController(IReportCommentService reportCommentService)
 
         try
         {
-            var reported = await reportCommentService.ReportAsync(commentId, userId.Value, request.Reason.Trim(), cancellationToken);
-            return reported
+            var result = await reportCommentService.ReportAsync(commentId, userId.Value, request.Reason.Trim(), cancellationToken);
+            if (result.NotFound)
+            {
+                return NotFound();
+            }
+
+            return result.Success
                 ? Ok(new { message = "Comment reported successfully" })
                 : BadRequest(new { message = "Unable to report comment" });
         }

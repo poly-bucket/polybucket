@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Comments.ReportComment.Repository;
 using PolyBucket.Api.Features.SystemSettings.Services;
 
@@ -11,17 +12,19 @@ namespace PolyBucket.Api.Features.Comments.ReportComment.Domain;
 
 public interface IReportCommentService
 {
-    Task<bool> ReportAsync(Guid commentId, Guid reporterId, string reason, CancellationToken cancellationToken = default);
+    Task<ReportCommentResult> ReportAsync(Guid commentId, Guid reporterId, string reason, CancellationToken cancellationToken = default);
 }
 
-public class ReportCommentService(IReportCommentRepository repository, ISiteModelAdvancedPolicy advancedPolicy) : IReportCommentService
-{
-    private readonly IReportCommentRepository _repository = repository;
-    private readonly ISiteModelAdvancedPolicy _advancedPolicy = advancedPolicy;
+public sealed record ReportCommentResult(bool Success, bool NotFound);
 
-    public async Task<bool> ReportAsync(Guid commentId, Guid reporterId, string reason, CancellationToken cancellationToken = default)
+public class ReportCommentService(
+    IReportCommentRepository repository,
+    ISiteModelAdvancedPolicy advancedPolicy,
+    ICommentTargetAccessEvaluator targetAccess) : IReportCommentService
+{
+    public async Task<ReportCommentResult> ReportAsync(Guid commentId, Guid reporterId, string reason, CancellationToken cancellationToken = default)
     {
-        var advanced = await _advancedPolicy.GetSnapshotAsync(cancellationToken);
+        var advanced = await advancedPolicy.GetSnapshotAsync(cancellationToken);
         if (!advanced.EnableModelReporting)
         {
             throw new UnauthorizedAccessException("Reporting is disabled on this site.");
@@ -32,6 +35,12 @@ public class ReportCommentService(IReportCommentRepository repository, ISiteMode
             throw new ArgumentException("Report details are required.");
         }
 
-        return await _repository.ReportCommentAsync(commentId, reporterId, reason, cancellationToken);
+        if (!await targetAccess.CanAccessCommentAsync(commentId, reporterId, cancellationToken))
+        {
+            return new ReportCommentResult(false, NotFound: true);
+        }
+
+        var reported = await repository.ReportCommentAsync(commentId, reporterId, reason, cancellationToken);
+        return new ReportCommentResult(reported, NotFound: false);
     }
 }

@@ -17,15 +17,21 @@ public interface ICreateCommentService
     Task<CreateCommentResult> CreateAsync(Guid userId, CommentTarget target, string content, Guid? parentCommentId, bool isAdmin, CancellationToken cancellationToken = default);
 }
 
-public sealed record CreateCommentResult(CommentResponse? Comment, string? ErrorMessage);
+public sealed record CreateCommentResult(CommentResponse? Comment, string? ErrorMessage, bool NotFound = false);
 
 public class CreateCommentService(
     ICreateCommentRepository repository,
     ICommentResponseMapper mapper,
-    ICommentPermissionEvaluator permissions) : ICreateCommentService
+    ICommentPermissionEvaluator permissions,
+    ICommentTargetAccessEvaluator targetAccess) : ICreateCommentService
 {
     public async Task<CreateCommentResult> CreateAsync(Guid userId, CommentTarget target, string content, Guid? parentCommentId, bool isAdmin, CancellationToken cancellationToken = default)
     {
+        if (!await targetAccess.CanAccessTargetAsync(target, userId, cancellationToken))
+        {
+            return new CreateCommentResult(null, null, NotFound: true);
+        }
+
         try
         {
             var comment = await repository.AddCommentAsync(target, userId, content, parentCommentId, cancellationToken);

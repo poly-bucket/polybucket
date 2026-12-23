@@ -25,12 +25,14 @@ public class CreateCommentController(ICreateCommentService createCommentService)
     /// <response code="400">The comment could not be added.</response>
     /// <response code="401">The caller is not signed in.</response>
     /// <response code="403">The user's email address must be verified first.</response>
+    /// <response code="404">The target does not exist or the caller cannot view it.</response>
     [HttpPost]
     [RequireVerifiedEmail]
     [ProducesResponseType(typeof(CommentResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CreateComment([FromBody] CreateCommentRequest request, CancellationToken cancellationToken)
     {
         var userId = User.GetCommentUserId();
@@ -40,6 +42,11 @@ public class CreateCommentController(ICreateCommentService createCommentService)
         }
 
         var result = await createCommentService.CreateAsync(userId.Value, request.Target, request.Content, request.ParentCommentId, User.IsCommentAdmin(), cancellationToken);
+        if (result.NotFound)
+        {
+            return NotFound();
+        }
+
         return result.ErrorMessage == null
             ? Ok(result.Comment)
             : BadRequest(new { message = result.ErrorMessage });

@@ -19,10 +19,17 @@ public class UpdateCommentServiceTests
     private readonly Mock<IUpdateCommentRepository> _repository = new();
     private readonly Mock<ICommentResponseMapper> _mapper = new();
     private readonly Mock<ICommentPermissionEvaluator> _permissions = new();
+    private readonly Mock<ICommentTargetAccessEvaluator> _targetAccess = new();
     private readonly Guid _userId = Guid.NewGuid();
 
+    public UpdateCommentServiceTests()
+    {
+        _targetAccess.Setup(a => a.CanAccessCommentAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+    }
+
     private UpdateCommentService CreateService() =>
-        new(_repository.Object, _mapper.Object, _permissions.Object);
+        new(_repository.Object, _mapper.Object, _permissions.Object, _targetAccess.Object);
 
     [Fact(DisplayName = "When the caller cannot edit the comment, the result is forbidden.")]
     public async Task UpdateAsync_Unauthorized_SetsForbidden()

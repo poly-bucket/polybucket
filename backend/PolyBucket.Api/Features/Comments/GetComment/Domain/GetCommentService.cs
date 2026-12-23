@@ -22,13 +22,19 @@ public sealed record GetCommentResult(CommentResponse? Comment, bool NotFound);
 public class GetCommentService(
     IGetCommentRepository repository,
     ICommentResponseMapper mapper,
-    ICommentPermissionEvaluator permissions) : IGetCommentService
+    ICommentPermissionEvaluator permissions,
+    ICommentTargetAccessEvaluator targetAccess) : IGetCommentService
 {
     public async Task<GetCommentResult> GetAsync(Guid commentId, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
     {
         var comment = await repository.GetCommentByIdAsync(commentId, cancellationToken);
         var canModerate = await permissions.CanModerateCommentsAsync(currentUserId, cancellationToken);
         if (comment == null || (comment.IsHidden && !canModerate))
+        {
+            return new GetCommentResult(null, true);
+        }
+
+        if (!await targetAccess.CanAccessCommentAsync(commentId, currentUserId, cancellationToken))
         {
             return new GetCommentResult(null, true);
         }

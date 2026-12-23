@@ -16,6 +16,8 @@ public static class CommentsDependencyInjectionMapping
         services.AddScoped<LikeComment.Domain.ICommentReactionOperations, LikeComment.Domain.CommentReactionOperations>();
         services.AddScoped<GetCommentsForTarget.Domain.ICommentResponseMapper, GetCommentsForTarget.Domain.CommentResponseMapper>();
         services.AddScoped<Domain.ICommentPermissionEvaluator, Domain.CommentPermissionEvaluator>();
+        services.AddScoped<Domain.ICommentTargetAccessRepository, Domain.CommentTargetAccessRepository>();
+        services.AddScoped<Domain.ICommentTargetAccessEvaluator, Domain.CommentTargetAccessEvaluator>();
 
         Register<CreateComment.Domain.ICreateCommentService, CreateComment.Domain.CreateCommentService,
             CreateComment.Repository.ICreateCommentRepository, CreateComment.Repository.CreateCommentRepository>(services);

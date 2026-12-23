@@ -45,4 +45,19 @@ public class GetCommentsForTargetControllerTests
         // Assert
         result.ShouldBeOfType<BadRequestObjectResult>();
     }
+
+    [Fact(DisplayName = "When the caller cannot view the target, the controller returns NotFound.")]
+    public async Task GetCommentsForTarget_InaccessibleTarget_ReturnsNotFound()
+    {
+        // Arrange
+        _service.Setup(s => s.GetAsync("model", _modelId, 1, 20, false, It.IsAny<Guid?>(), false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GetCommentsForTargetResult(null, null, NotFound: true));
+        var controller = new GetCommentsForTargetController(_service.Object).WithUser(Guid.NewGuid());
+
+        // Act
+        var result = await controller.GetCommentsForTarget("model", _modelId, cancellationToken: CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<NotFoundResult>();
+    }
 }

@@ -99,6 +99,26 @@ describe("ModelComments", () => {
     await waitFor(() => expect(mockGetComments).not.toHaveBeenCalled());
   });
 
+  it("shows a load error when comments return not found", async () => {
+    // Arrange
+    mockGetComments.mockRejectedValue(
+      new AxiosError("Not Found", "404", undefined, undefined, {
+        status: 404,
+        statusText: "Not Found",
+        data: {},
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      })
+    );
+
+    // Act
+    render(<ModelComments modelId="model-1" />, { mockAuth: { user: signedInUser } });
+
+    // Assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(/comments could not be loaded/i);
+    expect(screen.queryByRole("article", { name: /comment by/i })).not.toBeInTheDocument();
+  });
+
   it("loads and lists comments for the model", async () => {
     // Arrange
     const props = { modelId: "model-1" };

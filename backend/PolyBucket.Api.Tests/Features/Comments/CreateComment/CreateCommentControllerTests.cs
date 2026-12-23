@@ -87,4 +87,20 @@ public class CreateCommentControllerTests
         // Assert
         result.ShouldBeOfType<OkObjectResult>();
     }
+
+    [Fact(DisplayName = "When the target is inaccessible, the controller returns NotFound.")]
+    public async Task CreateComment_InaccessibleTarget_ReturnsNotFound()
+    {
+        // Arrange
+        var request = Request();
+        _service.Setup(s => s.CreateAsync(_userId, request.Target, request.Content, null, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CreateCommentResult(null, null, NotFound: true));
+        var controller = CreateController(_userId);
+
+        // Act
+        var result = await controller.CreateComment(request, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<NotFoundResult>();
+    }
 }

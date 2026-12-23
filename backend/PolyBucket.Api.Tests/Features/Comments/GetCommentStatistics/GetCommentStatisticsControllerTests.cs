@@ -20,7 +20,7 @@ public class GetCommentStatisticsControllerTests
     {
         // Arrange
         var modelId = Guid.NewGuid();
-        _service.Setup(s => s.GetAsync("model", modelId, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.GetAsync("model", modelId, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GetCommentStatisticsResult(new CommentStatistics(), null));
         var controller = new GetCommentStatisticsController(_service.Object).WithUser(Guid.NewGuid());
 
@@ -35,7 +35,7 @@ public class GetCommentStatisticsControllerTests
     public async Task GetStatistics_InvalidTarget_ReturnsBadRequest()
     {
         // Arrange
-        _service.Setup(s => s.GetAsync("printer", It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.GetAsync("printer", It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GetCommentStatisticsResult(null, "Invalid target type: printer"));
         var controller = new GetCommentStatisticsController(_service.Object).WithUser(Guid.NewGuid());
 
@@ -44,5 +44,21 @@ public class GetCommentStatisticsControllerTests
 
         // Assert
         result.ShouldBeOfType<BadRequestObjectResult>();
+    }
+
+    [Fact(DisplayName = "When the caller cannot view the target, the controller returns NotFound.")]
+    public async Task GetStatistics_InaccessibleTarget_ReturnsNotFound()
+    {
+        // Arrange
+        var modelId = Guid.NewGuid();
+        _service.Setup(s => s.GetAsync("model", modelId, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GetCommentStatisticsResult(null, null, NotFound: true));
+        var controller = new GetCommentStatisticsController(_service.Object).WithUser(Guid.NewGuid());
+
+        // Act
+        var result = await controller.GetStatistics("model", modelId, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<NotFoundResult>();
     }
 }

@@ -1,16 +1,24 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Comments.LikeComment.Repository;
 using PolyBucket.Database.Entities.Comments;
 
 namespace PolyBucket.Api.Features.Comments.LikeComment.Domain;
 
-public class CommentReactionOperations(ICommentReactionPersistence repository) : ICommentReactionOperations
+public class CommentReactionOperations(
+    ICommentReactionPersistence repository,
+    ICommentTargetAccessEvaluator targetAccess) : ICommentReactionOperations
 {
     public async Task<CommentReactionOutcome> ReactAsync(Guid commentId, Guid userId, CommentReactionType type, CancellationToken cancellationToken = default)
     {
         if (!await repository.IsReactableAsync(commentId, cancellationToken))
+        {
+            return CommentReactionOutcome.NotFound;
+        }
+
+        if (!await targetAccess.CanAccessCommentAsync(commentId, userId, cancellationToken))
         {
             return CommentReactionOutcome.NotFound;
         }
@@ -35,6 +43,11 @@ public class CommentReactionOperations(ICommentReactionPersistence repository) :
     public async Task<CommentReactionOutcome> RemoveReactionAsync(Guid commentId, Guid userId, CommentReactionType type, CancellationToken cancellationToken = default)
     {
         if (!await repository.IsReactableAsync(commentId, cancellationToken))
+        {
+            return CommentReactionOutcome.NotFound;
+        }
+
+        if (!await targetAccess.CanAccessCommentAsync(commentId, userId, cancellationToken))
         {
             return CommentReactionOutcome.NotFound;
         }

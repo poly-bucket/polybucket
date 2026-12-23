@@ -17,9 +17,12 @@ public class GetCommentsForTargetServiceTests
     private readonly Mock<IGetCommentsForTargetRepository> _repository = new();
     private readonly Mock<ICommentResponseMapper> _mapper = new();
     private readonly Mock<ICommentPermissionEvaluator> _permissions = new();
+    private readonly Mock<ICommentTargetAccessEvaluator> _targetAccess = new();
 
     public GetCommentsForTargetServiceTests()
     {
+        _targetAccess.Setup(a => a.CanAccessTargetAsync(It.IsAny<CommentTarget>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         _repository.Setup(r => r.GetCommentsForTargetAsync(It.IsAny<CommentTarget>(), It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<EnhancedComment>());
         _repository.Setup(r => r.GetCommentCountForTargetAsync(It.IsAny<CommentTarget>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
@@ -32,7 +35,7 @@ public class GetCommentsForTargetServiceTests
     }
 
     private GetCommentsForTargetService CreateService() =>
-        new(_repository.Object, _mapper.Object, _permissions.Object);
+        new(_repository.Object, _mapper.Object, _permissions.Object, _targetAccess.Object);
 
     [Fact(DisplayName = "When the target type is unknown, the repository is not called.")]
     public async Task GetAsync_InvalidType_ReturnsError()
@@ -85,5 +88,22 @@ public class GetCommentsForTargetServiceTests
         // Assert
         _repository.Verify(r => r.GetCommentsForTargetAsync(It.IsAny<CommentTarget>(), false, 1, 20, It.IsAny<CancellationToken>()), Times.Once);
         _repository.Verify(r => r.GetCommentsForTargetAsync(It.IsAny<CommentTarget>(), true, 1, 20, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact(DisplayName = "When the caller cannot view the target, the repository is not called.")]
+    public async Task GetAsync_InaccessibleTarget_ReturnsNotFound()
+    {
+        // Arrange
+        _targetAccess.Setup(a => a.CanAccessTargetAsync(It.IsAny<CommentTarget>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var service = CreateService();
+
+        // Act
+        var result = await service.GetAsync("model", Guid.NewGuid(), 1, 20, false, Guid.NewGuid(), false, CancellationToken.None);
+
+        // Assert
+        result.NotFound.ShouldBeTrue();
+        result.Page.ShouldBeNull();
+        _repository.Verify(r => r.GetCommentsForTargetAsync(It.IsAny<CommentTarget>(), It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

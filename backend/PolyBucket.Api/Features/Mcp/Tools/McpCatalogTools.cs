@@ -128,6 +128,11 @@ public sealed class McpCatalogTools(
             isAdmin: false,
             cancellationToken);
 
+        if (result.NotFound)
+        {
+            return McpJson.Serialize(new { error = "Target not found." });
+        }
+
         if (result.ErrorMessage is not null)
         {
             return McpJson.Serialize(new { error = result.ErrorMessage });
