@@ -16,16 +16,16 @@ namespace PolyBucket.Api.Features.Search.Repository
     {
         private readonly PolyBucketDbContext _context;
         private readonly ISearchCapabilities _capabilities;
-        private readonly SearchModels.Repository.ISearchModelsRepository _searchModelsRepository;
+        private readonly SearchModels.Domain.ISearchModelsService _searchModelsService;
 
         public SearchRepository(
             PolyBucketDbContext context,
             ISearchCapabilities capabilities,
-            SearchModels.Repository.ISearchModelsRepository searchModelsRepository)
+            SearchModels.Domain.ISearchModelsService searchModelsService)
         {
             _context = context;
             _capabilities = capabilities;
-            _searchModelsRepository = searchModelsRepository;
+            _searchModelsService = searchModelsService;
         }
 
         public async Task<SearchResponse> SearchAsync(SearchQuery query, CancellationToken cancellationToken = default)
@@ -49,7 +49,7 @@ namespace PolyBucket.Api.Features.Search.Repository
 
             if (query.Type is SearchType.All or SearchType.Models)
             {
-                var modelsResponse = await _searchModelsRepository.SearchModelsAsync(query, cancellationToken);
+                var modelsResponse = await _searchModelsService.SearchModelsAsync(query, cancellationToken);
                 results.AddRange(modelsResponse.Results);
                 response.Counts.Models = modelsResponse.Counts.Models;
             }

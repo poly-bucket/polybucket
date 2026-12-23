@@ -11,6 +11,10 @@ public class SearchModelsController(ISearchModelsService searchModelsService) : 
     /// <summary>
     /// Search public models only.
     /// </summary>
+    /// <remarks>
+    /// Imported federated models include <c>isFederated</c>, <c>remoteInstanceName</c>, and <c>remoteSourceUrl</c>
+    /// when the source peer is known.
+    /// </remarks>
     [HttpGet("models")]
     [ProducesResponseType(typeof(SearchResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

@@ -12,6 +12,13 @@ namespace PolyBucket.Api.Features.Models.GetModels.Http
         private readonly IMediator _mediator = mediator;
         private readonly ILogger<GetModelsController> _logger = logger;
 
+        /// <summary>
+        /// List public models for browse surfaces.
+        /// </summary>
+        /// <remarks>
+        /// Federated copies include <c>isFederated</c>, <c>remoteInstanceName</c>, and <c>remoteSourceUrl</c>
+        /// when the source peer is known.
+        /// </remarks>
         [HttpGet]
         public async Task<ActionResult<GetModelsResponse>> GetModels([FromQuery] GetModelsQuery query)
         {

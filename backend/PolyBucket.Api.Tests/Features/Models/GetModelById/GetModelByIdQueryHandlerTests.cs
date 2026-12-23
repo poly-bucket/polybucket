@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,6 +10,7 @@ using Moq;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Models.GetModelById.Domain;
 using PolyBucket.Api.Features.Models.GetModelById.Repository;
+using PolyBucket.Api.Features.Federation.Domain;
 using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Database.Entities.ACL;
@@ -24,11 +27,15 @@ public class GetModelByIdQueryHandlerTests
     private readonly Mock<IPermissionService> _permissions = new();
     private readonly Mock<IHttpContextAccessor> _http = new();
     private readonly Mock<ISiteModelVersioningPolicy> _versioning = new();
+    private readonly Mock<IFederatedProvenanceLookup> _provenance = new();
     private readonly GetModelByIdQueryHandler _handler;
 
     public GetModelByIdQueryHandlerTests()
     {
         _versioning.Setup(v => v.IsModelVersioningEnabledAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _provenance
+            .Setup(p => p.GetByInstanceIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, FederatedProvenance>());
         var thumbnails = new Mock<IThumbnailUrlResolver>();
         thumbnails
             .Setup(t => t.ResolveAsync(It.IsAny<Guid>(), It.IsAny<PrivacySettings>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -40,7 +47,35 @@ public class GetModelByIdQueryHandlerTests
             _http.Object,
             new Mock<IStorageService>().Object,
             _versioning.Object,
-            thumbnails.Object);
+            thumbnails.Object,
+            _provenance.Object);
+    }
+
+    [Fact(DisplayName = "When a federated model has a known peer, the handler adds provenance to the DTO.")]
+    public async Task Handle_FederatedModel_AddsProvenance()
+    {
+        // Arrange
+        var peerId = Guid.NewGuid();
+        const string remoteModelId = "33333333-3333-3333-3333-333333333333";
+        var model = ModelFor(PrivacySettings.Public, isPublic: true);
+        model.IsFederated = true;
+        model.RemoteInstanceId = peerId.ToString();
+        model.RemoteModelId = remoteModelId;
+        _provenance
+            .Setup(p => p.GetByInstanceIdsAsync(
+                It.Is<IEnumerable<Guid>>(ids => ids.Single() == peerId),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, FederatedProvenance>
+            {
+                [peerId] = new FederatedProvenance(peerId, "Peer Gamma", "https://peer.gamma.example")
+            });
+
+        // Act
+        var response = await _handler.Handle(new GetModelByIdQuery { Id = model.Id }, CancellationToken.None);
+
+        // Assert
+        response.Model.RemoteInstanceName.ShouldBe("Peer Gamma");
+        response.Model.RemoteSourceUrl.ShouldBe($"https://peer.gamma.example/models/{remoteModelId}");
     }
 
     [Fact(DisplayName = "When the model id is unknown, the handler throws KeyNotFoundException.")]

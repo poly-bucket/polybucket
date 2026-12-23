@@ -70,6 +70,18 @@ describe("ModelCard", () => {
     expect(screen.getByTitle("Views")).toHaveTextContent("24");
   });
 
+  it("shows a via peer stamp for a federated model", () => {
+    const model = {
+      ...baseModel,
+      isFederated: true,
+      remoteInstanceName: "Peer Alpha",
+    } as unknown as Model;
+
+    render(<ModelCard model={model} />);
+
+    expect(screen.getByText("via Peer Alpha")).toBeInTheDocument();
+  });
+
   it("hides stamps and views when those fields are absent", () => {
     render(<ModelCard model={baseModel} />);
 

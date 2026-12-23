@@ -28218,6 +28218,11 @@ export class SearchResultItem implements ISearchResultItem {
     username?: string | undefined;
     email?: string | undefined;
     relevanceScore?: number;
+    isFederated?: boolean;
+    remoteInstanceId?: string | undefined;
+    remoteModelId?: string | undefined;
+    remoteInstanceName?: string | undefined;
+    remoteSourceUrl?: string | undefined;
 
     constructor(data?: ISearchResultItem) {
         if (data) {
@@ -28247,6 +28252,11 @@ export class SearchResultItem implements ISearchResultItem {
             this.username = _data["username"];
             this.email = _data["email"];
             this.relevanceScore = _data["relevanceScore"];
+            this.isFederated = _data["isFederated"];
+            this.remoteInstanceId = _data["remoteInstanceId"];
+            this.remoteModelId = _data["remoteModelId"];
+            this.remoteInstanceName = _data["remoteInstanceName"];
+            this.remoteSourceUrl = _data["remoteSourceUrl"];
         }
     }
 
@@ -28276,6 +28286,11 @@ export class SearchResultItem implements ISearchResultItem {
         data["username"] = this.username;
         data["email"] = this.email;
         data["relevanceScore"] = this.relevanceScore;
+        data["isFederated"] = this.isFederated;
+        data["remoteInstanceId"] = this.remoteInstanceId;
+        data["remoteModelId"] = this.remoteModelId;
+        data["remoteInstanceName"] = this.remoteInstanceName;
+        data["remoteSourceUrl"] = this.remoteSourceUrl;
         return data;
     }
 }
@@ -28298,6 +28313,11 @@ export interface ISearchResultItem {
     username?: string | undefined;
     email?: string | undefined;
     relevanceScore?: number;
+    isFederated?: boolean;
+    remoteInstanceId?: string | undefined;
+    remoteModelId?: string | undefined;
+    remoteInstanceName?: string | undefined;
+    remoteSourceUrl?: string | undefined;
 }
 
 export enum SearchResultType {
@@ -32596,6 +32616,8 @@ export class ModelDto implements IModelDto {
     remoteModelId?: string | undefined;
     remoteAuthorId?: string | undefined;
     isFederated?: boolean;
+    remoteInstanceName?: string | undefined;
+    remoteSourceUrl?: string | undefined;
     lastFederationSync?: Date | undefined;
     createdAt?: Date;
     updatedAt?: Date | undefined;
@@ -32668,6 +32690,8 @@ export class ModelDto implements IModelDto {
             this.remoteModelId = _data["remoteModelId"];
             this.remoteAuthorId = _data["remoteAuthorId"];
             this.isFederated = _data["isFederated"];
+            this.remoteInstanceName = _data["remoteInstanceName"];
+            this.remoteSourceUrl = _data["remoteSourceUrl"];
             this.lastFederationSync = _data["lastFederationSync"] ? new Date(_data["lastFederationSync"].toString()) : undefined as any;
             this.createdAt = _data["createdAt"] ? new Date(_data["createdAt"].toString()) : undefined as any;
             this.updatedAt = _data["updatedAt"] ? new Date(_data["updatedAt"].toString()) : undefined as any;
@@ -32740,6 +32764,8 @@ export class ModelDto implements IModelDto {
         data["remoteModelId"] = this.remoteModelId;
         data["remoteAuthorId"] = this.remoteAuthorId;
         data["isFederated"] = this.isFederated;
+        data["remoteInstanceName"] = this.remoteInstanceName;
+        data["remoteSourceUrl"] = this.remoteSourceUrl;
         data["lastFederationSync"] = this.lastFederationSync ? this.lastFederationSync.toISOString() : undefined as any;
         data["createdAt"] = this.createdAt ? this.createdAt.toISOString() : undefined as any;
         data["updatedAt"] = this.updatedAt ? this.updatedAt.toISOString() : undefined as any;
@@ -32781,6 +32807,8 @@ export interface IModelDto {
     remoteModelId?: string | undefined;
     remoteAuthorId?: string | undefined;
     isFederated?: boolean;
+    remoteInstanceName?: string | undefined;
+    remoteSourceUrl?: string | undefined;
     lastFederationSync?: Date | undefined;
     createdAt?: Date;
     updatedAt?: Date | undefined;
@@ -33532,6 +33560,8 @@ export class Model extends Auditable implements IModel {
     remoteModelId?: string | undefined;
     remoteAuthorId?: string | undefined;
     isFederated?: boolean;
+    remoteInstanceName?: string | undefined;
+    remoteSourceUrl?: string | undefined;
     lastFederationSync?: Date | undefined;
 
     constructor(data?: IModel) {
@@ -33595,6 +33625,8 @@ export class Model extends Auditable implements IModel {
             this.remoteModelId = _data["remoteModelId"];
             this.remoteAuthorId = _data["remoteAuthorId"];
             this.isFederated = _data["isFederated"];
+            this.remoteInstanceName = _data["remoteInstanceName"];
+            this.remoteSourceUrl = _data["remoteSourceUrl"];
             this.lastFederationSync = _data["lastFederationSync"] ? new Date(_data["lastFederationSync"].toString()) : undefined as any;
         }
     }
@@ -33662,6 +33694,8 @@ export class Model extends Auditable implements IModel {
         data["remoteModelId"] = this.remoteModelId;
         data["remoteAuthorId"] = this.remoteAuthorId;
         data["isFederated"] = this.isFederated;
+        data["remoteInstanceName"] = this.remoteInstanceName;
+        data["remoteSourceUrl"] = this.remoteSourceUrl;
         data["lastFederationSync"] = this.lastFederationSync ? this.lastFederationSync.toISOString() : undefined as any;
         super.toJSON(data);
         return data;
@@ -33699,6 +33733,8 @@ export interface IModel extends IAuditable {
     remoteModelId?: string | undefined;
     remoteAuthorId?: string | undefined;
     isFederated?: boolean;
+    remoteInstanceName?: string | undefined;
+    remoteSourceUrl?: string | undefined;
     lastFederationSync?: Date | undefined;
 }
 

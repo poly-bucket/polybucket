@@ -15,6 +15,8 @@ public static class FederationDependencyInjectionMapping
         services.AddTransient<Services.IFederationWellKnownClient, Services.FederationWellKnownClient>();
         services.AddHostedService<Services.FederationSyncWorker>();
         services.AddScoped<Services.IFederationTokenRenewalService, Services.FederationTokenRenewalService>();
+        services.AddScoped<Domain.IFederatedProvenanceLookup, Domain.FederatedProvenanceLookup>();
+        services.AddScoped<Domain.IFederatedProvenanceLookup, Domain.FederatedProvenanceLookup>();
         services.AddSingleton(provider => new Services.FederationRemoteUrlPolicy(
             provider.GetRequiredService<IConfiguration>().GetValue(Services.FederationRemoteUrlPolicy.AllowPrivatePeerUrlsConfigKey, false)));
         services.AddSingleton<Services.FederationOutboundConnector>();

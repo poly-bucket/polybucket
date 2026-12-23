@@ -21,6 +21,13 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Http
             _logger = logger;
         }
 
+        /// <summary>
+        /// Get a model by id.
+        /// </summary>
+        /// <remarks>
+        /// Federated copies include <c>isFederated</c>, <c>remoteInstanceName</c>, and <c>remoteSourceUrl</c>
+        /// when the source peer is known.
+        /// </remarks>
         [HttpGet("{id}")]
         public async Task<ActionResult<GetModelByIdResponse>> GetModel(Guid id)
         {

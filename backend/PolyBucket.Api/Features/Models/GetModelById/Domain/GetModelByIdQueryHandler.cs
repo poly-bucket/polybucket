@@ -16,6 +16,7 @@ using System.Linq;
 using PolyBucket.Api.Features.Models.Common;
 using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
+using PolyBucket.Api.Features.Federation.Domain;
 namespace PolyBucket.Api.Features.Models.GetModelById.Domain
 {
     public class GetModelByIdQueryHandler : IRequestHandler<GetModelByIdQuery, GetModelByIdResponse>
@@ -27,6 +28,7 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
         private readonly IStorageService _storageService;
         private readonly ISiteModelVersioningPolicy _versioningPolicy;
         private readonly IThumbnailUrlResolver _thumbnailUrlResolver;
+        private readonly IFederatedProvenanceLookup _provenanceLookup;
 
         public GetModelByIdQueryHandler(
             IGetModelByIdRepository repository, 
@@ -35,7 +37,8 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
             IHttpContextAccessor httpContextAccessor,
             IStorageService storageService,
             ISiteModelVersioningPolicy versioningPolicy,
-            IThumbnailUrlResolver thumbnailUrlResolver)
+            IThumbnailUrlResolver thumbnailUrlResolver,
+            IFederatedProvenanceLookup provenanceLookup)
         {
             _repository = repository;
             _logger = logger;
@@ -44,6 +47,7 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
             _storageService = storageService;
             _versioningPolicy = versioningPolicy;
             _thumbnailUrlResolver = thumbnailUrlResolver;
+            _provenanceLookup = provenanceLookup;
         }
 
         public async Task<GetModelByIdResponse> Handle(GetModelByIdQuery request, CancellationToken cancellationToken)
@@ -115,6 +119,10 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
                 _logger.LogDebug("Returning model response");
 
                 var modelDto = ModelDtoMapper.ToDto(model);
+                var provenanceById = await _provenanceLookup.GetByInstanceIdsAsync(
+                    FederatedProvenanceEnricher.CollectInstanceIdsFromModelDtos([modelDto]),
+                    cancellationToken);
+                FederatedProvenanceEnricher.ApplyToModelDto(modelDto, provenanceById);
                 var httpUser = _httpContextAccessor.HttpContext?.User;
                 if (!await ModelVersionExposure.ShouldExposeVersionHistoryAsync(
                         _versioningPolicy, httpUser, model.AuthorId, cancellationToken))

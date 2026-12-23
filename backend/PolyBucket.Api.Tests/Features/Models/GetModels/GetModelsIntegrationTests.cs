@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using PolyBucket.Api.Middleware;
 using PolyBucket.Api.Tests.Features.Authentication;
+using PolyBucket.Database.Entities.Federation;
 using PolyBucket.Database.Entities.ModelModeration;
 using PolyBucket.Database.Entities.Models.Enums;
 using Shouldly;
@@ -123,5 +124,47 @@ public class GetModelsIntegrationTests : BaseIntegrationTest
     {
         using var doc = JsonDocument.Parse(json);
         return doc.RootElement.GetProperty("models")[0].GetProperty("name").GetString()!;
+    }
+
+    [Fact(DisplayName = "When listing models, a public federated copy includes peer provenance.")]
+    public async Task GetModels_FederatedCopy_IncludesProvenance()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var owner = await UserFactory.CreateTestUser();
+        var peerId = Guid.NewGuid();
+        const string remoteModelId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+        DbContext.FederatedInstances.Add(new FederatedInstance
+        {
+            Id = peerId,
+            Name = "Browse peer",
+            BaseUrl = "https://browse.peer.example",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            CreatedById = owner.Id,
+            CreatedAt = DateTime.UtcNow
+        });
+        var model = await Visible(owner.Id, "Fed browse hull");
+        model.IsFederated = true;
+        model.RemoteInstanceId = peerId.ToString();
+        model.RemoteModelId = remoteModelId;
+        var hidden = await Visible(owner.Id, "Fed hidden hull");
+        hidden.IsFederated = true;
+        hidden.IsPublic = false;
+        hidden.RemoteInstanceId = peerId.ToString();
+        hidden.RemoteModelId = Guid.NewGuid().ToString();
+        await DbContext.SaveChangesAsync();
+        var client = Factory.CreateClient();
+
+        // Act
+        var response = await client.GetAsync("/api/models?page=1&take=50");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var json = await response.Content.ReadAsStringAsync();
+        json.ShouldContain("Fed browse hull");
+        json.ShouldContain("Browse peer");
+        json.ShouldContain($"https://browse.peer.example/models/{remoteModelId}");
+        json.ShouldNotContain("Fed hidden hull");
     }
 }

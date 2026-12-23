@@ -41,6 +41,11 @@ namespace PolyBucket.Api.Features.Search.Domain
         public string? Username { get; set; }
         public string? Email { get; set; }
         public double RelevanceScore { get; set; }
+        public bool IsFederated { get; set; }
+        public string? RemoteInstanceId { get; set; }
+        public string? RemoteModelId { get; set; }
+        public string? RemoteInstanceName { get; set; }
+        public string? RemoteSourceUrl { get; set; }
     }
 
     public enum SearchResultType

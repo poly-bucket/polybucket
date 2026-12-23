@@ -130,10 +130,15 @@ export function getModelStamps(model: ModelWithReactions): ModelStamp[] {
     });
   }
   if (model.isFederated) {
+    const peerName = model.remoteInstanceName?.trim();
     stamps.push({
       key: "remote",
-      label: "Remote",
-      title: "Federated copy",
+      label: peerName ? `via ${peerName}` : "Remote",
+      title: peerName
+        ? model.remoteSourceUrl
+          ? `Federated copy from ${peerName}`
+          : `Federated copy via ${peerName}`
+        : "Federated copy",
       tone: "bg-violet-950/80 text-violet-50 ring-violet-200/45",
     });
   }

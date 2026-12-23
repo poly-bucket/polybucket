@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using PolyBucket.Api.Features.Federation.Domain;
 using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.Search.Domain;
 using PolyBucket.Api.Features.Search.SearchModels.Repository;
@@ -15,13 +17,14 @@ public interface ISearchModelsService
 
 public class SearchModelsService(
     ISearchModelsRepository repository,
-    IThumbnailUrlResolver thumbnailUrlResolver) : ISearchModelsService
+    IThumbnailUrlResolver thumbnailUrlResolver,
+    IFederatedProvenanceLookup provenanceLookup) : ISearchModelsService
 {
     public async Task<SearchResponse> SearchModelsAsync(SearchQuery query, CancellationToken cancellationToken = default)
     {
         var response = await repository.SearchModelsAsync(query, cancellationToken);
-        var results = new List<SearchResultItem>();
-        foreach (var item in response.Results)
+        var materialized = response.Results.ToList();
+        foreach (var item in materialized)
         {
             if (item.Type == SearchResultType.Model)
             {
@@ -31,11 +34,17 @@ public class SearchModelsService(
                     item.ThumbnailUrl,
                     cancellationToken);
             }
-
-            results.Add(item);
         }
 
-        response.Results = results;
+        var provenanceById = await provenanceLookup.GetByInstanceIdsAsync(
+            FederatedProvenanceEnricher.CollectInstanceIdsFromSearchResults(materialized),
+            cancellationToken);
+        foreach (var item in materialized)
+        {
+            FederatedProvenanceEnricher.ApplyToSearchResult(item, provenanceById);
+        }
+
+        response.Results = materialized;
         return response;
     }
 }

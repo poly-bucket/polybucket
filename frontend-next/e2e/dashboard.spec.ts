@@ -22,6 +22,44 @@ const secondModel = {
 };
 
 test.describe("Dashboard recent models", { tag: "@fast" }, () => {
+  test("shows federated provenance on a recent model card", async ({ context, page }) => {
+    test.setTimeout(45_000);
+    const federatedModel = {
+      ...firstModel,
+      name: "Alpha Hook",
+      isFederated: true,
+      remoteInstanceName: "Peer Alpha",
+    };
+
+    // Arrange
+    await applyAuthenticatedProfileSession(context);
+    await stubProfileSettingsApi(page);
+    await setPublicBrowsingOverride(page, true);
+    await page.route("**/api/polybucket/api/models**", async (route) => {
+      const path = new URL(route.request().url()).pathname.replace(/\/$/, "");
+      if (route.request().method() === "GET" && path.endsWith("/api/models")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            models: [federatedModel],
+            totalCount: 1,
+            page: 1,
+            totalPages: 1,
+          }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    // Act
+    await page.goto("/dashboard");
+
+    // Assert
+    await expect(page.getByText("via Peer Alpha")).toBeVisible({ timeout: 15_000 });
+  });
+
   test("follows the first recent model to the detail route", async ({ context, page }) => {
     test.setTimeout(45_000);
     // Arrange

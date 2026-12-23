@@ -1,14 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using PolyBucket.Database.Persistence;
+using PolyBucket.Api.Features.Federation.Domain;
 using PolyBucket.Api.Features.Search.Domain;
 using PolyBucket.Api.Features.Search.Repository;
+using PolyBucket.Api.Features.Search.SearchModels.Domain;
 using PolyBucket.Api.Features.Search.SearchModels.Repository;
+using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Database.Entities.Models.Enums;
 using PolyBucket.Api.Features.Collections.Domain;
 using PolyBucket.Api.Features.Collections.Domain.Enums;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,7 +38,16 @@ namespace PolyBucket.Api.Tests.Features.Search
             capabilities.Setup(c => c.GetModeAsync(It.IsAny<PolyBucketDbContext>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(SearchTextMode.Basic);
             _modelsRepository = new SearchModelsRepository(_context, capabilities.Object);
-            _searchRepository = new SearchRepository(_context, capabilities.Object, _modelsRepository);
+            var thumbnails = new Mock<IThumbnailUrlResolver>();
+            thumbnails
+                .Setup(t => t.ResolveAsync(It.IsAny<Guid>(), It.IsAny<PrivacySettings>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Guid _, PrivacySettings _, string? url, CancellationToken _) => url);
+            var provenance = new Mock<IFederatedProvenanceLookup>();
+            provenance
+                .Setup(p => p.GetByInstanceIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Dictionary<Guid, FederatedProvenance>());
+            var searchModelsService = new SearchModelsService(_modelsRepository, thumbnails.Object, provenance.Object);
+            _searchRepository = new SearchRepository(_context, capabilities.Object, searchModelsService);
 
             SeedTestData();
         }

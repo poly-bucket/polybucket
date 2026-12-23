@@ -34,6 +34,9 @@ export interface SearchResult {
   dislikes?: number;
   modelCount?: number;
   relevanceScore: number;
+  isFederated?: boolean;
+  remoteInstanceName?: string;
+  remoteSourceUrl?: string;
 }
 
 export interface SearchResults {
@@ -75,6 +78,9 @@ function mapItem(item: SearchResultItem): SearchResult {
     dislikes: (item as SearchResultItem & { dislikes?: number }).dislikes ?? undefined,
     modelCount: item.modelCount ?? undefined,
     relevanceScore: item.relevanceScore ?? 0,
+    isFederated: item.isFederated ?? undefined,
+    remoteInstanceName: item.remoteInstanceName ?? undefined,
+    remoteSourceUrl: item.remoteSourceUrl ?? undefined,
   };
 }
 

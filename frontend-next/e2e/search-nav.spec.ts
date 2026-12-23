@@ -132,6 +132,30 @@ test.describe("Search and navigation", { tag: "@fast" }, () => {
     await expect(dialog.getByText("No results found", { exact: true })).toBeVisible();
   });
 
+  test("shows federated provenance on the search page", async ({ page }) => {
+    // Arrange
+    await setPublicBrowsingOverride(page, true);
+    await stubSearchApi(page, {
+      ...modelHitResponse("e2e-fed"),
+      results: [
+        {
+          id: "44444444-4444-4444-4444-444444444444",
+          title: "e2e-fed-hull",
+          type: "Model",
+          relevanceScore: 1,
+          isFederated: true,
+          remoteInstanceName: "Peer Alpha",
+        },
+      ],
+    });
+
+    // Act
+    await page.goto("/search?q=e2e-fed");
+
+    // Assert
+    await expect(page.getByText("via Peer Alpha")).toBeVisible({ timeout: 15_000 });
+  });
+
   test("shows a model hit in the search command", async ({ page }) => {
     // Arrange
     await setPublicBrowsingOverride(page, true);

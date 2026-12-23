@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,6 +11,7 @@ using PolyBucket.Database.Entities.Models.Enums;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Models.GetModelById.Domain;
 using PolyBucket.Api.Features.Models.GetModelById.Repository;
+using PolyBucket.Api.Features.Federation.Domain;
 using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using Shouldly;
@@ -43,6 +45,10 @@ namespace PolyBucket.Api.Tests.Features.Models.GetModelById
             _mockThumbnails
                 .Setup(t => t.ResolveAsync(It.IsAny<Guid>(), It.IsAny<PrivacySettings>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((Guid _, PrivacySettings _, string? url, CancellationToken _) => url);
+            var provenance = new Mock<IFederatedProvenanceLookup>();
+            provenance
+                .Setup(p => p.GetByInstanceIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Dictionary<Guid, FederatedProvenance>());
             _handler = new GetModelByIdQueryHandler(
                 _mockRepository.Object,
                 _mockLogger.Object,
@@ -50,7 +56,8 @@ namespace PolyBucket.Api.Tests.Features.Models.GetModelById
                 _mockHttpContextAccessor.Object,
                 _mockStorage.Object,
                 _mockVersioningPolicy.Object,
-                _mockThumbnails.Object);
+                _mockThumbnails.Object,
+                provenance.Object);
         }
 
         [Fact(DisplayName = "When getting a public model, the handler returns the author without leaking credentials or other sensitive account data.")]

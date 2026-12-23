@@ -132,6 +132,8 @@ namespace PolyBucket.Api.Features.Models.Common
         public string? RemoteModelId { get; set; }
         public Guid? RemoteAuthorId { get; set; }
         public bool IsFederated { get; set; }
+        public string? RemoteInstanceName { get; set; }
+        public string? RemoteSourceUrl { get; set; }
         public DateTime? LastFederationSync { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }

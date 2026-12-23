@@ -19,7 +19,9 @@ import {
   prepareImporterSite,
   preparePeerSite,
   shouldAutoPreparePeerSite,
+  getSiteAHttpUrl,
 } from "./helpers/federationTwoSite";
+import { setPublicBrowsingOverride } from "./publicBrowsingCookie";
 
 const VISIBLE_TIMEOUT = 90_000;
 
@@ -94,6 +96,36 @@ test.describe(
       await expect(page.getByRole("link").filter({ hasText: /fed-peer-model-/ }).first()).toBeVisible({
         timeout: VISIBLE_TIMEOUT,
       });
+
+      const importedLink = page.getByRole("link").filter({ hasText: /fed-peer-model-/ }).first();
+      const importedName = (await importedLink.textContent())?.trim() ?? "";
+      expect(importedName.length).toBeGreaterThan(0);
+      const importedHref = await importedLink.getAttribute("href");
+      expect(importedHref).toBeTruthy();
+
+      const browser = page.context().browser();
+      if (!browser) {
+        throw new Error("Browser is not available for visitor checks");
+      }
+      const visitor = await browser.newContext({ baseURL: getSiteAHttpUrl() });
+      try {
+        const visitorPage = await visitor.newPage();
+        await setPublicBrowsingOverride(visitorPage, true);
+        await visitorPage.goto("/dashboard");
+        await expect(visitorPage.getByText("via Federation E2E Site B")).toBeVisible({
+          timeout: VISIBLE_TIMEOUT,
+        });
+        await visitorPage.goto(`/search?q=${encodeURIComponent(importedName)}`);
+        await expect(visitorPage.getByText("via Federation E2E Site B")).toBeVisible({
+          timeout: VISIBLE_TIMEOUT,
+        });
+        await visitorPage.goto(importedHref!);
+        await expect(
+          visitorPage.getByRole("link", { name: "View on source instance" })
+        ).toBeVisible({ timeout: VISIBLE_TIMEOUT });
+      } finally {
+        await visitor.close();
+      }
 
       // Teardown — delete peer
       await page.getByRole("tab", { name: "Instances" }).click();

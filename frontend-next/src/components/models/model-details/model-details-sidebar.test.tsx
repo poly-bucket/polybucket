@@ -155,6 +155,33 @@ describe("ModelDetailsSidebar", () => {
     expect(screen.queryByText("Categories")).not.toBeInTheDocument();
   });
 
+  it("shows peer name and source link for a federated model", () => {
+  // Arrange
+    render(
+      <ModelDetailsSidebar
+        model={createModel({
+          remoteInstanceName: "Peer Alpha",
+          remoteSourceUrl: "https://peer.example/models/remote-1",
+        })}
+        isOwner={false}
+        isFederated={true}
+        isAuthenticated={true}
+        canDownload={true}
+        isDeleting={false}
+        onDownload={() => {}}
+        onDelete={() => {}}
+        onShare={() => {}}
+      />
+    );
+
+    // Assert
+    expect(screen.getByText("Peer Alpha")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View on source instance" })).toHaveAttribute(
+      "href",
+      "https://peer.example/models/remote-1"
+    );
+  });
+
   it("hides an approval that has no reviewer", () => {
     render(
       <ModelDetailsSidebar

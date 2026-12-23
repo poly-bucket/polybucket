@@ -10,6 +10,7 @@ using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.Search.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Api.Middleware;
+using PolyBucket.Database.Entities.Federation;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Database.Entities.Models.Enums;
 using Shouldly;
@@ -364,5 +365,146 @@ public class SearchModelsIntegrationTests : BaseIntegrationTest
     {
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return doc.RootElement.GetProperty("message").GetString()!;
+    }
+
+    [Fact(DisplayName = "When a public federated copy matches, model search returns peer provenance.")]
+    public async Task SearchModels_FederatedImport_IncludesProvenance()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var author = await CreateAuthorAsync();
+        var peerId = Guid.NewGuid();
+        const string remoteModelId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+        DbContext.FederatedInstances.Add(new FederatedInstance
+        {
+            Id = peerId,
+            Name = "Qxpeer site",
+            BaseUrl = "https://peer.qx.example",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            CreatedById = author.Id,
+            CreatedAt = DateTime.UtcNow
+        });
+        var model = AddModel(author, "Qxfed visible");
+        model.IsFederated = true;
+        model.RemoteInstanceId = peerId.ToString();
+        model.RemoteModelId = remoteModelId;
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var result = await SearchAsync("/api/search/models?query=qxfed");
+
+        // Assert
+        var hit = result.Results.ShouldHaveSingleItem();
+        hit.IsFederated.ShouldBeTrue();
+        hit.RemoteInstanceName.ShouldBe("Qxpeer site");
+        hit.RemoteSourceUrl.ShouldBe($"https://peer.qx.example/models/{remoteModelId}");
+    }
+
+    [Fact(DisplayName = "When only a staged remote catalog row exists, model search does not return it.")]
+    public async Task SearchModels_StagedCatalogOnly_IsAbsent()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var author = await CreateAuthorAsync();
+        var peerId = Guid.NewGuid();
+        DbContext.FederatedInstances.Add(new FederatedInstance
+        {
+            Id = peerId,
+            Name = "Qxpeer site",
+            BaseUrl = "https://peer.qx.example",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            CreatedById = author.Id,
+            CreatedAt = DateTime.UtcNow
+        });
+        DbContext.FederatedModels.Add(new FederatedModel
+        {
+            Id = Guid.NewGuid(),
+            FederatedInstanceId = peerId,
+            RemoteModelId = Guid.NewGuid(),
+            RemoteModelName = "Qxstaged only hull",
+            RemoteModelDescription = "staged",
+            Direction = FederationDirection.Incoming,
+            CreatedById = author.Id,
+            CreatedAt = DateTime.UtcNow
+        });
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var result = await SearchAsync("/api/search/models?query=qxstaged");
+
+        // Assert
+        result.Results.ShouldBeEmpty();
+    }
+
+    [Fact(DisplayName = "When a federated copy is hidden from the public catalog, model search omits it.")]
+    public async Task SearchModels_HiddenFederatedCopy_IsAbsent()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var author = await CreateAuthorAsync();
+        var peerId = Guid.NewGuid();
+        DbContext.FederatedInstances.Add(new FederatedInstance
+        {
+            Id = peerId,
+            Name = "Qxpeer site",
+            BaseUrl = "https://peer.qx.example",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            CreatedById = author.Id,
+            CreatedAt = DateTime.UtcNow
+        });
+        var model = AddModel(author, "Qxfed hidden");
+        model.IsFederated = true;
+        model.IsPublic = false;
+        model.RemoteInstanceId = peerId.ToString();
+        model.RemoteModelId = Guid.NewGuid().ToString();
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var result = await SearchAsync("/api/search/models?query=qxfed");
+
+        // Assert
+        result.Results.ShouldBeEmpty();
+    }
+
+    [Fact(DisplayName = "When federated provenance is returned, the JSON does not include federation tokens.")]
+    public async Task SearchModels_FederatedImport_OmitsSecrets()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var author = await CreateAuthorAsync();
+        var peerId = Guid.NewGuid();
+        DbContext.FederatedInstances.Add(new FederatedInstance
+        {
+            Id = peerId,
+            Name = "Qxpeer site",
+            BaseUrl = "https://peer.qx.example",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            TheirToken = "encrypted-peer-token",
+            OurToken = "encrypted-our-token",
+            CreatedById = author.Id,
+            CreatedAt = DateTime.UtcNow
+        });
+        var model = AddModel(author, "Qxfed secret");
+        model.IsFederated = true;
+        model.RemoteInstanceId = peerId.ToString();
+        model.RemoteModelId = Guid.NewGuid().ToString();
+        await DbContext.SaveChangesAsync();
+        using var client = Factory.CreateClient();
+
+        // Act
+        var response = await client.GetAsync("/api/search/models?query=qxfed");
+        var json = await response.Content.ReadAsStringAsync();
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        json.ShouldContain("Qxpeer site");
+        json.ShouldNotContain("encrypted-peer-token");
+        json.ShouldNotContain("encrypted-our-token");
+        json.ShouldNotContain("TheirToken");
+        json.ShouldNotContain("OurToken");
     }
 }

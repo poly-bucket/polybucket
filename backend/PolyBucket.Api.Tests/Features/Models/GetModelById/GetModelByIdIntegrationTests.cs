@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using PolyBucket.Api.Middleware;
 using PolyBucket.Api.Tests.Features.Authentication;
+using PolyBucket.Database.Entities.Federation;
 using PolyBucket.Database.Entities.Models.Enums;
 using Shouldly;
 using Xunit;
@@ -184,5 +185,40 @@ public class GetModelByIdIntegrationTests : BaseIntegrationTest
         var token = await GetAuthTokenWithClient(client, email, "TestPassword123!");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
+    }
+
+    [Fact(DisplayName = "When a public federated copy is fetched by id, the response includes peer provenance.")]
+    public async Task GetModel_FederatedCopy_IncludesProvenance()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var owner = await UserFactory.CreateTestUser();
+        var peerId = Guid.NewGuid();
+        const string remoteModelId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+        DbContext.FederatedInstances.Add(new FederatedInstance
+        {
+            Id = peerId,
+            Name = "Detail peer",
+            BaseUrl = "https://detail.peer.example",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            CreatedById = owner.Id,
+            CreatedAt = DateTime.UtcNow
+        });
+        var model = await PublicModel(owner.Id, "Fed detail hull");
+        model.IsFederated = true;
+        model.RemoteInstanceId = peerId.ToString();
+        model.RemoteModelId = remoteModelId;
+        await DbContext.SaveChangesAsync();
+        var client = Factory.CreateClient();
+
+        // Act
+        var response = await client.GetAsync($"/api/models/{model.Id}");
+        var json = await response.Content.ReadAsStringAsync();
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        json.ShouldContain("Detail peer");
+        json.ShouldContain($"https://detail.peer.example/models/{remoteModelId}");
     }
 }

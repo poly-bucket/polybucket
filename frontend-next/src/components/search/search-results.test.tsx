@@ -64,6 +64,25 @@ describe("SearchResults", () => {
     );
   });
 
+  it("renders a federated model stamp in the grid", () => {
+    // Arrange
+    const federated = result({
+      id: "model-fed",
+      title: "Fed Hull",
+      kind: "model",
+      isFederated: true,
+      remoteInstanceName: "Peer Alpha",
+    });
+
+    // Act
+    render(<SearchResults results={[federated]} searchType={SearchType.Models} />, {
+      mockAuth: { user: null },
+    });
+
+    // Assert
+    expect(screen.getByText("via Peer Alpha")).toBeInTheDocument();
+  });
+
   it("shows the empty state when there are no results", () => {
     // Arrange
     const results: SearchResult[] = [];

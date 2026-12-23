@@ -67,7 +67,10 @@ public class SearchModelsRepository(PolyBucketDbContext context, ISearchCapabili
                 Downloads = s.Entity.Downloads,
                 Likes = s.Entity.Likes,
                 Dislikes = s.Entity.Dislikes,
-                RelevanceScore = s.Score
+                RelevanceScore = s.Score,
+                IsFederated = s.Entity.IsFederated,
+                RemoteInstanceId = s.Entity.RemoteInstanceId,
+                RemoteModelId = s.Entity.RemoteModelId
             })
             .ToListAsync(cancellationToken);
 

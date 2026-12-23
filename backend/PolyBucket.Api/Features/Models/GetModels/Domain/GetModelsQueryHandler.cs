@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using PolyBucket.Api.Features.Models.GetModels.Domain;
 using PolyBucket.Api.Features.Models.Common;
 using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
+using PolyBucket.Api.Features.Federation.Domain;
 using System.Linq;
 
 namespace PolyBucket.Api.Features.Models.GetModels.Domain
@@ -15,12 +16,14 @@ namespace PolyBucket.Api.Features.Models.GetModels.Domain
         IGetModelsRepository repository,
         ILogger<GetModelsQueryHandler> logger,
         IStorageService storageService,
-        IThumbnailUrlResolver thumbnailUrlResolver) : IRequestHandler<GetModelsQuery, GetModelsResponse>
+        IThumbnailUrlResolver thumbnailUrlResolver,
+        IFederatedProvenanceLookup provenanceLookup) : IRequestHandler<GetModelsQuery, GetModelsResponse>
     {
         private readonly IGetModelsRepository _repository = repository;
         private readonly ILogger<GetModelsQueryHandler> _logger = logger;
         private readonly IStorageService _storageService = storageService;
         private readonly IThumbnailUrlResolver _thumbnailUrlResolver = thumbnailUrlResolver;
+        private readonly IFederatedProvenanceLookup _provenanceLookup = provenanceLookup;
 
         public async Task<GetModelsResponse> Handle(GetModelsQuery request, CancellationToken cancellationToken)
         {
@@ -48,9 +51,18 @@ namespace PolyBucket.Api.Features.Models.GetModels.Domain
                     }
                 }
 
+                var dtos = models.Select(ModelDtoMapper.ToDto).ToList();
+                var provenanceById = await _provenanceLookup.GetByInstanceIdsAsync(
+                    FederatedProvenanceEnricher.CollectInstanceIdsFromModelDtos(dtos),
+                    cancellationToken);
+                foreach (var dto in dtos)
+                {
+                    FederatedProvenanceEnricher.ApplyToModelDto(dto, provenanceById);
+                }
+
                 return new GetModelsResponse
                 {
-                    Models = models.Select(ModelDtoMapper.ToDto).ToList(),
+                    Models = dtos,
                     TotalCount = totalCount,
                     Page = request.Page,
                     TotalPages = totalPages

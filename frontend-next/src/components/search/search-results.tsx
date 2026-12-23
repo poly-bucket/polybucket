@@ -48,6 +48,9 @@ function toModel(result: SearchResult): ModelWithReactions {
     likes: result.likes ?? 0,
     dislikes: result.dislikes ?? 0,
     createdAt: result.createdAt,
+    isFederated: result.isFederated,
+    remoteInstanceName: result.remoteInstanceName,
+    remoteSourceUrl: result.remoteSourceUrl,
   } as unknown as ModelWithReactions;
 }
 

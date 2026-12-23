@@ -15,7 +15,8 @@ public class SearchController(ISearchService searchService) : ControllerBase
     /// Matching and pagination run in the database. When the pg_trgm extension is installed, names tolerate typos
     /// and results are ordered by trigram similarity; otherwise matching falls back to case-insensitive substrings.
     /// For type All, each result type is paginated independently with the same page and page size, and
-    /// <c>counts</c> reports the total matches per type.
+    /// <c>counts</c> reports the total matches per type. Model hits from imported federated copies include
+    /// <c>isFederated</c>, <c>remoteInstanceName</c>, and <c>remoteSourceUrl</c> when the source peer is known.
     /// </remarks>
     [HttpGet]
     [ProducesResponseType(typeof(SearchResponse), StatusCodes.Status200OK)]

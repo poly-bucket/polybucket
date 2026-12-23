@@ -245,10 +245,22 @@ export function ModelDetailsSidebar({
                 </span>
               </div>
               <div className="space-y-1 text-xs text-white/60">
-                {model.remoteInstanceId && (
+                {model.remoteInstanceName && (
                   <p>
-                    Origin:{" "}
-                    <span className="text-white/80">{model.remoteInstanceId}</span>
+                    Peer:{" "}
+                    <span className="text-white/80">{model.remoteInstanceName}</span>
+                  </p>
+                )}
+                {model.remoteSourceUrl && (
+                  <p>
+                    <a
+                      href={model.remoteSourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-purple-200 underline-offset-2 hover:underline"
+                    >
+                      View on source instance
+                    </a>
                   </p>
                 )}
                 {model.lastFederationSync && (

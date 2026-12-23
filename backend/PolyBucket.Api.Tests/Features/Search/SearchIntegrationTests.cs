@@ -13,6 +13,7 @@ using PolyBucket.Api.Features.Search.Domain;
 using PolyBucket.Api.Features.Search.Repository;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Api.Middleware;
+using PolyBucket.Database.Entities.Federation;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Database.Entities.Models.Enums;
 using Shouldly;
@@ -644,5 +645,39 @@ public class SearchIntegrationTests : BaseIntegrationTest
     {
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return doc.RootElement.GetProperty("message").GetString()!;
+    }
+
+    [Fact(DisplayName = "When type is All, federated model hits include peer provenance.")]
+    public async Task Search_AllType_FederatedModel_IncludesProvenance()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var author = await CreateAuthorAsync();
+        var peerId = Guid.NewGuid();
+        const string remoteModelId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+        DbContext.FederatedInstances.Add(new FederatedInstance
+        {
+            Id = peerId,
+            Name = "Qxall peer",
+            BaseUrl = "https://all.peer.example",
+            Status = FederationStatus.Active,
+            IsEnabled = true,
+            CreatedById = author.Id,
+            CreatedAt = DateTime.UtcNow
+        });
+        var model = AddModel(author, "Qxall federated hull");
+        model.IsFederated = true;
+        model.RemoteInstanceId = peerId.ToString();
+        model.RemoteModelId = remoteModelId;
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var result = await SearchAsync("/api/search?query=qxall&type=All");
+
+        // Assert
+        var hit = result.Results.Single(r => r.Type == SearchResultType.Model);
+        hit.IsFederated.ShouldBeTrue();
+        hit.RemoteInstanceName.ShouldBe("Qxall peer");
+        hit.RemoteSourceUrl.ShouldBe($"https://all.peer.example/models/{remoteModelId}");
     }
 }

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Moq;
+using PolyBucket.Api.Features.Federation.Domain;
 using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.Search.Domain;
 using PolyBucket.Api.Features.Search.SearchModels.Domain;
@@ -18,8 +19,16 @@ public class SearchModelsServiceTests
 {
     private readonly Mock<ISearchModelsRepository> _repository = new();
     private readonly Mock<IThumbnailUrlResolver> _thumbnails = new();
+    private readonly Mock<IFederatedProvenanceLookup> _provenance = new();
 
-    private SearchModelsService CreateService() => new(_repository.Object, _thumbnails.Object);
+    public SearchModelsServiceTests()
+    {
+        _provenance
+            .Setup(p => p.GetByInstanceIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, FederatedProvenance>());
+    }
+
+    private SearchModelsService CreateService() => new(_repository.Object, _thumbnails.Object, _provenance.Object);
 
     [Fact(DisplayName = "When a model has a stored thumbnail, SearchModels replaces it and keeps the repository counts.")]
     public async Task SearchModels_StoredThumbnail_UsesResolverAndKeepsCounts()
@@ -118,6 +127,44 @@ public class SearchModelsServiceTests
 
         // Assert
         result.Results.Single().ThumbnailUrl.ShouldBe(url);
+    }
+
+    [Fact(DisplayName = "When a federated hit has a known peer, SearchModels fills provenance fields.")]
+    public async Task SearchModels_FederatedHit_EnrichesProvenance()
+    {
+        // Arrange
+        var peerId = Guid.NewGuid();
+        const string remoteModelId = "11111111-1111-1111-1111-111111111111";
+        var response = ResponseWith(new SearchResultItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Fed widget",
+            Type = SearchResultType.Model,
+            IsFederated = true,
+            RemoteInstanceId = peerId.ToString(),
+            RemoteModelId = remoteModelId
+        });
+        _repository
+            .Setup(r => r.SearchModelsAsync(It.IsAny<SearchQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(response);
+        _provenance
+            .Setup(p => p.GetByInstanceIdsAsync(
+                It.Is<IEnumerable<Guid>>(ids => ids.Single() == peerId),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, FederatedProvenance>
+            {
+                [peerId] = new FederatedProvenance(peerId, "Peer Alpha", "https://peer.alpha.example")
+            });
+        var service = CreateService();
+
+        // Act
+        var result = await service.SearchModelsAsync(new SearchQuery { Query = "fed" }, CancellationToken.None);
+
+        // Assert
+        var hit = result.Results.Single();
+        hit.IsFederated.ShouldBeTrue();
+        hit.RemoteInstanceName.ShouldBe("Peer Alpha");
+        hit.RemoteSourceUrl.ShouldBe($"https://peer.alpha.example/models/{remoteModelId}");
     }
 
     [Fact(DisplayName = "When the repository returns no models, SearchModels does not resolve thumbnails.")]
