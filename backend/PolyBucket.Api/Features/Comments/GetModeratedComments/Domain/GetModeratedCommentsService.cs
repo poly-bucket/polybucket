@@ -14,7 +14,7 @@ namespace PolyBucket.Api.Features.Comments.GetModeratedComments.Domain;
 
 public interface IGetModeratedCommentsService
 {
-    Task<GetModeratedCommentsResult> GetAsync(int page, int pageSize, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default);
+    Task<GetModeratedCommentsResult> GetAsync(int page, int pageSize, Guid? currentUserId, CancellationToken cancellationToken = default);
 }
 
 public sealed record GetModeratedCommentsResult(IReadOnlyList<CommentResponse>? Comments, string? ErrorMessage);
@@ -24,7 +24,7 @@ public class GetModeratedCommentsService(
     ICommentResponseMapper mapper,
     ICommentPermissionEvaluator permissions) : IGetModeratedCommentsService
 {
-    public async Task<GetModeratedCommentsResult> GetAsync(int page, int pageSize, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
+    public async Task<GetModeratedCommentsResult> GetAsync(int page, int pageSize, Guid? currentUserId, CancellationToken cancellationToken = default)
     {
         if (page < 1 || pageSize < 1 || pageSize > CommentLimits.MaxPageSize)
         {
@@ -33,7 +33,8 @@ public class GetModeratedCommentsService(
 
         var comments = (await repository.GetModeratedCommentsAsync(page, pageSize, cancellationToken)).ToList();
         var canEditAny = await permissions.CanEditAnyCommentAsync(currentUserId, cancellationToken);
-        var mapped = await mapper.MapAsync(comments, currentUserId, isAdmin, canEditAny, includeReplies: false, cancellationToken);
+        var canDeleteAny = await permissions.CanDeleteAnyCommentAsync(currentUserId, cancellationToken);
+        var mapped = await mapper.MapAsync(comments, currentUserId, canDeleteAny, canEditAny, includeReplies: false, cancellationToken);
         return new GetModeratedCommentsResult(mapped, null);
     }
 }

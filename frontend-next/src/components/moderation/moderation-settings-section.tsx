@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAdminSystemSettingsAccess } from "@/lib/auth/useAdminSystemSettingsAccess";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { SettingsToggle } from "@/components/settings/settings-toggle";
 import { SettingsFooter } from "@/components/settings/settings-footer";
@@ -14,8 +14,7 @@ import { toast } from "sonner";
 import { SettingsSectionsSkeleton } from "@/components/ui/skeletons";
 
 export function ModerationSettingsSection() {
-  const { user } = useAuth();
-  const isAdmin = !!user?.roles?.some((r) => r?.toLowerCase() === "admin");
+  const { allowed: isAdmin, settled: adminAccessSettled } = useAdminSystemSettingsAccess();
 
   const [base, setBase] = useState<ModerationSettings | null>(null);
   const [form, setForm] = useState<ModerationSettings | null>(null);

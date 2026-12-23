@@ -41,7 +41,7 @@ public class UpdateCommentController(IUpdateCommentService updateCommentService)
             return Unauthorized();
         }
 
-        var result = await updateCommentService.UpdateAsync(commentId, userId.Value, request.Content, User.IsCommentAdmin(), cancellationToken);
+        var result = await updateCommentService.UpdateAsync(commentId, userId.Value, request.Content, cancellationToken);
         if (result.NotFound)
         {
             return NotFound();

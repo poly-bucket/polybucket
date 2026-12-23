@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useStaffModelViewAccess } from "@/lib/auth/useModelViewPrivateAccess";
 import { useModelDetailTabs, PluginBoundary } from "@/lib/plugins";
 import { ApiClientFactory } from "@/lib/api/clientFactory";
 import { fetchModelById } from "@/lib/services/modelsService";
@@ -231,10 +232,7 @@ export function ModelDetailsPage() {
     user &&
     (user.id === model.authorId || user.id === model.author?.id);
 
-  const isAdminOrModerator = useMemo(() => {
-    const roles = user?.roles?.map((r) => r.toLowerCase()) ?? [];
-    return roles.includes("admin") || roles.includes("moderator");
-  }, [user?.roles]);
+  const { canViewNonPublicModels: isAdminOrModerator } = useStaffModelViewAccess();
 
   useEffect(() => {
     const modelId = model?.id;

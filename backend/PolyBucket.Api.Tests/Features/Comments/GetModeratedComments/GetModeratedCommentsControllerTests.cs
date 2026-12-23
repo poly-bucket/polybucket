@@ -17,7 +17,7 @@ public class GetModeratedCommentsControllerTests
     public async Task GetModeratedComments_Valid_ReturnsOk()
     {
         // Arrange
-        _service.Setup(s => s.GetAsync(1, 20, It.IsAny<System.Guid?>(), false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.GetAsync(1, 20, It.IsAny<System.Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GetModeratedCommentsResult(new System.Collections.Generic.List<PolyBucket.Api.Features.Comments.Plugins.CommentResponse>(), null));
         var controller = new GetModeratedCommentsController(_service.Object).WithUser(System.Guid.NewGuid(), "Moderator");
 
@@ -32,7 +32,7 @@ public class GetModeratedCommentsControllerTests
     public async Task GetModeratedComments_InvalidPage_ReturnsBadRequest()
     {
         // Arrange
-        _service.Setup(s => s.GetAsync(0, 20, It.IsAny<System.Guid?>(), false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.GetAsync(0, 20, It.IsAny<System.Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GetModeratedCommentsResult(null, "Page must be at least 1 and page size between 1 and 100"));
         var controller = new GetModeratedCommentsController(_service.Object).WithUser(System.Guid.NewGuid(), "Moderator");
 

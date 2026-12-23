@@ -1,12 +1,15 @@
 using PolyBucket.Api.Features.SystemSettings.UpdateSiteModelSettings.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 
 namespace PolyBucket.Api.Features.SystemSettings.UpdateSiteModelSettings.Http;
 
 [ApiController]
 [Route("api/system-settings/model-settings")]
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 public class UpdateSiteModelSettingsController(IUpdateSiteModelSettingsService service) : ControllerBase
 {
     private readonly IUpdateSiteModelSettingsService _service = service;

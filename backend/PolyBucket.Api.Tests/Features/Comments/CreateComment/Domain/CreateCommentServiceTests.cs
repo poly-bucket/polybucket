@@ -26,6 +26,10 @@ public class CreateCommentServiceTests
     {
         _targetAccess.Setup(a => a.CanAccessTargetAsync(It.IsAny<CommentTarget>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
+        _permissions.Setup(p => p.CanEditAnyCommentAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _permissions.Setup(p => p.CanDeleteAnyCommentAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
     }
 
     private CreateCommentService CreateService() =>
@@ -41,7 +45,7 @@ public class CreateCommentServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.CreateAsync(_userId, target, "hello", null, false, CancellationToken.None);
+        var result = await service.CreateAsync(_userId, target, "hello", null, CancellationToken.None);
 
         // Assert
         result.Comment.ShouldBeNull();
@@ -62,7 +66,7 @@ public class CreateCommentServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.CreateAsync(_userId, target, "hello", null, false, CancellationToken.None);
+        var result = await service.CreateAsync(_userId, target, "hello", null, CancellationToken.None);
 
         // Assert
         result.ErrorMessage.ShouldBeNull();
@@ -80,7 +84,7 @@ public class CreateCommentServiceTests
         var target = new CommentTarget { TargetId = Guid.NewGuid(), TargetType = CommentTargetType.Model };
 
         // Act
-        var result = await service.CreateAsync(_userId, target, "hello", null, false, CancellationToken.None);
+        var result = await service.CreateAsync(_userId, target, "hello", null, CancellationToken.None);
 
         // Assert
         result.NotFound.ShouldBeTrue();

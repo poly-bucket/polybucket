@@ -4,6 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Users.GetPublicUserCollections.Domain;
 
 namespace PolyBucket.Api.Features.Users.GetPublicUserCollections.Http;
@@ -13,13 +15,16 @@ namespace PolyBucket.Api.Features.Users.GetPublicUserCollections.Http;
 public class GetPublicUserCollectionsController : ControllerBase
 {
     private readonly IGetPublicUserCollectionsService _getPublicUserCollectionsService;
+    private readonly IPermissionService _permissionService;
     private readonly ILogger<GetPublicUserCollectionsController> _logger;
 
     public GetPublicUserCollectionsController(
         IGetPublicUserCollectionsService getPublicUserCollectionsService,
+        IPermissionService permissionService,
         ILogger<GetPublicUserCollectionsController> logger)
     {
         _getPublicUserCollectionsService = getPublicUserCollectionsService;
+        _permissionService = permissionService;
         _logger = logger;
     }
 
@@ -56,6 +61,8 @@ public class GetPublicUserCollectionsController : ControllerBase
 
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
             Guid? requestingUserId = Guid.TryParse(userIdClaim, out var parsedUserId) ? parsedUserId : null;
+            var canViewPrivate = requestingUserId.HasValue
+                && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.COLLECTION_VIEW_PRIVATE);
             var query = new GetPublicUserCollectionsQuery
             {
                 UserId = userId,
@@ -65,7 +72,7 @@ public class GetPublicUserCollectionsController : ControllerBase
                 SortBy = sortBy,
                 SortDescending = sortDescending,
                 RequestingUserId = requestingUserId,
-                IsRequestingUserAdmin = User.IsInRole("Admin")
+                IsRequestingUserAdmin = canViewPrivate
             };
 
             var response = await _getPublicUserCollectionsService.GetPublicUserCollectionsAsync(query, cancellationToken);
@@ -121,6 +128,8 @@ public class GetPublicUserCollectionsController : ControllerBase
 
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
             Guid? requestingUserId = Guid.TryParse(userIdClaim, out var parsedUserId) ? parsedUserId : null;
+            var canViewPrivate = requestingUserId.HasValue
+                && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.COLLECTION_VIEW_PRIVATE);
             var query = new GetPublicUserCollectionsQuery
             {
                 Username = username,
@@ -130,7 +139,7 @@ public class GetPublicUserCollectionsController : ControllerBase
                 SortBy = sortBy,
                 SortDescending = sortDescending,
                 RequestingUserId = requestingUserId,
-                IsRequestingUserAdmin = User.IsInRole("Admin")
+                IsRequestingUserAdmin = canViewPrivate
             };
 
             var response = await _getPublicUserCollectionsService.GetPublicUserCollectionsAsync(query, cancellationToken);

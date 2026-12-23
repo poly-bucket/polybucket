@@ -4,6 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Users.GetUserModels.Domain;
 
 namespace PolyBucket.Api.Features.Users.GetUserModels.Http;
@@ -13,11 +15,16 @@ namespace PolyBucket.Api.Features.Users.GetUserModels.Http;
 public class GetUserModelsController : ControllerBase
 {
     private readonly IGetUserModelsService _getUserModelsService;
+    private readonly IPermissionService _permissionService;
     private readonly ILogger<GetUserModelsController> _logger;
 
-    public GetUserModelsController(IGetUserModelsService getUserModelsService, ILogger<GetUserModelsController> logger)
+    public GetUserModelsController(
+        IGetUserModelsService getUserModelsService,
+        IPermissionService permissionService,
+        ILogger<GetUserModelsController> logger)
     {
         _getUserModelsService = getUserModelsService;
+        _permissionService = permissionService;
         _logger = logger;
     }
 
@@ -46,6 +53,10 @@ public class GetUserModelsController : ControllerBase
         {
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
             Guid? requestingUserId = Guid.TryParse(userIdClaim, out var parsedUserId) ? parsedUserId : null;
+            var canViewPrivateModels = requestingUserId.HasValue
+                && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.MODEL_VIEW_PRIVATE);
+            var canViewUserDetails = requestingUserId.HasValue
+                && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.ADMIN_VIEW_USER_DETAILS);
             var query = new GetUserModelsQuery
             {
                 Username = username,
@@ -53,8 +64,8 @@ public class GetUserModelsController : ControllerBase
                 PageSize = pageSize,
                 SearchQuery = searchQuery,
                 RequestingUserId = requestingUserId,
-                IsRequestingUserAdmin = User.IsInRole("Admin"),
-                IncludePrivate = User.IsInRole("Admin")
+                IsRequestingUserAdmin = canViewUserDetails,
+                IncludePrivate = canViewPrivateModels
             };
 
             var response = await _getUserModelsService.GetUserPublicModelsAsync(query, cancellationToken);

@@ -33,7 +33,7 @@ public class CreateCommentControllerTests
         // Arrange
         var request = Request();
         var response = new CommentResponse { Id = Guid.NewGuid(), Content = request.Content };
-        _service.Setup(s => s.CreateAsync(_userId, request.Target, request.Content, null, false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.CreateAsync(_userId, request.Target, request.Content, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateCommentResult(response, null));
 
         // Act
@@ -48,7 +48,7 @@ public class CreateCommentControllerTests
     {
         // Arrange
         var request = Request(Guid.NewGuid());
-        _service.Setup(s => s.CreateAsync(_userId, It.IsAny<CommentTarget>(), It.IsAny<string>(), It.IsAny<Guid?>(), false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.CreateAsync(_userId, It.IsAny<CommentTarget>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateCommentResult(null, "Parent comment not found"));
 
         // Act
@@ -72,13 +72,13 @@ public class CreateCommentControllerTests
         _service.VerifyNoOtherCalls();
     }
 
-    [Fact(DisplayName = "When an admin comments, the service is told the caller is an admin.")]
-    public async Task CreateComment_Admin_PassesAdminFlag()
+    [Fact(DisplayName = "When an authenticated user comments, the service evaluates permissions internally.")]
+    public async Task CreateComment_AuthenticatedUser_DelegatesToService()
     {
         // Arrange
         var request = Request();
         var response = new CommentResponse { Id = Guid.NewGuid(), Content = request.Content };
-        _service.Setup(s => s.CreateAsync(_userId, request.Target, request.Content, null, true, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.CreateAsync(_userId, request.Target, request.Content, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateCommentResult(response, null));
 
         // Act
@@ -86,6 +86,7 @@ public class CreateCommentControllerTests
 
         // Assert
         result.ShouldBeOfType<OkObjectResult>();
+        _service.Verify(s => s.CreateAsync(_userId, request.Target, request.Content, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact(DisplayName = "When the target is inaccessible, the controller returns NotFound.")]
@@ -93,7 +94,7 @@ public class CreateCommentControllerTests
     {
         // Arrange
         var request = Request();
-        _service.Setup(s => s.CreateAsync(_userId, request.Target, request.Content, null, false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.CreateAsync(_userId, request.Target, request.Content, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateCommentResult(null, null, NotFound: true));
         var controller = CreateController(_userId);
 

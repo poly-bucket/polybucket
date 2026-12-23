@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAdminNavItems } from "@/lib/plugins";
-import { hasAnyRole } from "@/lib/security/roles";
+import { useAdminSystemSettingsAccess } from "@/lib/auth/useAdminSystemSettingsAccess";
 import { PanelLayout } from "@/components/layout/panel-layout";
 import { Skeleton } from "@/components/ui/glass/skeleton";
 
@@ -17,10 +17,10 @@ export default function AdminLayout({
   const { user, isLoading } = useAuth();
   const navItems = useAdminNavItems();
 
-  const isAdmin = hasAnyRole(user?.roles, ["Admin"]);
+  const { allowed: isAdmin, settled: adminAccessSettled } = useAdminSystemSettingsAccess();
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || !adminAccessSettled) return;
     if (!user) {
       router.replace("/login?redirect=/admin");
       return;
@@ -29,9 +29,9 @@ export default function AdminLayout({
       router.replace("/dashboard");
       return;
     }
-  }, [user, isLoading, isAdmin, router]);
+  }, [user, isLoading, isAdmin, adminAccessSettled, router]);
 
-  if (isLoading) {
+  if (isLoading || !adminAccessSettled) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <Skeleton className="mb-8 h-8 w-48" />

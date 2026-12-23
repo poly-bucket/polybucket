@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Collections.GetUserCollections.Domain;
 using PolyBucket.Api.Features.Collections.GetUserCollections.Http;
 using PolyBucket.Api.Tests.Testing;
@@ -14,10 +15,14 @@ namespace PolyBucket.Api.Tests.Features.Collections.GetUserCollections;
 public class GetUserCollectionsControllerTests
 {
     private readonly Mock<IGetUserCollectionsService> _service = new();
+    private readonly Mock<IPermissionService> _permissions = new();
     private readonly Guid _userId = Guid.NewGuid();
 
-    private GetUserCollectionsController CreateController(Guid? userId) =>
-        new GetUserCollectionsController(_service.Object).WithUser(userId);
+    private GetUserCollectionsController CreateController(Guid? userId)
+    {
+        _permissions.Setup(p => p.HasPermissionAsync(It.IsAny<Guid>(), It.IsAny<string>())).ReturnsAsync(false);
+        return new GetUserCollectionsController(_service.Object, _permissions.Object).WithUser(userId);
+    }
 
     [Fact(DisplayName = "When the current user requests collections, GetCurrentUserCollections returns Ok with paging.")]
     public async Task GetCurrentUserCollections_Valid_ReturnsOk()

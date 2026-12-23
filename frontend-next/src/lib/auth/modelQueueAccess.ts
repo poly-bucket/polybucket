@@ -1,3 +1,7 @@
+import {
+  hasAdminSystemSettings,
+  isPermissionGatedBrowsePath,
+} from "@/lib/auth/adminAccess";
 import { resolveRoleProtectedRedirect } from "@/lib/auth/browseAccess";
 
 export const MODEL_QUEUE_PERMISSION = "moderation.view.queue";
@@ -19,12 +23,18 @@ export async function resolveModerationEntry(
   if (roleRedirect !== "/dashboard") {
     return roleRedirect;
   }
-  if (pathname !== "/moderation" && !pathname.startsWith("/moderation/")) {
+  if (!isPermissionGatedBrowsePath(pathname)) {
     return roleRedirect;
   }
   const permissions = await loadPermissions();
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return hasAdminSystemSettings(permissions) ? null : "/dashboard";
+  }
+  if (pathname === "/setup" || pathname.startsWith("/setup/")) {
+    return hasAdminSystemSettings(permissions) ? null : "/dashboard";
+  }
   if (hasModelQueuePermission(permissions)) {
     return null;
   }
-  return roleRedirect;
+  return "/dashboard";
 }

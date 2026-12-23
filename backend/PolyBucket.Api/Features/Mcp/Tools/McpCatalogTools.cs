@@ -125,7 +125,6 @@ public sealed class McpCatalogTools(
             CommentTarget.ForModel(modelId),
             content.Trim(),
             parentCommentId,
-            isAdmin: false,
             cancellationToken);
 
         if (result.NotFound)

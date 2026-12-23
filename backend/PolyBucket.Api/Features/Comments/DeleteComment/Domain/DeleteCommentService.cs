@@ -11,20 +11,22 @@ namespace PolyBucket.Api.Features.Comments.DeleteComment.Domain;
 
 public interface IDeleteCommentService
 {
-    Task<bool> DeleteAsync(Guid commentId, Guid userId, bool isAdmin, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(Guid commentId, Guid userId, CancellationToken cancellationToken = default);
 }
 
 public class DeleteCommentService(
     IDeleteCommentRepository repository,
-    ICommentTargetAccessEvaluator targetAccess) : IDeleteCommentService
+    ICommentTargetAccessEvaluator targetAccess,
+    ICommentPermissionEvaluator permissions) : IDeleteCommentService
 {
-    public async Task<bool> DeleteAsync(Guid commentId, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)
+    public async Task<bool> DeleteAsync(Guid commentId, Guid userId, CancellationToken cancellationToken = default)
     {
         if (!await targetAccess.CanAccessCommentAsync(commentId, userId, cancellationToken))
         {
             return false;
         }
 
-        return await repository.DeleteCommentAsync(commentId, userId, isAdmin, cancellationToken);
+        var canDeleteAny = await permissions.CanDeleteAnyCommentAsync(userId, cancellationToken);
+        return await repository.DeleteCommentAsync(commentId, userId, canDeleteAny, cancellationToken);
     }
 }

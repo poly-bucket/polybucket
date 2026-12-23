@@ -4,6 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Users.GetUserFollowers.Domain;
 
 namespace PolyBucket.Api.Features.Users.GetUserFollowers.Http;
@@ -12,6 +14,7 @@ namespace PolyBucket.Api.Features.Users.GetUserFollowers.Http;
 [Route("api/users")]
 public class GetUserFollowersController(
     IGetUserFollowersService getUserFollowersService,
+    IPermissionService permissionService,
     ILogger<GetUserFollowersController> logger) : ControllerBase
 {
     /// <summary>
@@ -70,7 +73,7 @@ public class GetUserFollowersController(
             return BadRequest("Page size must be between 1 and 100");
         }
 
-        PopulateRequesterContext(query);
+        await PopulateRequesterContextAsync(query, cancellationToken);
 
         try
         {
@@ -98,14 +101,18 @@ public class GetUserFollowersController(
         }
     }
 
-    private void PopulateRequesterContext(GetUserFollowListQuery query)
+    private async Task PopulateRequesterContextAsync(GetUserFollowListQuery query, CancellationToken cancellationToken)
     {
         var userIdClaim = User?.FindFirstValue(ClaimTypes.NameIdentifier);
         if (Guid.TryParse(userIdClaim, out var userId))
         {
             query.RequestingUserId = userId;
+            query.IsRequestingUserAdmin = await permissionService.HasPermissionAsync(
+                userId,
+                PermissionConstants.ADMIN_VIEW_USER_DETAILS);
+            return;
         }
 
-        query.IsRequestingUserAdmin = User?.IsInRole("Admin") == true;
+        query.IsRequestingUserAdmin = false;
     }
 }

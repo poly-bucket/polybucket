@@ -48,7 +48,6 @@ public class GetCommentsForTargetController(IGetCommentsForTargetService getComm
             pageSize,
             includeHidden,
             User.GetCommentUserId(),
-            User.IsCommentAdmin(),
             cancellationToken);
 
         if (result.NotFound)

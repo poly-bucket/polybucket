@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using PolyBucket.Database.Entities.Models.Enums;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Models.Common;
 using Microsoft.AspNetCore.Http;
@@ -88,13 +89,7 @@ public class GetModelVersionsService(
             return true;
         }
 
-        if (await permissionService.IsAdminAsync(userId))
-        {
-            return true;
-        }
-
-        var role = await permissionService.GetUserRoleAsync(userId);
-        if (role?.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase) == true)
+        if (await permissionService.HasPermissionAsync(userId, PermissionConstants.MODEL_VIEW_PRIVATE))
         {
             return true;
         }

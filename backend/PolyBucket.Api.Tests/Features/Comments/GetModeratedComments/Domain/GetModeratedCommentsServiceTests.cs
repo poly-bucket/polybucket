@@ -24,7 +24,7 @@ public class GetModeratedCommentsServiceTests
             new Mock<PolyBucket.Api.Features.Comments.Domain.ICommentPermissionEvaluator>().Object);
 
         // Act
-        var result = await service.GetAsync(page, pageSize, null, false, CancellationToken.None);
+        var result = await service.GetAsync(page, pageSize, null, CancellationToken.None);
 
         // Assert
         result.Comments.ShouldBeNull();

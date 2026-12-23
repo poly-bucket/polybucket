@@ -22,7 +22,7 @@ public class UpdateCommentControllerTests
         // Arrange
         var commentId = Guid.NewGuid();
         var response = new CommentResponse { Id = commentId, Content = "updated" };
-        _service.Setup(s => s.UpdateAsync(commentId, _userId, "updated", false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.UpdateAsync(commentId, _userId, "updated", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UpdateCommentResult(response, null, false));
         var controller = new UpdateCommentController(_service.Object).WithUser(_userId);
 
@@ -44,14 +44,14 @@ public class UpdateCommentControllerTests
 
         // Assert
         result.ShouldBeOfType<UnauthorizedResult>();
-        _service.Verify(s => s.UpdateAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        _service.Verify(s => s.UpdateAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact(DisplayName = "When the caller cannot edit the comment, the controller returns Forbid.")]
     public async Task UpdateComment_Forbidden_ReturnsForbid()
     {
         // Arrange
-        _service.Setup(s => s.UpdateAsync(It.IsAny<Guid>(), _userId, "next", false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.UpdateAsync(It.IsAny<Guid>(), _userId, "next", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UpdateCommentResult(null, null, true));
         var controller = new UpdateCommentController(_service.Object).WithUser(_userId);
 
@@ -66,7 +66,7 @@ public class UpdateCommentControllerTests
     public async Task UpdateComment_Error_ReturnsBadRequest()
     {
         // Arrange
-        _service.Setup(s => s.UpdateAsync(It.IsAny<Guid>(), _userId, "next", false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.UpdateAsync(It.IsAny<Guid>(), _userId, "next", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UpdateCommentResult(null, "Comment not found", false));
         var controller = new UpdateCommentController(_service.Object).WithUser(_userId);
 

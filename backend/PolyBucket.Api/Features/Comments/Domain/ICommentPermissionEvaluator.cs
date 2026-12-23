@@ -11,6 +11,8 @@ public interface ICommentPermissionEvaluator
     Task<bool> CanModerateCommentsAsync(Guid? userId, CancellationToken cancellationToken = default);
 
     Task<bool> CanEditAnyCommentAsync(Guid? userId, CancellationToken cancellationToken = default);
+
+    Task<bool> CanDeleteAnyCommentAsync(Guid? userId, CancellationToken cancellationToken = default);
 }
 
 public class CommentPermissionEvaluator(IPermissionService permissionService) : ICommentPermissionEvaluator
@@ -33,5 +35,15 @@ public class CommentPermissionEvaluator(IPermissionService permissionService) : 
         }
 
         return await permissionService.HasPermissionAsync(userId.Value, PermissionConstants.COMMENT_EDIT_ANY);
+    }
+
+    public async Task<bool> CanDeleteAnyCommentAsync(Guid? userId, CancellationToken cancellationToken = default)
+    {
+        if (!userId.HasValue)
+        {
+            return false;
+        }
+
+        return await permissionService.HasPermissionAsync(userId.Value, PermissionConstants.COMMENT_DELETE_ANY);
     }
 }

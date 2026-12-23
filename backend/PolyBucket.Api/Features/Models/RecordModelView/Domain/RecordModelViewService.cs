@@ -84,11 +84,7 @@ public class RecordModelViewService(
             return true;
         }
 
-        var isAdmin = await permissionService.IsAdminAsync(userId);
-        var userRole = await permissionService.GetUserRoleAsync(userId);
-        var isModerator = userRole?.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase) == true;
-
-        if (isAdmin || isModerator)
+        if (await permissionService.HasPermissionAsync(userId, PermissionConstants.MODEL_VIEW_PRIVATE))
         {
             return true;
         }

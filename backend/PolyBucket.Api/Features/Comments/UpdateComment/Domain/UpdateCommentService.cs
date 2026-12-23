@@ -11,7 +11,7 @@ namespace PolyBucket.Api.Features.Comments.UpdateComment.Domain;
 
 public interface IUpdateCommentService
 {
-    Task<UpdateCommentResult> UpdateAsync(Guid commentId, Guid userId, string content, bool isAdmin, CancellationToken cancellationToken = default);
+    Task<UpdateCommentResult> UpdateAsync(Guid commentId, Guid userId, string content, CancellationToken cancellationToken = default);
 }
 
 public sealed record UpdateCommentResult(CommentResponse? Comment, string? ErrorMessage, bool Forbidden, bool NotFound = false);
@@ -22,7 +22,7 @@ public class UpdateCommentService(
     ICommentPermissionEvaluator permissions,
     ICommentTargetAccessEvaluator targetAccess) : IUpdateCommentService
 {
-    public async Task<UpdateCommentResult> UpdateAsync(Guid commentId, Guid userId, string content, bool isAdmin, CancellationToken cancellationToken = default)
+    public async Task<UpdateCommentResult> UpdateAsync(Guid commentId, Guid userId, string content, CancellationToken cancellationToken = default)
     {
         if (!await targetAccess.CanAccessCommentAsync(commentId, userId, cancellationToken))
         {
@@ -33,7 +33,8 @@ public class UpdateCommentService(
         {
             var canEditAny = await permissions.CanEditAnyCommentAsync(userId, cancellationToken);
             var comment = await repository.UpdateCommentAsync(commentId, userId, content, canEditAny, cancellationToken);
-            var mapped = await mapper.MapAsync(new[] { comment }, userId, isAdmin, canEditAny, includeReplies: true, cancellationToken);
+            var canDeleteAny = await permissions.CanDeleteAnyCommentAsync(userId, cancellationToken);
+            var mapped = await mapper.MapAsync(new[] { comment }, userId, canDeleteAny, canEditAny, includeReplies: true, cancellationToken);
             return new UpdateCommentResult(mapped[0], null, false);
         }
         catch (InvalidOperationException ex)

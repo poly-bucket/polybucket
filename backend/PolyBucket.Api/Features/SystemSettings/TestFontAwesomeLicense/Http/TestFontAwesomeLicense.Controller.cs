@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.SystemSettings.TestFontAwesomeLicense.Domain;
 
 namespace PolyBucket.Api.Features.SystemSettings.TestFontAwesomeLicense.Http;
 
 [ApiController]
 [Route("api/admin")]
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 public class TestFontAwesomeLicenseController(ITestFontAwesomeLicenseService testFontAwesomeLicenseService) : ControllerBase
 {
     [HttpPost("fontawesome-settings/test-license")]

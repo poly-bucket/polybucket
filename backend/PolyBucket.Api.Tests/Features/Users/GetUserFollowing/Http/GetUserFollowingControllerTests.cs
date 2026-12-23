@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Users.GetUserFollowing.Domain;
 using PolyBucket.Api.Features.Users.GetUserFollowing.Http;
 using PolyBucket.Api.Tests.Testing;
@@ -151,7 +152,7 @@ public class GetUserFollowingControllerTests
     }
 
     private static GetUserFollowingController Controller(Mock<IGetUserFollowingService> service) =>
-        new(service.Object, Mock.Of<ILogger<GetUserFollowingController>>());
+        new(service.Object, Mock.Of<IPermissionService>(), Mock.Of<ILogger<GetUserFollowingController>>());
 
     private static string Message(object? value)
     {

@@ -26,6 +26,7 @@ public class UpdateCommentServiceTests
     {
         _targetAccess.Setup(a => a.CanAccessCommentAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
+        _permissions.Setup(p => p.CanDeleteAnyCommentAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
     }
 
     private UpdateCommentService CreateService() =>
@@ -42,7 +43,7 @@ public class UpdateCommentServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.UpdateAsync(commentId, _userId, "next", false, CancellationToken.None);
+        var result = await service.UpdateAsync(commentId, _userId, "next", CancellationToken.None);
 
         // Assert
         result.Forbidden.ShouldBeTrue();
@@ -61,7 +62,7 @@ public class UpdateCommentServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.UpdateAsync(commentId, _userId, "next", false, CancellationToken.None);
+        var result = await service.UpdateAsync(commentId, _userId, "next", CancellationToken.None);
 
         // Assert
         result.Forbidden.ShouldBeFalse();
@@ -82,7 +83,7 @@ public class UpdateCommentServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.UpdateAsync(commentId, _userId, "next", false, CancellationToken.None);
+        var result = await service.UpdateAsync(commentId, _userId, "next", CancellationToken.None);
 
         // Assert
         result.Forbidden.ShouldBeFalse();

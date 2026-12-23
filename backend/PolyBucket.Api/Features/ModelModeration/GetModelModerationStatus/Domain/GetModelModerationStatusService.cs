@@ -1,3 +1,4 @@
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.ModelModeration.GetModelModerationStatus.Repository;
 using System;
@@ -35,12 +36,6 @@ public class GetModelModerationStatusService(
 
     private async Task<bool> CanViewReviewStatusAsync(Guid callerId)
     {
-        if (await _permissionService.IsAdminAsync(callerId))
-        {
-            return true;
-        }
-
-        var role = await _permissionService.GetUserRoleAsync(callerId);
-        return role?.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase) == true;
+        return await _permissionService.HasPermissionAsync(callerId, PermissionConstants.MODERATION_VIEW_QUEUE);
     }
 }

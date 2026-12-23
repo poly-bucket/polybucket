@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.SystemSettings.Domain;
 using PolyBucket.Database.Entities.ApiManagement;
@@ -74,25 +75,13 @@ public sealed class ApiKeyPolicyService(
 
     public async Task<ApiKeyOwnerRoleTier> ResolveOwnerTierAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        if (await permissionService.IsAdminAsync(userId))
+        if (await permissionService.HasPermissionAsync(userId, PermissionConstants.API_ADMIN_ACCESS)
+            || await permissionService.HasPermissionAsync(userId, PermissionConstants.ADMIN_SYSTEM_SETTINGS))
         {
             return ApiKeyOwnerRoleTier.Admin;
         }
 
-        var user = await context.Users
-            .AsNoTracking()
-            .Include(u => u.Role)
-            .Include(u => u.UserRoles)
-            .ThenInclude(ur => ur.Role)
-            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-
-        if (user is null)
-        {
-            return ApiKeyOwnerRoleTier.User;
-        }
-
-        var roles = UserRoleMembership.RolesOf(user);
-        if (roles.Any(r => r.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase)))
+        if (await permissionService.HasPermissionAsync(userId, PermissionConstants.MODERATION_VIEW_QUEUE))
         {
             return ApiKeyOwnerRoleTier.Moderator;
         }
@@ -106,9 +95,8 @@ public sealed class ApiKeyPolicyService(
         return policy.CreationAudience switch
         {
             ApiKeyCreationAudience.Off => false,
-            ApiKeyCreationAudience.Admins => await permissionService.IsAdminAsync(userId),
-            ApiKeyCreationAudience.Moderators => await permissionService.IsAdminAsync(userId)
-                || await ResolveOwnerTierAsync(userId, cancellationToken) == ApiKeyOwnerRoleTier.Moderator,
+            ApiKeyCreationAudience.Admins => await ResolveOwnerTierAsync(userId, cancellationToken) == ApiKeyOwnerRoleTier.Admin,
+            ApiKeyCreationAudience.Moderators => await ResolveOwnerTierAsync(userId, cancellationToken) is ApiKeyOwnerRoleTier.Admin or ApiKeyOwnerRoleTier.Moderator,
             ApiKeyCreationAudience.AllUsers => true,
             _ => false
         };

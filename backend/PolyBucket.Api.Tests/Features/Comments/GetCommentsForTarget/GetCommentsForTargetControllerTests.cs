@@ -20,7 +20,7 @@ public class GetCommentsForTargetControllerTests
     public async Task GetCommentsForTarget_Valid_ReturnsOk()
     {
         // Arrange
-        _service.Setup(s => s.GetAsync("model", _modelId, 1, 20, false, It.IsAny<Guid?>(), false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.GetAsync("model", _modelId, 1, 20, false, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GetCommentsForTargetResult(new CommentsPagedResponse { TotalCount = 45 }, null));
         var controller = new GetCommentsForTargetController(_service.Object).WithUser(Guid.NewGuid());
 
@@ -35,7 +35,7 @@ public class GetCommentsForTargetControllerTests
     public async Task GetCommentsForTarget_InvalidTarget_ReturnsBadRequest()
     {
         // Arrange
-        _service.Setup(s => s.GetAsync("printer", It.IsAny<Guid>(), 1, 20, false, It.IsAny<Guid?>(), false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.GetAsync("printer", It.IsAny<Guid>(), 1, 20, false, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GetCommentsForTargetResult(null, "Invalid target type: printer"));
         var controller = new GetCommentsForTargetController(_service.Object).WithUser(Guid.NewGuid());
 
@@ -50,7 +50,7 @@ public class GetCommentsForTargetControllerTests
     public async Task GetCommentsForTarget_InaccessibleTarget_ReturnsNotFound()
     {
         // Arrange
-        _service.Setup(s => s.GetAsync("model", _modelId, 1, 20, false, It.IsAny<Guid?>(), false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.GetAsync("model", _modelId, 1, 20, false, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GetCommentsForTargetResult(null, null, NotFound: true));
         var controller = new GetCommentsForTargetController(_service.Object).WithUser(Guid.NewGuid());
 

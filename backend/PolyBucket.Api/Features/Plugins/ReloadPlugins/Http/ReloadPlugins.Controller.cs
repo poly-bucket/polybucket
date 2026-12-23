@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Plugins.ReloadPlugins.Domain;
 
 namespace PolyBucket.Api.Features.Plugins.ReloadPlugins.Http;
 
 [ApiController]
 [Route("api/plugins")]
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 public class ReloadPluginsController(IReloadPluginsService reloadPluginsService) : ControllerBase
 {
     private readonly IReloadPluginsService _reloadPluginsService = reloadPluginsService;

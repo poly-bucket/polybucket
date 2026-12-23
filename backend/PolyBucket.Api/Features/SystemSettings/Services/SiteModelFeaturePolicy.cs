@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using PolyBucket.Api.Common;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Database.Entities.SystemSettings;
 using PolyBucket.Database.Persistence;
@@ -120,13 +121,7 @@ public sealed class SiteModelFeaturePolicy(
             return false;
         }
 
-        if (await _permissionService.IsAdminAsync(userId))
-        {
-            return true;
-        }
-
-        var userRole = await _permissionService.GetUserRoleAsync(userId);
-        return userRole?.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase) == true;
+        return await _permissionService.HasPermissionAsync(userId, PermissionConstants.MODEL_VIEW_PRIVATE);
     }
 
     private async Task<SiteModelFeaturePolicySnapshot> GetSnapshotAsync(CancellationToken cancellationToken)

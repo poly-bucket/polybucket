@@ -1,3 +1,4 @@
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Database.Entities.Collections.Enums;
 using PolyBucket.Database.Entities.Comments;
@@ -62,7 +63,7 @@ public class CommentTargetAccessEvaluator(
             return true;
         }
 
-        if (await IsAdminOrModeratorAsync(callerUserId, cancellationToken))
+        if (await permissionService.HasPermissionAsync(callerUserId, PermissionConstants.MODEL_VIEW_PRIVATE))
         {
             return true;
         }
@@ -136,17 +137,6 @@ public class CommentTargetAccessEvaluator(
             return true;
         }
 
-        return await permissionService.IsAdminAsync(callerUserId);
-    }
-
-    private async Task<bool> IsAdminOrModeratorAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        if (await permissionService.IsAdminAsync(userId))
-        {
-            return true;
-        }
-
-        var userRole = await permissionService.GetUserRoleAsync(userId);
-        return userRole?.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase) == true;
+        return await permissionService.HasPermissionAsync(callerUserId, PermissionConstants.ADMIN_VIEW_USER_DETAILS);
     }
 }

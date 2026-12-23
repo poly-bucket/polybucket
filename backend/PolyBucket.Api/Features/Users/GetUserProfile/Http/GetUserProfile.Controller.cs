@@ -4,6 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Users.GetUserProfile.Domain;
 
 namespace PolyBucket.Api.Features.Users.GetUserProfile.Http;
@@ -13,11 +15,16 @@ namespace PolyBucket.Api.Features.Users.GetUserProfile.Http;
 public class GetUserProfileController : ControllerBase
 {
     private readonly IGetUserProfileService _getUserProfileService;
+    private readonly IPermissionService _permissionService;
     private readonly ILogger<GetUserProfileController> _logger;
 
-    public GetUserProfileController(IGetUserProfileService getUserProfileService, ILogger<GetUserProfileController> logger)
+    public GetUserProfileController(
+        IGetUserProfileService getUserProfileService,
+        IPermissionService permissionService,
+        ILogger<GetUserProfileController> logger)
     {
         _getUserProfileService = getUserProfileService;
+        _permissionService = permissionService;
         _logger = logger;
     }
 
@@ -38,7 +45,7 @@ public class GetUserProfileController : ControllerBase
         try
         {
             var query = new GetUserProfileQuery { Id = id };
-            PopulateRequesterContext(query);
+            await PopulateRequesterContextAsync(query, cancellationToken);
             var response = await _getUserProfileService.GetUserProfileAsync(query, cancellationToken);
 
             if (response is PrivateProfileResponse privateResponse)
@@ -77,7 +84,7 @@ public class GetUserProfileController : ControllerBase
         try
         {
             var query = new GetUserProfileQuery { Username = username };
-            PopulateRequesterContext(query);
+            await PopulateRequesterContextAsync(query, cancellationToken);
             var response = await _getUserProfileService.GetUserProfileAsync(query, cancellationToken);
 
             if (response is PrivateProfileResponse privateResponse)
@@ -99,14 +106,18 @@ public class GetUserProfileController : ControllerBase
         }
     }
 
-    private void PopulateRequesterContext(GetUserProfileQuery query)
+    private async Task PopulateRequesterContextAsync(GetUserProfileQuery query, CancellationToken cancellationToken)
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (Guid.TryParse(userIdClaim, out var userId))
         {
             query.RequestingUserId = userId;
+            query.IsRequestingUserAdmin = await _permissionService.HasPermissionAsync(
+                userId,
+                PermissionConstants.ADMIN_VIEW_USER_DETAILS);
+            return;
         }
 
-        query.IsRequestingUserAdmin = User.IsInRole("Admin");
+        query.IsRequestingUserAdmin = false;
     }
 }

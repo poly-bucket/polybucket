@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAdminSystemSettingsAccess } from "@/lib/auth/useAdminSystemSettingsAccess";
 import { ApiClientFactory } from "@/lib/api/clientFactory";
 import AdminAccountSetupStep from "@/setup/AdminAccountSetupStep";
 import StorageSetupStep from "@/setup/StorageSetupStep";
@@ -43,10 +44,10 @@ export default function SetupPage() {
   const [isLoadingStatus, setIsLoadingStatus] = useState(true);
   const [isCompletingSetup, setIsCompletingSetup] = useState(false);
 
-  const isAdmin = !!user?.roles?.some((r) => r?.toLowerCase() === "admin");
+  const { allowed: isAdmin, settled: adminAccessSettled } = useAdminSystemSettingsAccess();
 
   useEffect(() => {
-    if (isAuthLoading) return;
+    if (isAuthLoading || !adminAccessSettled) return;
     if (!user?.id) {
       router.replace("/login");
       return;
@@ -69,7 +70,7 @@ export default function SetupPage() {
     };
 
     checkStatus();
-  }, [user?.id, isAuthLoading, isAdmin, router]);
+  }, [user?.id, isAuthLoading, isAdmin, adminAccessSettled, router]);
 
   const handleAdminAccountComplete = () => {
     setCurrentStep(1);

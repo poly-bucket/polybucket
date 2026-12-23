@@ -14,7 +14,7 @@ namespace PolyBucket.Api.Features.Comments.GetComment.Domain;
 
 public interface IGetCommentService
 {
-    Task<GetCommentResult> GetAsync(Guid commentId, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default);
+    Task<GetCommentResult> GetAsync(Guid commentId, Guid? currentUserId, CancellationToken cancellationToken = default);
 }
 
 public sealed record GetCommentResult(CommentResponse? Comment, bool NotFound);
@@ -25,7 +25,7 @@ public class GetCommentService(
     ICommentPermissionEvaluator permissions,
     ICommentTargetAccessEvaluator targetAccess) : IGetCommentService
 {
-    public async Task<GetCommentResult> GetAsync(Guid commentId, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
+    public async Task<GetCommentResult> GetAsync(Guid commentId, Guid? currentUserId, CancellationToken cancellationToken = default)
     {
         var comment = await repository.GetCommentByIdAsync(commentId, cancellationToken);
         var canModerate = await permissions.CanModerateCommentsAsync(currentUserId, cancellationToken);
@@ -40,7 +40,8 @@ public class GetCommentService(
         }
 
         var canEditAny = await permissions.CanEditAnyCommentAsync(currentUserId, cancellationToken);
-        var mapped = await mapper.MapAsync(new[] { comment }, currentUserId, isAdmin, canEditAny, includeReplies: true, cancellationToken);
+        var canDeleteAny = await permissions.CanDeleteAnyCommentAsync(currentUserId, cancellationToken);
+        var mapped = await mapper.MapAsync(new[] { comment }, currentUserId, canDeleteAny, canEditAny, includeReplies: true, cancellationToken);
         return new GetCommentResult(mapped[0], false);
     }
 }

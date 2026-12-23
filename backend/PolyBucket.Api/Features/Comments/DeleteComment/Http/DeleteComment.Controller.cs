@@ -34,7 +34,7 @@ public class DeleteCommentController(IDeleteCommentService deleteCommentService)
             return Unauthorized();
         }
 
-        var deleted = await deleteCommentService.DeleteAsync(commentId, userId.Value, User.IsCommentAdmin(), cancellationToken);
+        var deleted = await deleteCommentService.DeleteAsync(commentId, userId.Value, cancellationToken);
         return deleted ? NoContent() : NotFound();
     }
 }

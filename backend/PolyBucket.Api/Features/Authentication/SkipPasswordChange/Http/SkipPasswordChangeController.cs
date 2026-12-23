@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Authentication.SkipPasswordChange.Domain;
 
 namespace PolyBucket.Api.Features.Authentication.SkipPasswordChange.Http;
@@ -7,6 +9,7 @@ namespace PolyBucket.Api.Features.Authentication.SkipPasswordChange.Http;
 [ApiController]
 [Route("api/ChangePassword")]
 [Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 public class SkipPasswordChangeController(ISkipPasswordChangeService skipPasswordChangeService) : ControllerBase
 {
     /// <summary>
@@ -14,7 +17,8 @@ public class SkipPasswordChangeController(ISkipPasswordChangeService skipPasswor
     /// </summary>
     /// <returns>Skip result</returns>
     [HttpPost("skip")]
-    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<SkipPasswordChangeResponse>> SkipPasswordChange(CancellationToken cancellationToken)
     {
         var result = await skipPasswordChangeService.SkipPasswordChangeAsync(cancellationToken);

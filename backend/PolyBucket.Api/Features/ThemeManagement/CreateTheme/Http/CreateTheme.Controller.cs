@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ThemeManagement.CreateTheme.Domain;
 using PolyBucket.Api.Features.ThemeManagement.CreateTheme.Http;
 
@@ -7,7 +9,8 @@ namespace PolyBucket.Api.Features.ThemeManagement.CreateTheme.Http;
 
 [ApiController]
 [Route("api/theme-management")]
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 public class CreateThemeController(ICreateThemeService service) : ControllerBase
 {
     /// <summary>

@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Http;
 using System;
 using System.Linq;
 using PolyBucket.Api.Features.Models.Common;
+using PolyBucket.Api.Features.Models.Domain;
 using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Api.Features.Federation.Domain;
@@ -66,7 +67,7 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
                 _logger.LogDebug("Model found: {ModelName}", model.Name);
 
                 // Check privacy-based authorization
-                if (!await CanUserAccessModel(model))
+                if (!await CanUserAccessModel(model, cancellationToken))
                 {
                     throw new UnauthorizedAccessException("You do not have permission to access this model");
                 }
@@ -151,7 +152,7 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
             }
         }
 
-        private async Task<bool> CanUserAccessModel(Model model)
+        private async Task<bool> CanUserAccessModel(Model model, CancellationToken cancellationToken)
         {
             if (model.Privacy == PrivacySettings.Public && model.IsPublic)
             {
@@ -172,17 +173,12 @@ namespace PolyBucket.Api.Features.Models.GetModelById.Domain
                 return true;
             }
 
-            // Check if user has admin or moderator privileges
-            var isAdmin = await _permissionService.IsAdminAsync(currentUserId);
-            var userRole = await _permissionService.GetUserRoleAsync(currentUserId);
-            var isModerator = userRole?.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase) == true;
-            
-            if (isAdmin || isModerator)
+            if (await ModelPrivateAccess.CanViewPrivateModelContentAsync(_permissionService, currentUserId, model.AuthorId, cancellationToken))
             {
                 return true;
             }
 
-            // For Private models, only owner and admins/moderators can access
+            // For Private models, only owner and staff with model.view.private can access
             if (model.Privacy == PrivacySettings.Private)
             {
                 return false;

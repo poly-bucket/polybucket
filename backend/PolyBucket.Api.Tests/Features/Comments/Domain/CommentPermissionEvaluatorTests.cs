@@ -57,4 +57,19 @@ public class CommentPermissionEvaluatorTests
         // Assert
         granted.ShouldBeFalse();
     }
+
+    [Fact(DisplayName = "When the user has comment delete-any permission, CanDeleteAnyComment returns true.")]
+    public async Task CanDeleteAnyComment_WithPermission_ReturnsTrue()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        _permissions.Setup(p => p.HasPermissionAsync(userId, PermissionConstants.COMMENT_DELETE_ANY)).ReturnsAsync(true);
+        var evaluator = new CommentPermissionEvaluator(_permissions.Object);
+
+        // Act
+        var granted = await evaluator.CanDeleteAnyCommentAsync(userId, CancellationToken.None);
+
+        // Assert
+        granted.ShouldBeTrue();
+    }
 }

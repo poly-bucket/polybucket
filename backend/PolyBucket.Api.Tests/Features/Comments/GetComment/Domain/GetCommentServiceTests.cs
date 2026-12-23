@@ -40,7 +40,7 @@ public class GetCommentServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.GetAsync(commentId, _userId, false, CancellationToken.None);
+        var result = await service.GetAsync(commentId, _userId, CancellationToken.None);
 
         // Assert
         result.NotFound.ShouldBeTrue();
@@ -58,7 +58,7 @@ public class GetCommentServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.GetAsync(commentId, _userId, false, CancellationToken.None);
+        var result = await service.GetAsync(commentId, _userId, CancellationToken.None);
 
         // Assert
         result.NotFound.ShouldBeTrue();
@@ -79,7 +79,7 @@ public class GetCommentServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.GetAsync(commentId, _userId, false, CancellationToken.None);
+        var result = await service.GetAsync(commentId, _userId, CancellationToken.None);
 
         // Assert
         result.NotFound.ShouldBeFalse();

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PolyBucket.Api.Common;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Models.LikeModel.Repository;
 using PolyBucket.Api.Features.Notifications.Domain;
@@ -75,10 +76,10 @@ public class LikeModelService(
     {
         if (model.Privacy == PrivacySettings.Public) return true;
         if (model.AuthorId == currentUserId) return true;
-        var isAdmin = await permissionService.IsAdminAsync(currentUserId);
-        var userRole = await permissionService.GetUserRoleAsync(currentUserId);
-        var isModerator = userRole?.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase) == true;
-        if (isAdmin || isModerator) return true;
+        if (await permissionService.HasPermissionAsync(currentUserId, PermissionConstants.MODEL_VIEW_PRIVATE))
+        {
+            return true;
+        }
         if (model.Privacy == PrivacySettings.Private) return false;
         if (model.Privacy == PrivacySettings.Unlisted) return true;
         return false;

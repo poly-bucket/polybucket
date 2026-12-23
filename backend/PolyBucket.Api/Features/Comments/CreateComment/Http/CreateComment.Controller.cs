@@ -41,7 +41,7 @@ public class CreateCommentController(ICreateCommentService createCommentService)
             return Unauthorized();
         }
 
-        var result = await createCommentService.CreateAsync(userId.Value, request.Target, request.Content, request.ParentCommentId, User.IsCommentAdmin(), cancellationToken);
+        var result = await createCommentService.CreateAsync(userId.Value, request.Target, request.Content, request.ParentCommentId, cancellationToken);
         if (result.NotFound)
         {
             return NotFound();

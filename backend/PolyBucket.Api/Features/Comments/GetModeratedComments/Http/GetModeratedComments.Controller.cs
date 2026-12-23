@@ -38,7 +38,7 @@ public class GetModeratedCommentsController(IGetModeratedCommentsService getMode
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        var result = await getModeratedCommentsService.GetAsync(page, pageSize, User.GetCommentUserId(), User.IsCommentAdmin(), cancellationToken);
+        var result = await getModeratedCommentsService.GetAsync(page, pageSize, User.GetCommentUserId(), cancellationToken);
         return result.ErrorMessage == null
             ? Ok(result.Comments)
             : BadRequest(new { message = result.ErrorMessage });

@@ -13,7 +13,7 @@ namespace PolyBucket.Api.Features.Comments.GetCommentsForTarget.Domain;
 
 public interface IGetCommentsForTargetService
 {
-    Task<GetCommentsForTargetResult> GetAsync(string targetType, Guid targetId, int page, int pageSize, bool includeHidden, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default);
+    Task<GetCommentsForTargetResult> GetAsync(string targetType, Guid targetId, int page, int pageSize, bool includeHidden, Guid? currentUserId, CancellationToken cancellationToken = default);
 }
 
 public sealed record GetCommentsForTargetResult(CommentsPagedResponse? Page, string? ErrorMessage, bool NotFound = false);
@@ -24,7 +24,7 @@ public class GetCommentsForTargetService(
     ICommentPermissionEvaluator permissions,
     ICommentTargetAccessEvaluator targetAccess) : IGetCommentsForTargetService
 {
-    public async Task<GetCommentsForTargetResult> GetAsync(string targetType, Guid targetId, int page, int pageSize, bool includeHidden, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
+    public async Task<GetCommentsForTargetResult> GetAsync(string targetType, Guid targetId, int page, int pageSize, bool includeHidden, Guid? currentUserId, CancellationToken cancellationToken = default)
     {
         if (!CommentTargetParser.TryParse(targetType, targetId, out var target))
         {
@@ -47,7 +47,8 @@ public class GetCommentsForTargetService(
         var totalCount = await repository.GetCommentCountForTargetAsync(target, showHidden, cancellationToken);
         var statistics = await repository.GetCommentStatisticsAsync(target, cancellationToken);
         var canEditAny = await permissions.CanEditAnyCommentAsync(currentUserId, cancellationToken);
-        var mapped = await mapper.MapAsync(comments, currentUserId, isAdmin, canEditAny, includeReplies: true, cancellationToken);
+        var canDeleteAny = await permissions.CanDeleteAnyCommentAsync(currentUserId, cancellationToken);
+        var mapped = await mapper.MapAsync(comments, currentUserId, canDeleteAny, canEditAny, includeReplies: true, cancellationToken);
 
         return new GetCommentsForTargetResult(new CommentsPagedResponse
         {

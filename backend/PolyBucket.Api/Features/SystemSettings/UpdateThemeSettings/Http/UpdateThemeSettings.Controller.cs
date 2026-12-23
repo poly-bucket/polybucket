@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.SystemSettings.UpdateThemeSettings.Domain;
 
 namespace PolyBucket.Api.Features.SystemSettings.UpdateThemeSettings.Http;
 
 [ApiController]
 [Route("api/system-settings/theme")]
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 public class UpdateThemeSettingsController(IUpdateThemeSettingsService updateThemeSettingsService) : ControllerBase
 {
     /// <summary>

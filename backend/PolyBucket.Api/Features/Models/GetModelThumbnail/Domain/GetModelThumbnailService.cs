@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Models.GetModelThumbnail.Repository;
 using PolyBucket.Database.Entities.Models.Enums;
@@ -93,13 +94,7 @@ public sealed class GetModelThumbnailService(
             return true;
         }
 
-        if (await permissionService.IsAdminAsync(currentUserId))
-        {
-            return true;
-        }
-
-        var role = await permissionService.GetUserRoleAsync(currentUserId);
-        return role?.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase) == true;
+        return await permissionService.HasPermissionAsync(currentUserId, PermissionConstants.MODEL_VIEW_PRIVATE);
     }
 
     private static string ContentTypeFor(string objectKey)

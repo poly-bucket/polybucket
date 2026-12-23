@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Users.GetUserModels.Domain;
 using PolyBucket.Api.Features.Users.GetUserModels.Http;
 using PolyBucket.Api.Tests.Testing;
@@ -17,24 +19,26 @@ namespace PolyBucket.Api.Tests.Features.Users.GetUserModels;
 public class GetUserModelsControllerTests
 {
     private readonly Mock<IGetUserModelsService> _serviceMock;
+    private readonly Mock<IPermissionService> _permissionMock;
     private readonly GetUserModelsController _controller;
 
     public GetUserModelsControllerTests()
     {
         _serviceMock = new Mock<IGetUserModelsService>();
+        _permissionMock = new Mock<IPermissionService>();
         var logger = new Mock<ILogger<GetUserModelsController>>();
-        _controller = new GetUserModelsController(_serviceMock.Object, logger.Object);
+        _controller = new GetUserModelsController(_serviceMock.Object, _permissionMock.Object, logger.Object);
     }
 
-    [Fact(DisplayName = "When requester is admin, model query enables private visibility.")]
-    public async Task GetUserPublicModels_AdminUser_SetsIncludePrivate()
+    [Fact(DisplayName = "When requester has model.view.private, model query enables private visibility.")]
+    public async Task GetUserPublicModels_StaffUser_SetsIncludePrivate()
     {
         // Arrange
         var expected = new GetUserModelsResult { TotalCount = 1, Page = 1, PageSize = 20, TotalPages = 1 };
         _serviceMock
             .Setup(s => s.GetUserPublicModelsAsync(It.IsAny<GetUserModelsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(expected);
-        SetUser(Guid.NewGuid(), isAdmin: true);
+        SetUser(Guid.NewGuid(), staffAccess: true);
 
         // Act
         var response = await _controller.GetUserPublicModels("admin", cancellationToken: CancellationToken.None);
@@ -104,14 +108,14 @@ public class GetUserModelsControllerTests
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    private void SetUser(Guid userId, bool isAdmin)
+    private void SetUser(Guid userId, bool staffAccess)
     {
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId.ToString()) };
-        if (isAdmin)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
-        }
+        _permissionMock.Setup(p => p.HasPermissionAsync(userId, PermissionConstants.MODEL_VIEW_PRIVATE))
+            .ReturnsAsync(staffAccess);
+        _permissionMock.Setup(p => p.HasPermissionAsync(userId, PermissionConstants.ADMIN_VIEW_USER_DETAILS))
+            .ReturnsAsync(staffAccess);
 
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId.ToString()) };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
         _controller.ControllerContext = new ControllerContext
         {

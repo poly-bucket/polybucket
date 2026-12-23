@@ -1,5 +1,6 @@
 import { isAuthPath } from "@/lib/auth/authPaths";
 import { isSafeInternalRedirect } from "@/lib/bff/safeRedirect";
+import { isPermissionGatedBrowsePath } from "@/lib/auth/adminAccess";
 import { pathAllowedForRoles } from "@/lib/bff/middlewareAuth";
 
 export const ROLE_PROTECTED_PATHS = [
@@ -62,6 +63,9 @@ export function resolveRoleProtectedRedirect(
   }
   if (!hasValidSession) {
     return buildLoginRedirectUrl(pathname, origin);
+  }
+  if (isPermissionGatedBrowsePath(pathname)) {
+    return null;
   }
   if (!pathAllowedForRoles(pathname, roles)) {
     return "/dashboard";

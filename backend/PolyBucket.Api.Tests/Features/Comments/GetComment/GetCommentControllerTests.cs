@@ -21,7 +21,7 @@ public class GetCommentControllerTests
     {
         // Arrange
         var response = new CommentResponse { Id = Guid.NewGuid(), Content = "hi" };
-        _service.Setup(s => s.GetAsync(response.Id, _userId, false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.GetAsync(response.Id, _userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GetCommentResult(response, false));
         var controller = new GetCommentController(_service.Object).WithUser(_userId);
 
@@ -36,7 +36,7 @@ public class GetCommentControllerTests
     public async Task GetComment_Missing_ReturnsNotFound()
     {
         // Arrange
-        _service.Setup(s => s.GetAsync(It.IsAny<Guid>(), _userId, false, It.IsAny<CancellationToken>()))
+        _service.Setup(s => s.GetAsync(It.IsAny<Guid>(), _userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GetCommentResult(null, true));
         var controller = new GetCommentController(_service.Object).WithUser(_userId);
 

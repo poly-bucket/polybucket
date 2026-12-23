@@ -14,6 +14,7 @@ import {
   type SealedSessionPayload,
 } from "./session";
 import { isImpersonationEnabled } from "./impersonationConfig";
+import { hasAdminSystemSettings } from "@/lib/auth/adminAccess";
 import { rolesFromRoleString } from "./userProfile";
 import {
   profileFromAccessToken,
@@ -213,11 +214,12 @@ export async function handleLoginBody(
   }
   const hydrated = await hydrateProfileFromMe(accessToken);
   const effectiveProfile = hydrated ?? profile;
+  const permissions = await fetchEffectivePermissions(accessToken);
   const json = NextResponse.json({
     user: toClientJson(effectiveProfile).user,
     requiresFirstTimeSetup: login.requiresFirstTimeSetup ?? false,
     setupStep: login.setupStep ?? null,
-    isAdmin: effectiveProfile.roles?.some((r) => r.toLowerCase() === "admin") ?? false,
+    isAdmin: hasAdminSystemSettings(permissions),
   });
   await sealTokensInResponse(
     json,
@@ -292,6 +294,17 @@ export async function handleRegisterBody(
     effectiveProfile.roles ?? []
   );
   return { kind: "success", response: json };
+}
+
+async function fetchEffectivePermissions(accessToken: string): Promise<string[]> {
+  const result = await apiGetJson<{ effectivePermissions?: string[] }>(
+    "/api/admin/user-permissions/me/permissions",
+    accessToken
+  );
+  if (!result.ok || !result.data?.effectivePermissions) {
+    return [];
+  }
+  return result.data.effectivePermissions;
 }
 
 export async function hydrateProfileFromMe(accessToken: string): Promise<BffUserProfile | null> {

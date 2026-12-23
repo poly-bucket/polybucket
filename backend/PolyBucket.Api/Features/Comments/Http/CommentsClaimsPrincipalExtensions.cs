@@ -10,9 +10,4 @@ public static class CommentsClaimsPrincipalExtensions
         var value = principal.FindFirstValue(ClaimTypes.NameIdentifier);
         return Guid.TryParse(value, out var userId) ? userId : null;
     }
-
-    public static bool IsCommentAdmin(this ClaimsPrincipal principal) => principal.IsInRole("Admin");
-
-    public static bool IsCommentModerator(this ClaimsPrincipal principal) =>
-        principal.IsInRole("Admin") || principal.IsInRole("Moderator");
 }

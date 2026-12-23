@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Users.GetPublicUserCollections.Domain;
 using PolyBucket.Api.Features.Users.GetPublicUserCollections.Http;
 using PolyBucket.Api.Tests.Testing;
@@ -17,13 +19,15 @@ namespace PolyBucket.Api.Tests.Features.Users.GetPublicUserCollections;
 public class GetPublicUserCollectionsControllerTests
 {
     private readonly Mock<IGetPublicUserCollectionsService> _serviceMock;
+    private readonly Mock<IPermissionService> _permissionMock;
     private readonly GetPublicUserCollectionsController _controller;
 
     public GetPublicUserCollectionsControllerTests()
     {
         _serviceMock = new Mock<IGetPublicUserCollectionsService>();
+        _permissionMock = new Mock<IPermissionService>();
         var logger = new Mock<ILogger<GetPublicUserCollectionsController>>();
-        _controller = new GetPublicUserCollectionsController(_serviceMock.Object, logger.Object);
+        _controller = new GetPublicUserCollectionsController(_serviceMock.Object, _permissionMock.Object, logger.Object);
     }
 
     [Fact(DisplayName = "When requester is admin, collections by username includes admin context in query.")]
@@ -34,7 +38,7 @@ public class GetPublicUserCollectionsControllerTests
         _serviceMock
             .Setup(s => s.GetPublicUserCollectionsAsync(It.IsAny<GetPublicUserCollectionsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(expected);
-        SetUser(Guid.NewGuid(), isAdmin: true);
+        SetUser(Guid.NewGuid(), canViewPrivateCollections: true);
 
         // Act
         var response = await _controller.GetPublicUserCollectionsByUsername("admin", cancellationToken: CancellationToken.None);
@@ -85,14 +89,12 @@ public class GetPublicUserCollectionsControllerTests
         Assert.Equal(403, objectResult.StatusCode);
     }
 
-    private void SetUser(Guid userId, bool isAdmin)
+    private void SetUser(Guid userId, bool canViewPrivateCollections)
     {
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId.ToString()) };
-        if (isAdmin)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
-        }
+        _permissionMock.Setup(p => p.HasPermissionAsync(userId, PermissionConstants.COLLECTION_VIEW_PRIVATE))
+            .ReturnsAsync(canViewPrivateCollections);
 
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId.ToString()) };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
         _controller.ControllerContext = new ControllerContext
         {

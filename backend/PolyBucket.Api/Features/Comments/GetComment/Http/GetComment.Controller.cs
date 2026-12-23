@@ -36,7 +36,7 @@ public class GetCommentController(IGetCommentService getCommentService) : Contro
             return BadRequest("Comment id must be a GUID");
         }
 
-        var result = await getCommentService.GetAsync(commentGuid, User.GetCommentUserId(), User.IsCommentAdmin(), cancellationToken);
+        var result = await getCommentService.GetAsync(commentGuid, User.GetCommentUserId(), cancellationToken);
         return result.NotFound ? NotFound() : Ok(result.Comment);
     }
 }

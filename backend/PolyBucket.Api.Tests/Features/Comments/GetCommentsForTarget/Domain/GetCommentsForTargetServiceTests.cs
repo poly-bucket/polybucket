@@ -32,6 +32,7 @@ public class GetCommentsForTargetServiceTests
         _mapper.Setup(m => m.MapAsync(It.IsAny<IReadOnlyList<EnhancedComment>>(), It.IsAny<Guid?>(), It.IsAny<bool>(), It.IsAny<bool>(), true, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<CommentResponse>());
         _permissions.Setup(p => p.CanEditAnyCommentAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _permissions.Setup(p => p.CanDeleteAnyCommentAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
     }
 
     private GetCommentsForTargetService CreateService() =>
@@ -44,7 +45,7 @@ public class GetCommentsForTargetServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.GetAsync("printer", Guid.NewGuid(), 1, 20, false, null, false, CancellationToken.None);
+        var result = await service.GetAsync("printer", Guid.NewGuid(), 1, 20, false, null, CancellationToken.None);
 
         // Assert
         result.Page.ShouldBeNull();
@@ -62,7 +63,7 @@ public class GetCommentsForTargetServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.GetAsync("model", Guid.NewGuid(), page, pageSize, false, null, false, CancellationToken.None);
+        var result = await service.GetAsync("model", Guid.NewGuid(), page, pageSize, false, null, CancellationToken.None);
 
         // Assert
         result.Page.ShouldBeNull();
@@ -78,12 +79,12 @@ public class GetCommentsForTargetServiceTests
         var service = CreateService();
         var targetId = Guid.NewGuid();
         _permissions.Setup(p => p.CanModerateCommentsAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
-        await service.GetAsync("model", targetId, 1, 20, true, Guid.NewGuid(), false, CancellationToken.None);
+        await service.GetAsync("model", targetId, 1, 20, true, Guid.NewGuid(), CancellationToken.None);
 
         _permissions.Setup(p => p.CanModerateCommentsAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         // Act
-        await service.GetAsync("model", targetId, 1, 20, true, Guid.NewGuid(), false, CancellationToken.None);
+        await service.GetAsync("model", targetId, 1, 20, true, Guid.NewGuid(), CancellationToken.None);
 
         // Assert
         _repository.Verify(r => r.GetCommentsForTargetAsync(It.IsAny<CommentTarget>(), false, 1, 20, It.IsAny<CancellationToken>()), Times.Once);
@@ -99,7 +100,7 @@ public class GetCommentsForTargetServiceTests
         var service = CreateService();
 
         // Act
-        var result = await service.GetAsync("model", Guid.NewGuid(), 1, 20, false, Guid.NewGuid(), false, CancellationToken.None);
+        var result = await service.GetAsync("model", Guid.NewGuid(), 1, 20, false, Guid.NewGuid(), CancellationToken.None);
 
         // Assert
         result.NotFound.ShouldBeTrue();

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using PolyBucket.Api.Common;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Database.Persistence;
 
@@ -53,13 +54,7 @@ public sealed class SiteModelVersioningPolicy(
                 return true;
             }
 
-            if (await _permissionService.IsAdminAsync(userId))
-            {
-                return true;
-            }
-
-            var userRole = await _permissionService.GetUserRoleAsync(userId);
-            if (userRole?.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase) == true)
+            if (await _permissionService.HasPermissionAsync(userId, PermissionConstants.MODEL_VIEW_PRIVATE))
             {
                 return true;
             }

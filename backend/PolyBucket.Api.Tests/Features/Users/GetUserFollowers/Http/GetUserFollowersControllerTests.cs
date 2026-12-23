@@ -2,6 +2,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Users.GetUserFollowers.Domain;
 using PolyBucket.Api.Features.Users.GetUserFollowers.Http;
 using PolyBucket.Api.Tests.Testing;
@@ -139,7 +141,10 @@ public class GetUserFollowersControllerTests
             .Setup(s => s.GetFollowersAsync(It.IsAny<GetUserFollowListQuery>(), It.IsAny<CancellationToken>()))
             .Callback<GetUserFollowListQuery, CancellationToken>((query, _) => captured = query)
             .ReturnsAsync((GetUserFollowListOutcome.Success, new GetUserFollowListResult()));
-        var controller = Controller(service).WithUser(adminId, "Admin");
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(p => p.HasPermissionAsync(adminId, PermissionConstants.ADMIN_VIEW_USER_DETAILS)).ReturnsAsync(true);
+        var controller = new GetUserFollowersController(service.Object, permissions.Object, Mock.Of<ILogger<GetUserFollowersController>>())
+            .WithUser(adminId);
 
         // Act
         await controller.GetFollowersByUserId(Guid.NewGuid(), cancellationToken: CancellationToken.None);
@@ -151,7 +156,7 @@ public class GetUserFollowersControllerTests
     }
 
     private static GetUserFollowersController Controller(Mock<IGetUserFollowersService> service) =>
-        new(service.Object, Mock.Of<ILogger<GetUserFollowersController>>());
+        new(service.Object, Mock.Of<IPermissionService>(), Mock.Of<ILogger<GetUserFollowersController>>());
 
     private static string Message(object? value)
     {

@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Federation.Http;
 using PolyBucket.Api.Features.Federation.PreviewFederationPeer.Domain;
 using PolyBucket.Api.Features.Federation.PreviewFederationPeer.Http;
@@ -9,7 +11,8 @@ namespace PolyBucket.Api.Features.Federation.PreviewFederationPeer.Http;
 [ApiController]
 [Route("api/federation/handshake")]
 [RequireFederationEnabled(FederationGateMode.Mutation)]
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 [ApiExplorerSettings(GroupName = "v1")]
 [Tags("Federation Handshake")]
 public class PreviewFederationPeerController(IPreviewFederationPeerService service) : ControllerBase

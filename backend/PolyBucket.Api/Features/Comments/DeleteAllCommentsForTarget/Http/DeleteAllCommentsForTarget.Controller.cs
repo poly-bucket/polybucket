@@ -3,6 +3,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Comments.DeleteAllCommentsForTarget.Domain;
 using PolyBucket.Api.Features.Comments.Http;
 
@@ -10,7 +12,8 @@ namespace PolyBucket.Api.Features.Comments.DeleteAllCommentsForTarget.Http;
 
 [ApiController]
 [Route("api/comments")]
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequirePermission(PermissionConstants.COMMENT_DELETE_ANY)]
 [ServiceFilter(typeof(RequireCommentsWriteAccessFilter))]
 public class DeleteAllCommentsForTargetController(IDeleteAllCommentsForTargetService deleteAllCommentsForTargetService) : ControllerBase
 {

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Users.GetUserProfile.Domain;
 using PolyBucket.Api.Features.Users.GetUserProfile.Http;
 using PolyBucket.Api.Tests.Testing;
@@ -21,7 +22,10 @@ public class GetUserProfileControllerTests
     {
         _mockService = new Mock<IGetUserProfileService>();
         _mockLogger = new Mock<ILogger<GetUserProfileController>>();
-        _controller = new GetUserProfileController(_mockService.Object, _mockLogger.Object).WithUser(null);
+        _controller = new GetUserProfileController(
+            _mockService.Object,
+            Mock.Of<IPermissionService>(),
+            _mockLogger.Object).WithUser(null);
     }
 
     [Fact(DisplayName = "When getting a user profile by a valid id, the get user profile controller returns Ok with the profile.")]

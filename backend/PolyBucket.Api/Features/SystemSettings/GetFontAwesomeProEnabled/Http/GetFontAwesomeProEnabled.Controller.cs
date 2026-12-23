@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.SystemSettings.GetFontAwesomeProEnabled.Domain;
 
 namespace PolyBucket.Api.Features.SystemSettings.GetFontAwesomeProEnabled.Http;
 
 [ApiController]
 [Route("api/admin")]
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 public class GetFontAwesomeProEnabledController(IGetFontAwesomeProEnabledService getFontAwesomeProEnabledService) : ControllerBase
 {
     [HttpGet("fontawesome-settings/pro-enabled")]

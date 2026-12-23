@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PolyBucket.Api.Features.Collections.Http;
 using PolyBucket.Api.Common;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Collections.GetUserCollections.Domain;
 using System;
 using System.Threading;
@@ -12,9 +14,12 @@ namespace PolyBucket.Api.Features.Collections.GetUserCollections.Http
     [ApiController]
     [Route("api/collections")]
     [ServiceFilter(typeof(RequireCollectionsReadAccessFilter))]
-    public class GetUserCollectionsController(IGetUserCollectionsService getUserCollectionsService) : ControllerBase
+    public class GetUserCollectionsController(
+        IGetUserCollectionsService getUserCollectionsService,
+        IPermissionService permissionService) : ControllerBase
     {
         private readonly IGetUserCollectionsService _getUserCollectionsService = getUserCollectionsService;
+        private readonly IPermissionService _permissionService = permissionService;
 
         /// <summary>
         /// Lists collections owned by the signed-in user.
@@ -42,7 +47,7 @@ namespace PolyBucket.Api.Features.Collections.GetUserCollections.Http
             {
                 TargetUserId = userId,
                 RequestingUserId = userId,
-                IsRequestingUserAdmin = User.IsInRole("Admin"),
+                IsRequestingUserAdmin = await _permissionService.HasPermissionAsync(userId, PermissionConstants.COLLECTION_VIEW_PRIVATE),
                 Page = page,
                 PageSize = pageSize,
                 SearchQuery = searchQuery
@@ -78,11 +83,13 @@ namespace PolyBucket.Api.Features.Collections.GetUserCollections.Http
 
             try
             {
+                var canViewPrivate = requestingUserId.HasValue
+                    && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.COLLECTION_VIEW_PRIVATE);
                 var response = await _getUserCollectionsService.GetUserCollectionsAsync(new GetUserCollectionsQuery
                 {
                     TargetUserId = userId,
                     RequestingUserId = requestingUserId,
-                    IsRequestingUserAdmin = User.IsInRole("Admin"),
+                    IsRequestingUserAdmin = canViewPrivate,
                     Page = page,
                     PageSize = pageSize,
                     SearchQuery = searchQuery

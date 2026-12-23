@@ -11,7 +11,8 @@ namespace PolyBucket.Api.Features.Federation.StartHandshake.Http;
 [ApiController]
 [Route("api/federation/handshake")]
 [RequireFederationEnabled(FederationGateMode.Mutation)]
-[Authorize(Roles = "Admin")]
+[Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 [ApiExplorerSettings(GroupName = "v1")]
 [Tags("Federation Handshake")]
 public class StartHandshakeController(IStartHandshakeService service) : ControllerBase

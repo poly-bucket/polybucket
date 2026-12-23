@@ -98,10 +98,7 @@ public class DislikeModelService(
             return true;
         }
 
-        var isAdmin = await permissionService.IsAdminAsync(currentUserId);
-        var userRole = await permissionService.GetUserRoleAsync(currentUserId);
-        var isModerator = userRole?.Name.Equals("Moderator", StringComparison.OrdinalIgnoreCase) == true;
-        if (isAdmin || isModerator)
+        if (await permissionService.HasPermissionAsync(currentUserId, PermissionConstants.MODEL_VIEW_PRIVATE))
         {
             return true;
         }

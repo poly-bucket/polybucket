@@ -1,4 +1,6 @@
+using System.IO;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
@@ -42,31 +44,9 @@ public class AuthorizationCoverageGuardTests
         "GetUserPrinters.Controller.cs",
         "GetUserProfile.Controller.cs",
         "CheckFirstTimeSetup.Controller.cs",
-        "GetSiteSettings.Controller.cs",
     };
 
-    private static readonly HashSet<string> Batch2RequirePermissionDebt = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "ReloadPlugins.Controller.cs",
-        "GetFontAwesomeProEnabled.Controller.cs",
-        "TestFontAwesomeLicense.Controller.cs",
-        "UpdateFontAwesomeSettings.Controller.cs",
-        "GetExtensibleThemePlugins.Controller.cs",
-        "SetActiveExtensibleTheme.Controller.cs",
-        "ResetExtensibleTheme.Controller.cs",
-        "ValidateExtensibleThemeConfiguration.Controller.cs",
-        "UpdateExtensibleThemeConfiguration.Controller.cs",
-        "UpdateModelConfigurationSettings.Controller.cs",
-        "UpdateSiteModelSettings.Controller.cs",
-        "UpdateThemeSettings.Controller.cs",
-        "CompleteFirstTimeSetup.Controller.cs",
-        "SkipEmailSetup.Controller.cs",
-        "StartHandshake.Controller.cs",
-        "PreviewFederationPeer.Controller.cs",
-        "SkipPasswordChangeController.cs",
-        "CreateTheme.Controller.cs",
-        "DeleteAllCommentsForTarget.Controller.cs",
-    };
+    private static readonly HashSet<string> Batch2RequirePermissionDebt = new(StringComparer.OrdinalIgnoreCase);
 
     private static readonly HashSet<string> PluginWriteOAuthMetadataExclusions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -149,7 +129,8 @@ public class AuthorizationCoverageGuardTests
                 && !routePrefix.Contains("user-permissions/me", StringComparison.OrdinalIgnoreCase);
             var isPrivilegedPrefix = routePrefix.StartsWith("api/system-settings", StringComparison.OrdinalIgnoreCase)
                 || routePrefix.StartsWith("api/SystemSetup", StringComparison.OrdinalIgnoreCase)
-                || routePrefix.StartsWith("api/plugins", StringComparison.OrdinalIgnoreCase);
+                || routePrefix.StartsWith("api/plugins", StringComparison.OrdinalIgnoreCase)
+                || routePrefix.StartsWith("api/theme-management", StringComparison.OrdinalIgnoreCase);
 
             foreach (var method in controller.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
             {
@@ -184,6 +165,47 @@ public class AuthorizationCoverageGuardTests
 
         // Assert
         violations.ShouldBeEmpty($"Missing RequirePermission on: {string.Join(", ", violations)}");
+    }
+
+    [Fact(DisplayName = "No API controller uses Authorize(Roles).")]
+    public void Controllers_DoNotUseAuthorizeRoles()
+    {
+        var violations = GetControllerTypes()
+            .Where(controller => controller.GetCustomAttributes<AuthorizeAttribute>()
+                .Any(attribute => !string.IsNullOrWhiteSpace(attribute.Roles)))
+            .Select(controller => controller.FullName!)
+            .ToList();
+
+        violations.ShouldBeEmpty($"Authorize(Roles) remains on: {string.Join(", ", violations)}");
+    }
+
+    [Fact(DisplayName = "Feature Http controllers do not call IsInRole for Admin or Moderator.")]
+    public void FeatureHttpControllers_DoNotUseIsInRoleForPrivilegedRoleNames()
+    {
+        var violations = ScanFeatureSourceFiles(content =>
+            content.Contains("IsInRole(\"Admin\"", StringComparison.Ordinal)
+            || content.Contains("IsInRole(\"Moderator\"", StringComparison.Ordinal));
+
+        violations.ShouldBeEmpty($"IsInRole privilege checks remain in: {string.Join(", ", violations)}");
+    }
+
+    [Fact(DisplayName = "Feature source does not compare role names to Moderator for access control.")]
+    public void FeatureSource_DoesNotCompareModeratorRoleNameForAccess()
+    {
+        var pattern = new Regex(@"\.Name\.Equals\(\s*""Moderator""", RegexOptions.CultureInvariant);
+        var violations = ScanFeatureSourceFiles(content => pattern.IsMatch(content));
+
+        violations.ShouldBeEmpty($"Moderator role-name access checks remain in: {string.Join(", ", violations)}");
+    }
+
+    [Fact(DisplayName = "Feature Http controllers do not use IsAdminRequest role-claim helpers.")]
+    public void FeatureHttpControllers_DoNotUseIsAdminRequest()
+    {
+        var violations = ScanFeatureSourceFiles(content =>
+            content.Contains("IsAdminRequest(", StringComparison.Ordinal)
+            && content.Contains("Controller", StringComparison.Ordinal));
+
+        violations.ShouldBeEmpty($"IsAdminRequest remains in: {string.Join(", ", violations)}");
     }
 
     [Fact(DisplayName = "Anonymous federation catalog controllers depend on IFederationPeerTokenValidator in their services.")]
@@ -258,6 +280,28 @@ public class AuthorizationCoverageGuardTests
     {
         var getAttribute = method.GetCustomAttribute<HttpGetAttribute>();
         return getAttribute?.Template?.Equals("me/permissions", StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    private static IEnumerable<string> ScanFeatureSourceFiles(Func<string, bool> predicate)
+    {
+        var apiProjectRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "PolyBucket.Api"));
+        var featuresRoot = Path.Combine(apiProjectRoot, "Features");
+        if (!Directory.Exists(featuresRoot))
+        {
+            return ["Features root not found for source scan"];
+        }
+
+        return Directory
+            .EnumerateFiles(featuresRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => path.Contains($"{Path.DirectorySeparatorChar}Http{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || path.Contains("Domain", StringComparison.Ordinal)
+                || path.Contains("Services", StringComparison.Ordinal))
+            .Where(path =>
+            {
+                var content = File.ReadAllText(path);
+                return predicate(content);
+            })
+            .Select(path => Path.GetRelativePath(apiProjectRoot, path));
     }
 
     private static bool HasRequirePermission(Type controller, MethodInfo? method)
