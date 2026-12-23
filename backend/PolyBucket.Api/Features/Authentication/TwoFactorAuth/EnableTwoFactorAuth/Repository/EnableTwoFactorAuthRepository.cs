@@ -76,8 +76,8 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.EnableTwoFactorAu
             _logger.LogInformation("EnableTwoFactorAuthRepository.UpdateAsync: BackupCodes tracked BEFORE fix - Count: {Count}", backupCodeEntriesBefore.Count);
             foreach (var bcEntry in backupCodeEntriesBefore)
             {
-                _logger.LogInformation("EnableTwoFactorAuthRepository.UpdateAsync: BackupCode BEFORE - Id: {Id}, State: {State}, Version: {Version}, Code: {Code}", 
-                    bcEntry.Entity.Id, bcEntry.State, bcEntry.Entity.Version, bcEntry.Entity.Code);
+                _logger.LogInformation("EnableTwoFactorAuthRepository.UpdateAsync: BackupCode BEFORE - Id: {Id}, State: {State}, Version: {Version}",
+                    bcEntry.Entity.Id, bcEntry.State, bcEntry.Entity.Version);
             }
 
             // CRITICAL FIX: Ensure new BackupCodes are marked as Added, not Modified

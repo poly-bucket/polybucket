@@ -148,8 +148,8 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.EnableTwoFactorAu
                     }
                     else if (tracked.Entity is TwoFactorAuthDomain.BackupCode bc)
                     {
-                        _logger.LogInformation("EnableTwoFactorAuthCommandHandler.Handle: Tracked BackupCode - Id: {Id}, State: {State}, Version: {Version}, Code: {Code}", 
-                            bc.Id, tracked.State, bc.Version, bc.Code);
+                        _logger.LogInformation("EnableTwoFactorAuthCommandHandler.Handle: Tracked BackupCode - Id: {Id}, State: {State}, Version: {Version}",
+                            bc.Id, tracked.State, bc.Version);
                     }
                 }
                 

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PolyBucket.Api;
+using PolyBucket.Api.Diagnostics;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Settings;
 using PolyBucket.Email;
@@ -21,6 +22,13 @@ namespace PolyBucket.Api.Tests
 {
     public class TestWebApplicationFactory : WebApplicationFactory<Program>
     {
+        public TestLogEventCapture LogCapture { get; } = new();
+
+        public TestWebApplicationFactory()
+        {
+            TestLogEventCapture.Current = LogCapture;
+        }
+
         protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
         {
             builder.ConfigureAppConfiguration((context, config) =>
@@ -129,5 +137,15 @@ namespace PolyBucket.Api.Tests
         public FakeModelPreviewGenerator PreviewGenerator { get; } = new();
 
         public FederationOutboundStub FederationOutbound { get; } = new();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                TestLogEventCapture.Current = null;
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }

@@ -84,6 +84,54 @@ namespace PolyBucket.Api.Tests.Features.Authentication.TwoFactorAuth
             backupCodes.All(bc => !bc.IsUsed).ShouldBeTrue();
         }
 
+        [Fact(DisplayName = "When enabling two-factor auth successfully, the application logs do not contain the TOTP or returned backup codes.")]
+        public async Task Enable_WithValidToken_DoesNotLogTotpOrBackupCodes()
+        {
+            // Arrange
+            Factory.LogCapture.Clear();
+            var user = await CreateTestUser();
+            var authToken = await GetAuthToken(user.Email, "TestPassword123!");
+            var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                SecretKey = "JBSWY3DPEHPK3PXP",
+                IsEnabled = false,
+                CreatedAt = DateTime.UtcNow.AddDays(-1),
+                CreatedById = user.Id,
+                UpdatedAt = DateTime.UtcNow.AddDays(-1),
+                UpdatedById = user.Id,
+                Version = 1
+            };
+            await _context.TwoFactorAuths.AddAsync(twoFactorAuth);
+            await _context.SaveChangesAsync();
+            var totp = TotpTestHelper.GenerateCurrentTotp("JBSWY3DPEHPK3PXP");
+            var command = new EnableTwoFactorAuthCommand
+            {
+                UserId = user.Id,
+                Token = totp
+            };
+
+            // Act
+            SetAuthHeaders(authToken);
+            var response = await Client.PostAsJsonAsync("/api/auth/2fa/enable", command);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            var result = await response.Content.ReadFromJsonAsync<EnableTwoFactorAuthResponse>();
+            result.ShouldNotBeNull();
+            result.BackupCodes.ShouldNotBeNull();
+            var logs = Factory.LogCapture.CombinedText();
+            logs.ShouldNotContain("ExpectedTokens=");
+            logs.ShouldNotContain($"Token={totp}");
+            logs.ShouldNotContain(totp);
+            foreach (var backupCode in result.BackupCodes)
+            {
+                logs.ShouldNotContain($"Code: {backupCode}");
+                logs.ShouldNotContain(backupCode);
+            }
+        }
+
         [Fact(DisplayName = "When enabling two-factor auth with an invalid TOTP token, the enable two-factor auth controller returns BadRequest.")]
         public async Task Enable_WithInvalidToken_ShouldReturnBadRequest()
         {

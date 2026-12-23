@@ -1,6 +1,7 @@
 using System;
 using Serilog;
 using Serilog.Events;
+using PolyBucket.Api.Diagnostics;
 using PolyBucket.Api.Extensions.Serilog;
 using PolyBucket.Api.Extensions;
 
@@ -43,6 +44,10 @@ public class Program
                 rollingInterval: RollingInterval.Day,
                 restrictedToMinimumLevel: LoggingExtensions.SetLogLevel(builder.Configuration["Logging:LogLevel:Default"] ?? "Information"),
                 outputTemplate: "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} {Level:u3}] {Message:lj}{NewLine}{Exception}");
+        }
+        else if (TestLogEventCapture.Current is { } testLogCapture)
+        {
+            loggerConfiguration = loggerConfiguration.WriteTo.Sink(testLogCapture);
         }
 
         Log.Logger = loggerConfiguration.CreateLogger();

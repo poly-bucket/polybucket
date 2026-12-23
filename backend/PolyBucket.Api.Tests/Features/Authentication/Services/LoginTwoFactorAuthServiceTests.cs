@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using PolyBucket.Api.Features.Authentication.Login.Domain;
 using PolyBucket.Api.Features.Authentication.Domain;
+using PolyBucket.Api.Tests.Testing;
 using Shouldly;
 using Xunit;
 
@@ -128,6 +129,72 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
 
             // Assert
             result.ShouldBeFalse();
+        }
+
+        [Fact(DisplayName = "When validating a valid TOTP token, the login two-factor auth service does not log the token or expected codes.")]
+        public async Task ValidateTokenAsync_WithValidToken_DoesNotLogSecrets()
+        {
+            // Arrange
+            var capture = new CapturingLoggerProvider();
+            using var loggerFactory = LoggerFactory.Create(builder =>
+            {
+                builder.AddProvider(capture).SetMinimumLevel(LogLevel.Information);
+            });
+            var service = new LoginTwoFactorAuthService(loggerFactory.CreateLogger<LoginTwoFactorAuthService>());
+            var userId = Guid.NewGuid();
+            var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                SecretKey = "JBSWY3DPEHPK3PXP",
+                IsEnabled = true
+            };
+            var token = GenerateValidTOTP(twoFactorAuth.SecretKey);
+
+            // Act
+            var result = await service.ValidateTokenAsync(twoFactorAuth, token);
+
+            // Assert
+            result.ShouldBeTrue();
+            var logs = capture.CombinedText();
+            logs.ShouldContain(userId.ToString());
+            logs.ShouldContain("IsValid=True");
+            logs.ShouldNotContain("ExpectedTokens=");
+            logs.ShouldNotContain($"Token={token}");
+            logs.ShouldNotContain(token);
+        }
+
+        [Fact(DisplayName = "When validating an invalid TOTP token, the login two-factor auth service does not log the submitted token.")]
+        public async Task ValidateTokenAsync_WithInvalidToken_DoesNotLogSubmittedToken()
+        {
+            // Arrange
+            var capture = new CapturingLoggerProvider();
+            using var loggerFactory = LoggerFactory.Create(builder =>
+            {
+                builder.AddProvider(capture).SetMinimumLevel(LogLevel.Information);
+            });
+            var service = new LoginTwoFactorAuthService(loggerFactory.CreateLogger<LoginTwoFactorAuthService>());
+            var userId = Guid.NewGuid();
+            var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                SecretKey = "JBSWY3DPEHPK3PXP",
+                IsEnabled = true
+            };
+            const string invalidToken = "000000";
+
+            // Act
+            var result = await service.ValidateTokenAsync(twoFactorAuth, invalidToken);
+
+            // Assert
+            result.ShouldBeFalse();
+            var logs = capture.CombinedText();
+            logs.ShouldContain(userId.ToString());
+            logs.ShouldContain("IsValid=False");
+            logs.ShouldNotContain("ExpectedTokens=");
+            logs.ShouldNotContain($"Token={invalidToken}");
+            logs.ShouldNotContain(invalidToken);
         }
 
         [Fact(DisplayName = "When validating a valid TOTP token, the login two-factor auth service returns true.")]

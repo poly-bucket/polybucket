@@ -58,6 +58,60 @@ namespace PolyBucket.Api.Tests.Features.Authentication.TwoFactorAuth
             result.RequiresTwoFactor.ShouldBeFalse();
         }
 
+        [Fact(DisplayName = "When logging in with a valid two-factor token, the application logs do not contain the TOTP.")]
+        public async Task Login_WithValidTwoFactorToken_DoesNotLogTotp()
+        {
+            // Arrange
+            Factory.LogCapture.Clear();
+            var user = await UserFactory.CreateTestUser();
+            await CreateTwoFactorAuth(user.Id, true);
+            var totp = TotpTestHelper.GenerateCurrentTotp("JBSWY3DPEHPK3PXP");
+            var loginCommand = new LoginCommand
+            {
+                EmailOrUsername = user.Email,
+                Password = "TestPassword123!",
+                TwoFactorToken = totp
+            };
+
+            // Act
+            var client = Factory.CreateClient();
+            var response = await client.PostAsJsonAsync("/api/auth/login", loginCommand);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            var logs = Factory.LogCapture.CombinedText();
+            logs.ShouldNotContain("ExpectedTokens=");
+            logs.ShouldNotContain($"Token={totp}");
+            logs.ShouldNotContain(totp);
+        }
+
+        [Fact(DisplayName = "When logging in with an invalid two-factor token, the application logs do not contain the submitted TOTP.")]
+        public async Task Login_WithInvalidTwoFactorToken_DoesNotLogTotp()
+        {
+            // Arrange
+            Factory.LogCapture.Clear();
+            var user = await UserFactory.CreateTestUser();
+            await CreateTwoFactorAuth(user.Id, true);
+            const string invalidTotp = "000000";
+            var loginCommand = new LoginCommand
+            {
+                EmailOrUsername = user.Email,
+                Password = "TestPassword123!",
+                TwoFactorToken = invalidTotp
+            };
+
+            // Act
+            var client = Factory.CreateClient();
+            var response = await client.PostAsJsonAsync("/api/auth/login", loginCommand);
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            var logs = Factory.LogCapture.CombinedText();
+            logs.ShouldNotContain("ExpectedTokens=");
+            logs.ShouldNotContain($"Token={invalidTotp}");
+            logs.ShouldNotContain(invalidTotp);
+        }
+
         [Fact(DisplayName = "When logging in with valid credentials and an invalid two-factor token, the login controller returns Unauthorized.")]
         public async Task Login_WithValidCredentialsAndInvalidToken_ShouldReturnUnauthorized()
         {
