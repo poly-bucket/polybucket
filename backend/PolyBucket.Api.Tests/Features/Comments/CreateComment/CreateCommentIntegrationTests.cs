@@ -168,6 +168,85 @@ public class CreateCommentIntegrationTests : CommentsIntegrationTest
         (await CountNotificationsAsync(author.Id, NotificationType.UserMentioned)).ShouldBe(0);
     }
 
+    [Fact(DisplayName = "When two usernames collide by case and a comment mentions one, the comment is stored and no mention notifications are sent.")]
+    public async Task CreateComment_AmbiguousMentionCaseCollision_SucceedsWithoutMentionNotifications()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var author = await CreateTestUser("create-collision-author@test.com", Password);
+        var upper = await CreateUserWithUsername("create-collision-upper@test.com", "Cody");
+        var lower = await CreateUserWithUsername("create-collision-lower@test.com", "cody");
+        var model = await ModelFactory.CreateTestModel("Collision model", "desc", author.Id);
+        using var client = await AuthorizedClient(author.Email);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/comments", CommentBody(model.Id, "Ping @cody"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var id = (await ReadBody(response)).GetProperty("id").GetGuid();
+        (await FindCommentAsync(id))!.Content.ShouldBe("Ping @cody");
+        (await CountNotificationsAsync(upper.Id, NotificationType.UserMentioned)).ShouldBe(0);
+        (await CountNotificationsAsync(lower.Id, NotificationType.UserMentioned)).ShouldBe(0);
+    }
+
+    [Fact(DisplayName = "When case-colliding usernames exist, mentioning a unique user still succeeds and notifies that user.")]
+    public async Task CreateComment_MentionUniqueUserDespiteCollision_NotifiesTarget()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var author = await CreateTestUser("create-collision-alice-author@test.com", Password);
+        await CreateUserWithUsername("create-collision-alice-upper@test.com", "Cody");
+        await CreateUserWithUsername("create-collision-alice-lower@test.com", "cody");
+        var alice = await CreateUserWithUsername("create-collision-alice@test.com", "alice");
+        var model = await ModelFactory.CreateTestModel("Collision alice model", "desc", author.Id);
+        using var client = await AuthorizedClient(author.Email);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/comments", CommentBody(model.Id, "Hi @alice"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await CountNotificationsAsync(alice.Id, NotificationType.UserMentioned)).ShouldBe(1);
+    }
+
+    [Fact(DisplayName = "When only one user matches a mention case-insensitively, that user is notified.")]
+    public async Task CreateComment_CaseInsensitiveUniqueMention_NotifiesUser()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var author = await CreateTestUser("create-case-mention-author@test.com", Password);
+        var cody = await CreateUserWithUsername("create-case-mention-cody@test.com", "Cody");
+        var model = await ModelFactory.CreateTestModel("Case mention model", "desc", author.Id);
+        using var client = await AuthorizedClient(author.Email);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/comments", CommentBody(model.Id, "Thanks @cody"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await CountNotificationsAsync(cody.Id, NotificationType.UserMentioned)).ShouldBe(1);
+    }
+
+    [Fact(DisplayName = "When a soft-deleted user shares a case-insensitive name, the active user is notified.")]
+    public async Task CreateComment_MentionSkipsSoftDeletedCaseVariant_NotifiesActiveUser()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var author = await CreateTestUser("create-deleted-collision-author@test.com", Password);
+        await CreateUserWithUsername("create-deleted-collision-lower@test.com", "cody", DateTime.UtcNow);
+        var cody = await CreateUserWithUsername("create-deleted-collision-upper@test.com", "Cody");
+        var model = await ModelFactory.CreateTestModel("Deleted collision model", "desc", author.Id);
+        using var client = await AuthorizedClient(author.Email);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/comments", CommentBody(model.Id, "Thanks @cody"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await CountNotificationsAsync(cody.Id, NotificationType.UserMentioned)).ShouldBe(1);
+    }
+
     [Fact(DisplayName = "When email verification is required and the caller is unverified, CreateComment returns Forbidden.")]
     public async Task CreateComment_UnverifiedEmail_ReturnsForbidden()
     {

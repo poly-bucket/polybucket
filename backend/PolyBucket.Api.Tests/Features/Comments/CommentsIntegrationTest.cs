@@ -15,6 +15,19 @@ public abstract class CommentsIntegrationTest : global::PolyBucket.Api.Tests.Bas
     {
     }
 
+    protected async Task<User> CreateUserWithUsername(string email, string username, DateTime? deletedAt = null)
+    {
+        var user = await CreateTestUser(email, Password);
+        user.Username = username;
+        if (deletedAt.HasValue)
+        {
+            user.DeletedAt = deletedAt;
+        }
+
+        await DbContext.SaveChangesAsync();
+        return user;
+    }
+
     protected async Task<HttpClient> ClientFor(string email, string roleName)
     {
         var user = await CreateTestUser(email, Password);

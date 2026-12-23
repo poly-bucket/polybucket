@@ -182,4 +182,29 @@ test.describe("Integrated · Model detail engagement", { tag: "@integrated" }, (
       page.getByRole("article", { name: `Comment by ${model.authorUsername}`, exact: true })
     ).toContainText(commentText);
   });
+
+  test("posts a comment that mentions the model author", async ({ page }) => {
+    test.setTimeout(60_000);
+
+    // Arrange
+    const model = requirePublished();
+    const mentionComment = `Thanks @${model.authorUsername} — ${e2eName("e2e-mention-comment")}`;
+    await loginAsTestUser(page);
+    const policy = await fetchSiteAccessPolicy(page);
+    test.skip(policy.modelCommentsAccess === "Hidden", "modelCommentsAccess is Hidden in CI");
+    test.skip(
+      policy.modelCommentsAccess !== "Full",
+      "modelCommentsAccess is ReadOnly; the test user cannot post comments"
+    );
+    await page.goto(`/models/${model.modelId}`);
+
+    // Act
+    await page.getByRole("textbox", { name: /write a comment/i }).fill(mentionComment);
+    await page.getByRole("button", { name: "Post comment" }).click();
+
+    // Assert
+    await expect(
+      page.getByRole("article", { name: `Comment by ${model.authorUsername}`, exact: true })
+    ).toContainText(mentionComment);
+  });
 });

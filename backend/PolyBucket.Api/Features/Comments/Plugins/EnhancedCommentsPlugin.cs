@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Features.Comments.LikeComment.Domain;
 using PolyBucket.Api.Features.Comments.LikeComment.Repository;
@@ -18,10 +19,12 @@ namespace PolyBucket.Api.Features.Comments.Plugins
         IReportingPlugin reportingPlugin,
         ICommentReactionOperations reactionService,
         ICommentReactionPersistence reactionRepository,
-        INotificationPublisher notificationPublisher) : IEnhancedCommentsPlugin
+        INotificationPublisher notificationPublisher,
+        ILogger<EnhancedCommentsPlugin> logger) : IEnhancedCommentsPlugin
     {
         private readonly PolyBucketDbContext _context = context;
         private readonly INotificationPublisher _notificationPublisher = notificationPublisher;
+        private readonly ILogger<EnhancedCommentsPlugin> _logger = logger;
         private readonly IReportingPlugin _reportingPlugin = reportingPlugin;
         private readonly ICommentReactionOperations _reactionService = reactionService;
         private readonly ICommentReactionPersistence _reactionRepository = reactionRepository;
@@ -225,49 +228,49 @@ namespace PolyBucket.Api.Features.Comments.Plugins
             Guid? modelAuthorId,
             Guid? repliedToAuthorId)
         {
-            var mentionedNames = CommentMentionParser.ExtractUsernames(comment.Content);
-            if (mentionedNames.Count == 0)
+            try
             {
-                return;
-            }
-
-            var activeUsers = await _context.Users.AsNoTracking()
-                .Where(u => u.DeletedAt == null)
-                .Select(u => new { u.Id, u.Username })
-                .ToListAsync();
-
-            var usernameToId = activeUsers.ToDictionary(u => u.Username, u => u.Id, StringComparer.OrdinalIgnoreCase);
-            var alreadyNotified = new HashSet<Guid> { comment.AuthorId };
-            if (modelAuthorId.HasValue)
-            {
-                alreadyNotified.Add(modelAuthorId.Value);
-            }
-
-            if (repliedToAuthorId.HasValue)
-            {
-                alreadyNotified.Add(repliedToAuthorId.Value);
-            }
-
-            foreach (var username in mentionedNames)
-            {
-                if (!usernameToId.TryGetValue(username, out var recipientId) || alreadyNotified.Contains(recipientId))
+                var mentionedNames = CommentMentionParser.ExtractUsernames(comment.Content);
+                if (mentionedNames.Count == 0)
                 {
-                    continue;
+                    return;
                 }
 
-                alreadyNotified.Add(recipientId);
-                await _notificationPublisher.PublishAsync(new NotificationRequest
+                var loweredMentions = mentionedNames.Select(name => name.ToLowerInvariant()).ToList();
+                var matchingRows = await _context.Users.AsNoTracking()
+                    .Where(u => u.DeletedAt == null && loweredMentions.Contains(u.Username.ToLower()))
+                    .Select(u => new { u.Id, u.Username })
+                    .ToListAsync();
+                var matchingUsers = matchingRows
+                    .Select(u => new MentionUserCandidate(u.Id, u.Username))
+                    .ToList();
+
+                var recipients = CommentMentionRecipientResolver.Resolve(
+                    mentionedNames,
+                    matchingUsers,
+                    comment.AuthorId,
+                    modelAuthorId,
+                    repliedToAuthorId);
+
+                foreach (var (_, recipientId) in recipients)
                 {
-                    RecipientUserId = recipientId,
-                    ActorUserId = comment.AuthorId,
-                    Type = NotificationType.UserMentioned,
-                    Title = $"{NotificationRequest.ActorToken} mentioned you in a comment",
-                    Message = $"{NotificationRequest.ActorToken} mentioned you: {Preview(comment.Content)}",
-                    ActionUrl = actionUrl,
-                    RelatedEntityId = comment.Id,
-                    RelatedEntityType = "Comment",
-                    DedupeKey = $"mention:{comment.Id}:{recipientId}"
-                });
+                    await _notificationPublisher.PublishAsync(new NotificationRequest
+                    {
+                        RecipientUserId = recipientId,
+                        ActorUserId = comment.AuthorId,
+                        Type = NotificationType.UserMentioned,
+                        Title = $"{NotificationRequest.ActorToken} mentioned you in a comment",
+                        Message = $"{NotificationRequest.ActorToken} mentioned you: {Preview(comment.Content)}",
+                        ActionUrl = actionUrl,
+                        RelatedEntityId = comment.Id,
+                        RelatedEntityType = "Comment",
+                        DedupeKey = $"mention:{comment.Id}:{recipientId}"
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Mention notifications failed for comment {CommentId}", comment.Id);
             }
         }
 
