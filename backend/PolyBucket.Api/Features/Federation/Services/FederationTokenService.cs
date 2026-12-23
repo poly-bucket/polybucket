@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using PolyBucket.Api.Settings;
 using Microsoft.IdentityModel.Tokens;
 using System;
 using System.IdentityModel.Tokens.Jwt;
@@ -22,7 +23,7 @@ namespace PolyBucket.Api.Features.Federation.Services
         public FederationTokenService(IConfiguration configuration)
         {
             _configuration = configuration;
-            _secretKey = JwtSecretResolver.Resolve(configuration);
+            _secretKey = JwtSecretResolver.ResolveForFederation(configuration);
             // For encryption, we'll use a derived key from the JWT secret
             _encryptionKey = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(_secretKey)));
         }

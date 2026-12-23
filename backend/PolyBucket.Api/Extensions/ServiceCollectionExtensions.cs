@@ -84,16 +84,7 @@ public static class ServiceCollectionExtensions
             throw new InvalidOperationException("AppSettings:Security configuration is missing");
         }
 
-        var jwtSecret = configuration["AppSettings:Security:JwtSecret"] 
-            ?? configuration["JWT_SECRET"]
-            ?? Environment.GetEnvironmentVariable("JWT_SECRET")
-            ?? appSettings.Security.JwtSecret;
-
-        if (string.IsNullOrWhiteSpace(jwtSecret))
-        {
-            throw new InvalidOperationException(
-                "JWT Secret must be configured via AppSettings:Security:JwtSecret, JWT_SECRET environment variable, or appsettings.json");
-        }
+        var jwtSecret = JwtSecretResolver.Resolve(configuration);
 
         if (jwtSecret.Length < 32)
         {

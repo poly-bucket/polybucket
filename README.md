@@ -159,7 +159,7 @@ API environment (Compose sets these locally):
 | Variable | Purpose |
 | --- | --- |
 | `Database__Host`, `Database__Name`, `Database__Username`, `Database__Password` | PostgreSQL |
-| `JWT_SECRET` | Token signing (≥ 32 characters) |
+| `JWT_SECRET` | Signing secret when `AppSettings__Security__JwtSecret` is unset (≥ 32 characters). Used for JWT validation, access-token issuance, and federation. |
 | `FRONTEND_URL` | CORS browser origin |
 | `Admin__Password` | First admin password |
 | `ASPNETCORE_URLS` | Listen URL inside container |

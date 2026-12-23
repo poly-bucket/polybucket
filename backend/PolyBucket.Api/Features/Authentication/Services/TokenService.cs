@@ -5,6 +5,7 @@ using PolyBucket.Database.Entities.Models;
 using PolyBucket.Api.Features.Authentication.Domain;
 using PolyBucket.Api.Features.Authentication.Impersonation;
 using PolyBucket.Api.Features.SystemSettings.Services;
+using PolyBucket.Api.Settings;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -67,14 +68,9 @@ namespace PolyBucket.Api.Features.Authentication.Services
             }
             
             var tokenHandler = new JwtSecurityTokenHandler();
-            var jwtSecret = _configuration["AppSettings:Security:JwtSecret"];
+            var jwtSecret = JwtSecretResolver.Resolve(_configuration);
             var jwtIssuer = _configuration["AppSettings:Security:JwtIssuer"];
             var jwtAudience = _configuration["AppSettings:Security:JwtAudience"];
-            
-            if (string.IsNullOrEmpty(jwtSecret))
-            {
-                throw new InvalidOperationException("JWT Secret is not configured. Please check AppSettings:Security:JwtSecret in configuration.");
-            }
             
             if (string.IsNullOrEmpty(jwtIssuer))
             {
@@ -143,13 +139,16 @@ namespace PolyBucket.Api.Features.Authentication.Services
         public ClaimsPrincipal? ValidateAccessToken(string token)
         {
             var tokenHandler = new JwtSecurityTokenHandler();
-            var jwtSecret = _configuration["AppSettings:Security:JwtSecret"];
-            
-            if (string.IsNullOrEmpty(jwtSecret))
+            string jwtSecret;
+            try
+            {
+                jwtSecret = JwtSecretResolver.Resolve(_configuration);
+            }
+            catch (InvalidOperationException)
             {
                 return null;
             }
-            
+
             var key = Encoding.ASCII.GetBytes(jwtSecret);
 
             try

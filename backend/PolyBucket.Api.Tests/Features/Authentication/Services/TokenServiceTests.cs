@@ -204,6 +204,69 @@ public class TokenServiceTests
         response.User.Role.ShouldBe(user.Role.Name);
     }
 
+    [Fact(DisplayName = "When only JWT_SECRET is configured, the token service issues and validates access tokens.")]
+    public async Task GenerateAccessTokenAsync_JwtSecretFallback_IssuesAndValidates()
+    {
+        // Arrange
+        const string fallbackSecret = "token-service-jwt-secret-fallback-min-32-chars";
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["AppSettings:Security:JwtSecret"] = "",
+                ["JWT_SECRET"] = fallbackSecret,
+                ["AppSettings:Security:JwtIssuer"] = "polybucket-api",
+                ["AppSettings:Security:JwtAudience"] = "polybucket-client",
+                ["AppSettings:Security:AccessTokenExpiryMinutes"] = "60"
+            })
+            .Build();
+        var tokenService = new TokenService(configuration, new MockTokenSettingsService());
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = "fallback@example.com",
+            Username = "fallbackuser",
+            Role = new Role { Name = "User" },
+            EmailVerifiedAt = DateTime.UtcNow
+        };
+
+        // Act
+        var token = await tokenService.GenerateAccessTokenAsync(user);
+        var principal = tokenService.ValidateAccessToken(token);
+
+        // Assert
+        token.ShouldNotBeNullOrEmpty();
+        principal.ShouldNotBeNull();
+        principal.FindFirst("sub")!.Value.ShouldBe(user.Id.ToString());
+    }
+
+    [Fact(DisplayName = "When no JWT secret source is configured, token issuance throws.")]
+    public async Task GenerateAccessTokenAsync_NoSecret_Throws()
+    {
+        // Arrange
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["AppSettings:Security:JwtSecret"] = " ",
+                ["AppSettings:Security:JwtIssuer"] = "polybucket-api",
+                ["AppSettings:Security:JwtAudience"] = "polybucket-client"
+            })
+            .Build();
+        var tokenService = new TokenService(configuration, new MockTokenSettingsService());
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = "missing@example.com",
+            Username = "missinguser",
+            Role = new Role { Name = "User" }
+        };
+
+        // Act
+        var act = async () => await tokenService.GenerateAccessTokenAsync(user);
+
+        // Assert
+        await act.ShouldThrowAsync<InvalidOperationException>();
+    }
+
     [Fact(DisplayName = "When issuing an impersonation token, the subject is the viewed user and the impersonator is a separate claim.")]
     public async Task GenerateImpersonationAccessTokenAsync_UsesTargetSubjectAndImpersonatorClaim()
     {
