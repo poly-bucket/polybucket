@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Features.Authentication.Domain;
+using PolyBucket.Api.Features.Authentication.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,12 +20,17 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.RegenerateBackupC
     {
         private readonly ILogger<RegenerateBackupCodesService> _logger;
         private readonly PolyBucketDbContext _dbContext;
+        private readonly ITwoFactorBackupCodeService _backupCodeService;
         private readonly TwoFactorAuthSettings _settings;
 
-        public RegenerateBackupCodesService(ILogger<RegenerateBackupCodesService> logger, PolyBucketDbContext dbContext)
+        public RegenerateBackupCodesService(
+            ILogger<RegenerateBackupCodesService> logger,
+            PolyBucketDbContext dbContext,
+            ITwoFactorBackupCodeService backupCodeService)
         {
             _logger = logger;
             _dbContext = dbContext;
+            _backupCodeService = backupCodeService;
             _settings = new TwoFactorAuthSettings();
         }
 
@@ -37,33 +43,24 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.RegenerateBackupC
                 twoFactorAuth.BackupCodes.Clear();
             }
             
-            var backupCodes = new List<string>();
-            
-            for (int i = 0; i < _settings.BackupCodeCount; i++)
+            var backupCodes = _backupCodeService.GenerateUniqueCodes(_settings.BackupCodeCount);
+            var utcNow = DateTime.UtcNow;
+
+            foreach (var code in backupCodes)
             {
-                var code = GenerateBackupCode();
-                
-                // SECURITY FIX: Ensure backup code uniqueness
-                while (backupCodes.Contains(code))
-                {
-                    code = GenerateBackupCode();
-                }
-                
-                backupCodes.Add(code);
-                
                 var backupCodeEntity = new TwoFactorAuthDomain.BackupCode
                 {
                     Id = Guid.NewGuid(),
                     TwoFactorAuthId = twoFactorAuth.Id,
-                    Code = code,
+                    Code = _backupCodeService.ProtectForStorage(code),
                     IsUsed = false,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = utcNow,
                     CreatedById = twoFactorAuth.UserId,
-                    UpdatedAt = DateTime.UtcNow,
+                    UpdatedAt = utcNow,
                     UpdatedById = twoFactorAuth.UserId,
-                    Version = 1 // Set initial version for new backup codes
+                    Version = 1
                 };
-                
+
                 if (existingBackupCodesAlreadyRemovedFromDatabase)
                 {
                     _dbContext.BackupCodes.Add(backupCodeEntity);
@@ -80,17 +77,6 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.RegenerateBackupC
             
             _logger.LogInformation("RegenerateBackupCodesService.RegenerateBackupCodesAsync: Generated {Count} new backup codes for user {UserId}", backupCodes.Count, twoFactorAuth.UserId);
             return Task.FromResult<IEnumerable<string>>(backupCodes);
-        }
-
-        private string GenerateBackupCode()
-        {
-            var randomBytes = new byte[4];
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(randomBytes);
-            }
-            var code = BitConverter.ToUInt32(randomBytes, 0) % 100000000;
-            return code.ToString("D8");
         }
     }
 } 

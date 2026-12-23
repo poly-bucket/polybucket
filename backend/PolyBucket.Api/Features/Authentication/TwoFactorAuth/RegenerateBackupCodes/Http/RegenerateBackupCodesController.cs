@@ -26,6 +26,13 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.RegenerateBackupC
             _logger = logger;
         }
 
+        /// <summary>
+        /// Replaces all unused two-factor backup codes with a new set.
+        /// </summary>
+        /// <remarks>Returned codes are shown once; only protected hashes are persisted.</remarks>
+        /// <response code="200">New backup codes were generated.</response>
+        /// <response code="400">Two-factor authentication is not enabled.</response>
+        /// <response code="401">The user is not signed in.</response>
         [HttpPost("regenerate-backup-codes")]
         [ProducesResponseType(200, Type = typeof(RegenerateBackupCodesResponse))]
         [ProducesResponseType(400)]

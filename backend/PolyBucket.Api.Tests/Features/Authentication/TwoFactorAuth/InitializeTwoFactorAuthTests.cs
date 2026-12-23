@@ -10,7 +10,9 @@ using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Features.Authentication.Domain;
 using PolyBucket.Api.Features.Authentication.TwoFactorAuth.InitializeTwoFactorAuth.Domain;
 using PolyBucket.Api.Features.Authentication.TwoFactorAuth.InitializeTwoFactorAuth.Repository;
+using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Tests;
+using PolyBucket.Api.Tests.Features.Authentication;
 using Shouldly;
 using Xunit;
 
@@ -52,7 +54,10 @@ namespace PolyBucket.Api.Tests.Features.Authentication.TwoFactorAuth
             var twoFactorAuth = await _context.TwoFactorAuths.FirstOrDefaultAsync(tfa => tfa.UserId == user.Id);
             twoFactorAuth.ShouldNotBeNull();
             twoFactorAuth.IsEnabled.ShouldBeFalse();
-            twoFactorAuth.SecretKey.ShouldBe(result.SecretKey);
+            twoFactorAuth.SecretKey.ShouldStartWith(TwoFactorSecretProtector.Prefix);
+            TwoFactorAuthCryptoTestSupport.CreateSecretProtector()
+                .UnprotectSecret(twoFactorAuth.SecretKey)
+                .ShouldBe(result.SecretKey);
         }
 
         [Fact(DisplayName = "When initializing two-factor auth for a user that is already initialized, the initialize two-factor auth controller returns BadRequest.")]

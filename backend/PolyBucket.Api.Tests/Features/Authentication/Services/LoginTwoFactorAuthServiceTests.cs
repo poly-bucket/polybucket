@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using PolyBucket.Api.Features.Authentication.Login.Domain;
 using PolyBucket.Api.Features.Authentication.Domain;
+using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Tests.Testing;
+using PolyBucket.Database.Entities.Authentication;
 using Shouldly;
 using Xunit;
 
@@ -20,7 +22,10 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
         public LoginTwoFactorAuthServiceTests()
         {
             _logger = new LoggerFactory().CreateLogger<LoginTwoFactorAuthService>();
-            _service = new LoginTwoFactorAuthService(_logger);
+            _service = new LoginTwoFactorAuthService(
+                _logger,
+                TwoFactorAuthCryptoTestSupport.CreateSecretProtector(),
+                TwoFactorAuthCryptoTestSupport.CreateBackupCodeService());
         }
 
         [Fact(DisplayName = "When validating a token with a null two-factor auth, the login two-factor auth service returns false.")]
@@ -140,7 +145,10 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             {
                 builder.AddProvider(capture).SetMinimumLevel(LogLevel.Information);
             });
-            var service = new LoginTwoFactorAuthService(loggerFactory.CreateLogger<LoginTwoFactorAuthService>());
+            var service = new LoginTwoFactorAuthService(
+                loggerFactory.CreateLogger<LoginTwoFactorAuthService>(),
+                TwoFactorAuthCryptoTestSupport.CreateSecretProtector(),
+                TwoFactorAuthCryptoTestSupport.CreateBackupCodeService());
             var userId = Guid.NewGuid();
             var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
             {
@@ -173,7 +181,10 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             {
                 builder.AddProvider(capture).SetMinimumLevel(LogLevel.Information);
             });
-            var service = new LoginTwoFactorAuthService(loggerFactory.CreateLogger<LoginTwoFactorAuthService>());
+            var service = new LoginTwoFactorAuthService(
+                loggerFactory.CreateLogger<LoginTwoFactorAuthService>(),
+                TwoFactorAuthCryptoTestSupport.CreateSecretProtector(),
+                TwoFactorAuthCryptoTestSupport.CreateBackupCodeService());
             var userId = Guid.NewGuid();
             var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
             {
@@ -228,7 +239,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, "12345678");
 
             // Assert
-            result.ShouldBeFalse();
+            result.IsValid.ShouldBeFalse();
         }
 
         [Fact(DisplayName = "When validating a null backup code, the login two-factor auth service returns false.")]
@@ -248,7 +259,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, null);
 
             // Assert
-            result.ShouldBeFalse();
+            result.IsValid.ShouldBeFalse();
         }
 
         [Fact(DisplayName = "When validating an empty backup code, the login two-factor auth service returns false.")]
@@ -268,7 +279,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, "");
 
             // Assert
-            result.ShouldBeFalse();
+            result.IsValid.ShouldBeFalse();
         }
 
         [Fact(DisplayName = "When validating a backup code that does not exist, the login two-factor auth service returns false.")]
@@ -291,7 +302,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, "87654321");
 
             // Assert
-            result.ShouldBeFalse();
+            result.IsValid.ShouldBeFalse();
         }
 
         [Fact(DisplayName = "When validating a backup code that has already been used, the login two-factor auth service returns false.")]
@@ -314,7 +325,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, "12345678");
 
             // Assert
-            result.ShouldBeFalse();
+            result.IsValid.ShouldBeFalse();
         }
 
         [Fact(DisplayName = "When validating a valid unused backup code, the login two-factor auth service returns true.")]
@@ -329,7 +340,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
                 IsEnabled = true,
                 BackupCodes = new List<BackupCode>
                 {
-                    new BackupCode { Code = "12345678", IsUsed = false }
+                    new BackupCode { Id = Guid.NewGuid(), Code = "12345678", IsUsed = false }
                 }
             };
 
@@ -337,13 +348,15 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, "12345678");
 
             // Assert
-            result.ShouldBeTrue();
+            result.IsValid.ShouldBeTrue();
+            result.BackupCodeId.ShouldNotBeNull();
         }
 
-        [Fact(DisplayName = "When validating a backup code that differs only in casing, the login two-factor auth service returns true.")]
-        public async Task ValidateBackupCodeAsync_WithCaseInsensitiveMatch_ShouldReturnTrue()
+        [Fact(DisplayName = "When validating a backup code with dash formatting, the login two-factor auth service returns true.")]
+        public async Task ValidateBackupCodeAsync_WithDashFormatting_ShouldReturnTrue()
         {
             // Arrange
+            var backupId = Guid.NewGuid();
             var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
             {
                 Id = Guid.NewGuid(),
@@ -352,15 +365,16 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
                 IsEnabled = true,
                 BackupCodes = new List<BackupCode>
                 {
-                    new BackupCode { Code = "AbCdEfGh", IsUsed = false }
+                    new BackupCode { Id = backupId, Code = "12345678", IsUsed = false }
                 }
             };
 
             // Act
-            var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, "abcdefgh");
+            var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, "1234-5678");
 
             // Assert
-            result.ShouldBeTrue();
+            result.IsValid.ShouldBeTrue();
+            result.BackupCodeId.ShouldBe(backupId);
         }
 
         [Fact(DisplayName = "When validating against multiple backup codes, the login two-factor auth service finds the matching code.")]
@@ -388,10 +402,10 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             var result4 = await _service.ValidateBackupCodeAsync(twoFactorAuth, "44444444");
 
             // Assert
-            result1.ShouldBeTrue();
-            result2.ShouldBeTrue();
-            result3.ShouldBeTrue();
-            result4.ShouldBeFalse();
+            result1.IsValid.ShouldBeTrue();
+            result2.IsValid.ShouldBeTrue();
+            result3.IsValid.ShouldBeTrue();
+            result4.IsValid.ShouldBeFalse();
         }
 
         private string GenerateValidTOTP(string secretKey)
@@ -418,10 +432,17 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
             return (code % 1000000).ToString("D6");
         }
 
-        [Fact(DisplayName = "When the backup code differs only by letter case, validation succeeds and marks the code used.")]
-        public async Task ValidateBackupCodeAsync_DifferentCase_ReturnsTrue()
+        [Fact(DisplayName = "When validating a protected backup code at rest, a matching candidate succeeds.")]
+        public async Task ValidateBackupCodeAsync_ProtectedStorage_ReturnsMatch()
         {
             // Arrange
+            var backupService = TwoFactorAuthCryptoTestSupport.CreateBackupCodeService();
+            var service = new LoginTwoFactorAuthService(
+                _logger,
+                TwoFactorAuthCryptoTestSupport.CreateSecretProtector(),
+                backupService);
+            const string plaintext = "99887766";
+            var backupId = Guid.NewGuid();
             var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
             {
                 UserId = Guid.NewGuid(),
@@ -429,20 +450,20 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
                 SecretKey = "secret",
                 BackupCodes =
                 [
-                    new PolyBucket.Database.Entities.Authentication.BackupCode { Code = "AbCd-12", IsUsed = false }
+                    new BackupCode { Id = backupId, Code = backupService.ProtectForStorage(plaintext), IsUsed = false }
                 ]
             };
 
             // Act
-            var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, "abcd-12");
+            var result = await service.ValidateBackupCodeAsync(twoFactorAuth, plaintext);
 
             // Assert
-            result.ShouldBeTrue();
-            twoFactorAuth.BackupCodes.Single().IsUsed.ShouldBeTrue();
+            result.IsValid.ShouldBeTrue();
+            result.BackupCodeId.ShouldBe(backupId);
         }
 
-        [Fact(DisplayName = "When the backup code contains extra spaces, validation fails.")]
-        public async Task ValidateBackupCodeAsync_ExtraSpaces_ReturnsFalse()
+        [Fact(DisplayName = "When the backup code input is trimmed, validation succeeds.")]
+        public async Task ValidateBackupCodeAsync_TrimmedInput_ReturnsTrue()
         {
             // Arrange
             var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
@@ -452,16 +473,15 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Services
                 SecretKey = "secret",
                 BackupCodes =
                 [
-                    new PolyBucket.Database.Entities.Authentication.BackupCode { Code = "ABCD12", IsUsed = false }
+                    new BackupCode { Id = Guid.NewGuid(), Code = "12345678", IsUsed = false }
                 ]
             };
 
             // Act
-            var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, " ABCD12 ");
+            var result = await _service.ValidateBackupCodeAsync(twoFactorAuth, " 12345678 ");
 
             // Assert
-            result.ShouldBeFalse();
-            twoFactorAuth.BackupCodes.Single().IsUsed.ShouldBeFalse();
+            result.IsValid.ShouldBeTrue();
         }
 
         private byte[] ConvertFromBase32(string input)

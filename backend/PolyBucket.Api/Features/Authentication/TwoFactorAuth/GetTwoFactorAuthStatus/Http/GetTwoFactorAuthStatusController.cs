@@ -26,6 +26,12 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.GetTwoFactorAuthS
             _logger = logger;
         }
 
+        /// <summary>
+        /// Returns whether two-factor authentication is initialized or enabled for the signed-in user.
+        /// </summary>
+        /// <remarks>Includes a count of remaining unused login backup codes when enabled.</remarks>
+        /// <response code="200">Status returned.</response>
+        /// <response code="401">The user is not signed in.</response>
         [HttpGet("status")]
         [ProducesResponseType(200, Type = typeof(GetTwoFactorAuthStatusResponse))]
         [ProducesResponseType(401)]

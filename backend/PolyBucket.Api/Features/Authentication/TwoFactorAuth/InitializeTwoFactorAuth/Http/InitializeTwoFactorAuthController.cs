@@ -26,6 +26,13 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.InitializeTwoFact
             _logger = logger;
         }
 
+        /// <summary>
+        /// Starts two-factor setup for the signed-in user and returns a one-time secret and QR URL.
+        /// </summary>
+        /// <remarks>The TOTP secret is stored in protected form; the response includes the plaintext secret only for authenticator enrollment.</remarks>
+        /// <response code="200">Setup started; scan the QR code or enter the secret in an authenticator app.</response>
+        /// <response code="400">Two-factor authentication is already enabled.</response>
+        /// <response code="401">The user is not signed in.</response>
         [HttpPost("initialize")]
         [ProducesResponseType(200, Type = typeof(InitializeTwoFactorAuthResponse))]
         [ProducesResponseType(400)]

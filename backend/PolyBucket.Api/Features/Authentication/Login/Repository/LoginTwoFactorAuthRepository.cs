@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Features.Authentication.Domain;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using TwoFactorAuthDomain = PolyBucket.Database.Entities.Authentication;
 
@@ -12,6 +13,7 @@ namespace PolyBucket.Api.Features.Authentication.Login.Repository
     {
         Task<TwoFactorAuthDomain.TwoFactorAuth?> GetByUserIdAsync(Guid userId);
         Task<TwoFactorAuthDomain.TwoFactorAuth> UpdateAsync(TwoFactorAuthDomain.TwoFactorAuth twoFactorAuth);
+        Task<bool> ConsumeBackupCodeAsync(Guid backupCodeId, CancellationToken cancellationToken = default);
     }
 
     public class LoginTwoFactorAuthRepository : ILoginTwoFactorAuthRepository
@@ -67,6 +69,26 @@ namespace PolyBucket.Api.Features.Authentication.Login.Repository
             await _context.SaveChangesAsync();
             _logger.LogInformation("LoginTwoFactorAuthRepository.UpdateAsync: Successfully updated 2FA for user {UserId}", twoFactorAuth.UserId);
             return existingEntity;
+        }
+
+        public async Task<bool> ConsumeBackupCodeAsync(Guid backupCodeId, CancellationToken cancellationToken = default)
+        {
+            var utcNow = DateTime.UtcNow;
+            var updated = await _context.BackupCodes
+                .Where(bc => bc.Id == backupCodeId && !bc.IsUsed)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(bc => bc.IsUsed, true)
+                        .SetProperty(bc => bc.UsedAt, utcNow)
+                        .SetProperty(bc => bc.UpdatedAt, utcNow),
+                    cancellationToken);
+
+            var consumed = updated == 1;
+            _logger.LogInformation(
+                "LoginTwoFactorAuthRepository.ConsumeBackupCodeAsync: Backup code {BackupCodeId} consumed={Consumed}",
+                backupCodeId,
+                consumed);
+            return consumed;
         }
     }
 } 

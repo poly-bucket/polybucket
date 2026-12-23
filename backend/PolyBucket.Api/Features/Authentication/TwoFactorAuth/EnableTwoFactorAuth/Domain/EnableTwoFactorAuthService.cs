@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PolyBucket.Api.Features.Authentication.Domain;
+using PolyBucket.Api.Features.Authentication.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,14 +22,21 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.EnableTwoFactorAu
     public class EnableTwoFactorAuthService : IEnableTwoFactorAuthService
     {
         private readonly ILogger<EnableTwoFactorAuthService> _logger;
+        private readonly ITwoFactorSecretProtector _secretProtector;
+        private readonly ITwoFactorBackupCodeService _backupCodeService;
         private readonly TwoFactorAuthSettings _settings;
         private readonly ConcurrentDictionary<Guid, List<DateTime>> _tokenAttempts = new ConcurrentDictionary<Guid, List<DateTime>>();
         private const int MaxAttemptsPerMinute = 5;
-        private const int ClockSkewToleranceSeconds = 15; // SECURITY FIX: Reduced from 30s to 15s
+        private const int ClockSkewToleranceSeconds = 15;
 
-        public EnableTwoFactorAuthService(ILogger<EnableTwoFactorAuthService> logger)
+        public EnableTwoFactorAuthService(
+            ILogger<EnableTwoFactorAuthService> logger,
+            ITwoFactorSecretProtector secretProtector,
+            ITwoFactorBackupCodeService backupCodeService)
         {
             _logger = logger;
+            _secretProtector = secretProtector;
+            _backupCodeService = backupCodeService;
             _settings = new TwoFactorAuthSettings();
         }
 
@@ -53,36 +61,27 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.EnableTwoFactorAu
         public Task<IEnumerable<string>> GenerateBackupCodesAsync(TwoFactorAuthDomain.TwoFactorAuth twoFactorAuth)
         {
             _logger.LogInformation("EnableTwoFactorAuthService.GenerateBackupCodesAsync: Generating backup codes for user {UserId}", twoFactorAuth.UserId);
-            var backupCodes = new List<string>();
-            
-            for (int i = 0; i < _settings.BackupCodeCount; i++)
+            var backupCodes = _backupCodeService.GenerateUniqueCodes(_settings.BackupCodeCount);
+            var utcNow = DateTime.UtcNow;
+
+            foreach (var code in backupCodes)
             {
-                var code = GenerateBackupCode();
-                
-                // SECURITY FIX: Ensure backup code uniqueness
-                while (backupCodes.Contains(code))
-                {
-                    code = GenerateBackupCode();
-                }
-                
-                backupCodes.Add(code);
-                
                 var backupCodeEntity = new TwoFactorAuthDomain.BackupCode
                 {
                     Id = Guid.NewGuid(),
                     TwoFactorAuthId = twoFactorAuth.Id,
-                    Code = code,
+                    Code = _backupCodeService.ProtectForStorage(code),
                     IsUsed = false,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = utcNow,
                     CreatedById = twoFactorAuth.UserId,
-                    UpdatedAt = DateTime.UtcNow,
+                    UpdatedAt = utcNow,
                     UpdatedById = twoFactorAuth.UserId,
                     Version = 1
                 };
-                
+
                 twoFactorAuth.BackupCodes.Add(backupCodeEntity);
             }
-            
+
             _logger.LogInformation("EnableTwoFactorAuthService.GenerateBackupCodesAsync: Generated {Count} backup codes for user {UserId}", backupCodes.Count, twoFactorAuth.UserId);
             return Task.FromResult<IEnumerable<string>>(backupCodes);
         }
@@ -125,7 +124,8 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.EnableTwoFactorAu
                 GetTimeStep(currentTime.AddSeconds(ClockSkewToleranceSeconds), timeStep)
             };
 
-            var expectedTokens = timeSteps.Select(step => GenerateTOTP(twoFactorAuth.SecretKey, step)).ToList();
+            var secretKey = _secretProtector.UnprotectSecret(twoFactorAuth.SecretKey);
+            var expectedTokens = timeSteps.Select(step => GenerateTOTP(secretKey, step)).ToList();
             
             var isValid = expectedTokens.Contains(token);
             
@@ -162,17 +162,6 @@ namespace PolyBucket.Api.Features.Authentication.TwoFactorAuth.EnableTwoFactorAu
             // Add current attempt
             attempts.Add(now);
             return true;
-        }
-
-        private string GenerateBackupCode()
-        {
-            var randomBytes = new byte[4];
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(randomBytes);
-            }
-            var code = BitConverter.ToUInt32(randomBytes, 0) % 100000000;
-            return code.ToString("D8");
         }
 
         private long GetTimeStep(DateTime time, int timeStep)

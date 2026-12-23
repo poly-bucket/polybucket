@@ -6,6 +6,7 @@ import {
   exportAccountData,
   deleteAccount,
 } from "@/lib/services/dangerZoneService";
+import { twoFactorAuthService } from "@/services/twoFactorAuthService";
 
 const mockPush = vi.fn();
 const mockLogout = vi.fn();
@@ -142,5 +143,66 @@ describe("DangerZoneSettingsPage", () => {
       | { password?: string }
       | undefined;
     expect(payload?.password).toBe("secretpass");
+  });
+
+  it("submits delete account with a two-factor token when 2FA is enabled", async () => {
+    // Arrange
+    vi.mocked(twoFactorAuthService.getStatus).mockResolvedValue({
+      isEnabled: true,
+      isInitialized: true,
+      remainingBackupCodes: 2,
+    });
+    const user = userEvent.setup();
+    render(<DangerZoneSettingsPage />, {
+      mockAuth: { user: mockUser, logout: mockLogout },
+    });
+    await user.click(screen.getByRole("button", { name: /delete my account/i }));
+    await screen.findByRole("heading", { name: /delete account/i });
+    await user.type(screen.getByLabelText(/confirm username/i), "myuser");
+    await user.type(screen.getByLabelText(/current password/i), "secretpass");
+    await user.type(screen.getByLabelText(/authenticator code/i), "123456");
+
+    // Act
+    await user.click(screen.getByRole("button", { name: /delete account permanently/i }));
+
+    // Assert
+    await waitFor(() => {
+      expect(deleteAccount).toHaveBeenCalledWith({
+        password: "secretpass",
+        twoFactorToken: "123456",
+        backupCode: undefined,
+      });
+    });
+  });
+
+  it("submits delete account with a backup code when 2FA is enabled", async () => {
+    // Arrange
+    vi.mocked(twoFactorAuthService.getStatus).mockResolvedValue({
+      isEnabled: true,
+      isInitialized: true,
+      remainingBackupCodes: 2,
+    });
+    const user = userEvent.setup();
+    render(<DangerZoneSettingsPage />, {
+      mockAuth: { user: mockUser, logout: mockLogout },
+    });
+    await user.click(screen.getByRole("button", { name: /delete my account/i }));
+    await screen.findByRole("heading", { name: /delete account/i });
+    await user.click(screen.getByRole("button", { name: /use a backup code/i }));
+    await user.type(screen.getByLabelText(/confirm username/i), "myuser");
+    await user.type(screen.getByLabelText(/current password/i), "secretpass");
+    await user.type(screen.getByLabelText(/backup code/i), "87654321");
+
+    // Act
+    await user.click(screen.getByRole("button", { name: /delete account permanently/i }));
+
+    // Assert
+    await waitFor(() => {
+      expect(deleteAccount).toHaveBeenCalledWith({
+        password: "secretpass",
+        twoFactorToken: undefined,
+        backupCode: "87654321",
+      });
+    });
   });
 });

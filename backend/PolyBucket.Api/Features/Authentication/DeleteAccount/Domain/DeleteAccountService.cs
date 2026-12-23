@@ -67,22 +67,32 @@ public class DeleteAccountService(
             }
 
             var useBackup = !string.IsNullOrWhiteSpace(request.BackupCode);
-            bool valid;
+            var valid = false;
             if (useBackup)
             {
-                valid = await _loginTwoFactorAuthService.ValidateBackupCodeAsync(twoFactorAuth, request.BackupCode!.Trim());
+                var backupValidation = await _loginTwoFactorAuthService.ValidateBackupCodeAsync(
+                    twoFactorAuth,
+                    request.BackupCode!.Trim());
+                if (backupValidation.IsValid && backupValidation.BackupCodeId.HasValue)
+                {
+                    valid = await _loginTwoFactorAuthRepository.ConsumeBackupCodeAsync(
+                        backupValidation.BackupCodeId.Value,
+                        cancellationToken);
+                }
             }
             else
             {
                 valid = await _loginTwoFactorAuthService.ValidateTokenAsync(twoFactorAuth, request.TwoFactorToken!.Trim());
+                if (valid)
+                {
+                    await _repository.SaveChangesAsync(cancellationToken);
+                }
             }
 
             if (!valid)
             {
                 return DeleteAccountResult.Fail("Invalid two-factor authentication code");
             }
-
-            await _repository.SaveChangesAsync(cancellationToken);
         }
 
         var adminRole = UserRoleMembership.RolesOf(user).FirstOrDefault(UserRoleMembership.IsAdminRole);

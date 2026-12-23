@@ -195,8 +195,13 @@ public class DeleteAccountControllerTests : IDisposable
             ]
         };
         _loginTwoFactorAuthRepository.Setup(r => r.GetByUserIdAsync(_userId)).ReturnsAsync(twoFactor);
+        var backupCodeId = Guid.NewGuid();
+        twoFactor.BackupCodes.Single().Id = backupCodeId;
         _loginTwoFactorAuthService
             .Setup(s => s.ValidateBackupCodeAsync(twoFactor, "BACKUP"))
+            .ReturnsAsync(new LoginTwoFactorBackupCodeValidation(true, backupCodeId));
+        _loginTwoFactorAuthRepository
+            .Setup(r => r.ConsumeBackupCodeAsync(backupCodeId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         // Act

@@ -10,6 +10,7 @@ using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Features.Authentication.Domain;
 using PolyBucket.Api.Features.Authentication.TwoFactorAuth.EnableTwoFactorAuth.Domain;
 using PolyBucket.Api.Features.Authentication.TwoFactorAuth.EnableTwoFactorAuth.Repository;
+using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Tests;
 using Shouldly;
 using Xunit;
@@ -82,6 +83,11 @@ namespace PolyBucket.Api.Tests.Features.Authentication.TwoFactorAuth
             var backupCodes = await _context.BackupCodes.Where(bc => bc.TwoFactorAuthId == twoFactorAuth.Id).ToListAsync();
             backupCodes.Count.ShouldBe(10);
             backupCodes.All(bc => !bc.IsUsed).ShouldBeTrue();
+            backupCodes.All(bc => bc.Code.StartsWith(TwoFactorBackupCodeProtector.Prefix, StringComparison.Ordinal)).ShouldBeTrue();
+            foreach (var plaintext in result.BackupCodes!)
+            {
+                backupCodes.ShouldNotContain(bc => bc.Code == plaintext);
+            }
         }
 
         [Fact(DisplayName = "When enabling two-factor auth successfully, the application logs do not contain the TOTP or returned backup codes.")]

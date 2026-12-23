@@ -151,6 +151,9 @@ public static class FeatureServiceCollectionExtensions
         services.AddScoped<Features.Authentication.Services.IUserRegistrationGate, Features.Authentication.Services.UserRegistrationGate>();
         services.AddScoped<Features.Authentication.Services.IPasswordPolicyService, Features.Authentication.Services.PasswordPolicyService>();
 
+        services.AddSingleton<Features.Authentication.Services.ITwoFactorSecretProtector, Features.Authentication.Services.TwoFactorSecretProtector>();
+        services.AddSingleton<Features.Authentication.Services.ITwoFactorBackupCodeProtector, Features.Authentication.Services.TwoFactorBackupCodeProtector>();
+        services.AddSingleton<Features.Authentication.Services.ITwoFactorBackupCodeService, Features.Authentication.Services.TwoFactorBackupCodeService>();
         services.AddSingleton<Features.Authentication.Services.IRecoveryCodeProtector, Features.Authentication.Services.RecoveryCodeProtector>();
         services.AddScoped<Features.Authentication.Services.IRecoveryCodeService, Features.Authentication.Services.RecoveryCodeService>();
         services.AddScoped<Features.Authentication.Services.IRecoveryCodeRepository, Features.Authentication.Services.RecoveryCodeRepository>();

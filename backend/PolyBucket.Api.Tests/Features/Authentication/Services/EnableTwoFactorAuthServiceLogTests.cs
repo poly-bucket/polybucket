@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using PolyBucket.Api.Features.Authentication.TwoFactorAuth.EnableTwoFactorAuth.Domain;
+using PolyBucket.Api.Tests.Features.Authentication;
 using PolyBucket.Api.Tests.Testing;
 using Shouldly;
 using Xunit;
@@ -19,7 +20,10 @@ public class EnableTwoFactorAuthServiceLogTests
         {
             builder.AddProvider(capture).SetMinimumLevel(LogLevel.Information);
         });
-        var service = new EnableTwoFactorAuthService(loggerFactory.CreateLogger<EnableTwoFactorAuthService>());
+        var service = new EnableTwoFactorAuthService(
+            loggerFactory.CreateLogger<EnableTwoFactorAuthService>(),
+            TwoFactorAuthCryptoTestSupport.CreateSecretProtector(),
+            TwoFactorAuthCryptoTestSupport.CreateBackupCodeService());
         var userId = Guid.NewGuid();
         var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
         {
@@ -52,7 +56,10 @@ public class EnableTwoFactorAuthServiceLogTests
         {
             builder.AddProvider(capture).SetMinimumLevel(LogLevel.Information);
         });
-        var service = new EnableTwoFactorAuthService(loggerFactory.CreateLogger<EnableTwoFactorAuthService>());
+        var service = new EnableTwoFactorAuthService(
+            loggerFactory.CreateLogger<EnableTwoFactorAuthService>(),
+            TwoFactorAuthCryptoTestSupport.CreateSecretProtector(),
+            TwoFactorAuthCryptoTestSupport.CreateBackupCodeService());
         var userId = Guid.NewGuid();
         var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
         {

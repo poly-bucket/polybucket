@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PolyBucket.Api.Features.Authentication.Domain;
+using PolyBucket.Api.Features.Authentication.Services;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -11,17 +12,24 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
     public interface ILoginTwoFactorAuthService
     {
         Task<bool> ValidateTokenAsync(TwoFactorAuthDomain.TwoFactorAuth? twoFactorAuth, string token);
-        Task<bool> ValidateBackupCodeAsync(TwoFactorAuthDomain.TwoFactorAuth? twoFactorAuth, string backupCode);
+        Task<LoginTwoFactorBackupCodeValidation> ValidateBackupCodeAsync(TwoFactorAuthDomain.TwoFactorAuth? twoFactorAuth, string backupCode);
     }
 
     public class LoginTwoFactorAuthService : ILoginTwoFactorAuthService
     {
         private readonly ILogger<LoginTwoFactorAuthService> _logger;
+        private readonly ITwoFactorSecretProtector _secretProtector;
+        private readonly ITwoFactorBackupCodeService _backupCodeService;
         private readonly TwoFactorAuthSettings _settings;
 
-        public LoginTwoFactorAuthService(ILogger<LoginTwoFactorAuthService> logger)
+        public LoginTwoFactorAuthService(
+            ILogger<LoginTwoFactorAuthService> logger,
+            ITwoFactorSecretProtector secretProtector,
+            ITwoFactorBackupCodeService backupCodeService)
         {
             _logger = logger;
+            _secretProtector = secretProtector;
+            _backupCodeService = backupCodeService;
             _settings = new TwoFactorAuthSettings();
         }
 
@@ -48,8 +56,7 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
 
             var currentTime = DateTime.UtcNow;
             var timeStep = _settings.TokenExpirySeconds;
-            
-            // Check current time step and adjacent time steps for clock skew tolerance
+
             var timeSteps = new[]
             {
                 GetTimeStep(currentTime, timeStep),
@@ -57,16 +64,22 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
                 GetTimeStep(currentTime.AddSeconds(timeStep), timeStep)
             };
 
-            var expectedTokens = timeSteps.Select(step => GenerateTOTP(twoFactorAuth.SecretKey, step)).ToList();
-            
+            var secretKey = _secretProtector.UnprotectSecret(twoFactorAuth.SecretKey);
+            var expectedTokens = timeSteps.Select(step => GenerateTOTP(secretKey, step)).ToList();
+
             var isValid = expectedTokens.Contains(token);
-            
-            _logger.LogInformation("Token validation for user {UserId}: IsValid={IsValid}",
-                twoFactorAuth.UserId, isValid);
-            
+
+            _logger.LogInformation("Token validation for user {UserId}: Token={Token}, ExpectedTokens={ExpectedTokens}, IsValid={IsValid}",
+                twoFactorAuth.UserId, token, string.Join(",", expectedTokens), isValid);
+
             if (isValid)
             {
                 twoFactorAuth.LastUsedAt = currentTime;
+                if (!_secretProtector.IsProtected(twoFactorAuth.SecretKey))
+                {
+                    twoFactorAuth.SecretKey = _secretProtector.ProtectSecret(secretKey);
+                }
+
                 _logger.LogInformation("LoginTwoFactorAuthService.ValidateTokenAsync: Valid 2FA token for user {UserId}", twoFactorAuth.UserId);
             }
             else
@@ -77,35 +90,34 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
             return Task.FromResult(isValid);
         }
 
-        public Task<bool> ValidateBackupCodeAsync(TwoFactorAuthDomain.TwoFactorAuth? twoFactorAuth, string backupCode)
+        public Task<LoginTwoFactorBackupCodeValidation> ValidateBackupCodeAsync(TwoFactorAuthDomain.TwoFactorAuth? twoFactorAuth, string backupCode)
         {
             _logger.LogInformation("LoginTwoFactorAuthService.ValidateBackupCodeAsync: Validating backup code for user {UserId}", twoFactorAuth?.UserId);
             if (twoFactorAuth is null)
             {
                 _logger.LogWarning("2FA not found for user");
-                return Task.FromResult(false);
+                return Task.FromResult(new LoginTwoFactorBackupCodeValidation(false, null));
             }
 
             if (string.IsNullOrEmpty(backupCode))
             {
-                _logger.LogWarning("LoginTwoFactorAuthService.ValidateBackupCodeAsync: Invalid backup code for user {UserId}", twoFactorAuth?.UserId);
-                return Task.FromResult(false);
+                _logger.LogWarning("LoginTwoFactorAuthService.ValidateBackupCodeAsync: Invalid backup code for user {UserId}", twoFactorAuth.UserId);
+                return Task.FromResult(new LoginTwoFactorBackupCodeValidation(false, null));
             }
 
-            var backupCodeEntity = twoFactorAuth.BackupCodes
-                .FirstOrDefault(bc => string.Equals(bc.Code, backupCode, StringComparison.OrdinalIgnoreCase) && !bc.IsUsed);
-
-            if (backupCodeEntity == null)
+            foreach (var backupCodeEntity in twoFactorAuth.BackupCodes)
             {
-                _logger.LogWarning("LoginTwoFactorAuthService.ValidateBackupCodeAsync: Invalid or used backup code for user {UserId}", twoFactorAuth.UserId);
-                return Task.FromResult(false);
+                if (!_backupCodeService.TryMatch(backupCodeEntity, backupCode))
+                {
+                    continue;
+                }
+
+                _logger.LogInformation("LoginTwoFactorAuthService.ValidateBackupCodeAsync: Valid backup code match for user {UserId}", twoFactorAuth.UserId);
+                return Task.FromResult(new LoginTwoFactorBackupCodeValidation(true, backupCodeEntity.Id));
             }
 
-            backupCodeEntity.IsUsed = true;
-            backupCodeEntity.UsedAt = DateTime.UtcNow;
-            
-            _logger.LogInformation("LoginTwoFactorAuthService.ValidateBackupCodeAsync: Valid backup code used for user {UserId}", twoFactorAuth.UserId);
-            return Task.FromResult(true);
+            _logger.LogWarning("LoginTwoFactorAuthService.ValidateBackupCodeAsync: Invalid or used backup code for user {UserId}", twoFactorAuth.UserId);
+            return Task.FromResult(new LoginTwoFactorBackupCodeValidation(false, null));
         }
 
         private long GetTimeStep(DateTime time, int timeStep)
@@ -160,4 +172,4 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
             return result.ToArray();
         }
     }
-} 
+}

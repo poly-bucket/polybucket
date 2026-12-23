@@ -19,6 +19,7 @@ using PolyBucket.Api.Features.Authentication.TwoFactorAuth.InitializeTwoFactorAu
 using PolyBucket.Api.Features.Authentication.TwoFactorAuth.RegenerateBackupCodes.Domain;
 using PolyBucket.Api.Features.Authentication.TwoFactorAuth.RegenerateBackupCodes.Http;
 using PolyBucket.Api.Features.Authentication.TwoFactorAuth.RegenerateBackupCodes.Repository;
+using PolyBucket.Api.Tests.Features.Authentication;
 using PolyBucket.Api.Tests.Testing;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Database.Persistence;
@@ -163,6 +164,7 @@ public class InitializeTwoFactorAuthControllerTests : IDisposable
             _repository.Object,
             _users.Object,
             _context,
+            TwoFactorAuthCryptoTestSupport.CreateSecretProtector(),
             NullLogger<InitializeTwoFactorAuthCommandHandler>.Instance);
         return new InitializeTwoFactorAuthController(handler, NullLogger<InitializeTwoFactorAuthController>.Instance).WithUser(userId);
     }

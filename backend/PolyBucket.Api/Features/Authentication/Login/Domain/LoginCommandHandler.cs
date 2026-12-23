@@ -135,17 +135,26 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
                     };
                 }
 
-                // Validate 2FA token or backup code
-                bool isValidTwoFactor = false;
+                var isValidTwoFactor = false;
                 if (twoFactorAuth is not null)
                 {
                     if (!string.IsNullOrEmpty(command.TwoFactorToken))
                     {
                         isValidTwoFactor = await _loginTwoFactorAuthService.ValidateTokenAsync(twoFactorAuth, command.TwoFactorToken);
+                        if (isValidTwoFactor)
+                        {
+                            await _context.SaveChangesAsync(cancellationToken);
+                        }
                     }
                     else if (!string.IsNullOrEmpty(command.BackupCode))
                     {
-                        isValidTwoFactor = await _loginTwoFactorAuthService.ValidateBackupCodeAsync(twoFactorAuth, command.BackupCode);
+                        var backupValidation = await _loginTwoFactorAuthService.ValidateBackupCodeAsync(twoFactorAuth, command.BackupCode);
+                        if (backupValidation.IsValid && backupValidation.BackupCodeId.HasValue)
+                        {
+                            isValidTwoFactor = await _loginTwoFactorAuthRepository.ConsumeBackupCodeAsync(
+                                backupValidation.BackupCodeId.Value,
+                                cancellationToken);
+                        }
                     }
                 }
 
@@ -155,8 +164,6 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
                     await LogLoginAttempt(loginIdentifier, false, user.Id, command);
                     throw new UnauthorizedAccessException("Invalid two-factor authentication code");
                 }
-
-                await _context.SaveChangesAsync(cancellationToken);
             }
 
             // Log successful login attempt (both application log and database record)
