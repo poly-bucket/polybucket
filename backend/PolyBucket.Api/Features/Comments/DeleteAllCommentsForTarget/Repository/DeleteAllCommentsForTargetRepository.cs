@@ -16,5 +16,5 @@ public interface IDeleteAllCommentsForTargetRepository
 public class DeleteAllCommentsForTargetRepository(IEnhancedCommentsPlugin plugin) : IDeleteAllCommentsForTargetRepository
 {
     public Task<bool> DeleteAllCommentsForTargetAsync(CommentTarget target, Guid deletedByUserId, CancellationToken cancellationToken = default) =>
-        plugin.DeleteAllCommentsForTargetAsync(target, deletedByUserId);
+        plugin.DeleteAllCommentsForTargetAsync(target, deletedByUserId, cancellationToken);
 }

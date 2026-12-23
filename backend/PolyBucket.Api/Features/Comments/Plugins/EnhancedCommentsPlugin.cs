@@ -11,6 +11,7 @@ using PolyBucket.Api.Features.Notifications.Domain;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PolyBucket.Api.Features.Comments.Plugins
@@ -482,85 +483,106 @@ namespace PolyBucket.Api.Features.Comments.Plugins
             }
         }
 
-        public async Task<bool> DeleteAllCommentsForTargetAsync(CommentTarget target, Guid deletedByUserId)
+        public async Task<bool> DeleteAllCommentsForTargetAsync(CommentTarget target, Guid deletedByUserId, CancellationToken cancellationToken = default)
         {
-            var comments = await _context.EnhancedComments
+            await _context.EnhancedComments
                 .Where(c => c.TargetId == target.TargetId && c.TargetType == target.TargetType)
-                .ToListAsync();
-
-            _context.EnhancedComments.RemoveRange(comments);
-            await _context.SaveChangesAsync();
+                .ExecuteDeleteAsync(cancellationToken);
             return true;
         }
 
-        public async Task<bool> ModerateAllCommentsForUserAsync(Guid userId, Guid moderatorId, string reason)
+        public async Task<bool> ModerateAllCommentsForUserAsync(Guid userId, Guid moderatorId, string reason, CancellationToken cancellationToken = default)
         {
-            var comments = await _context.EnhancedComments
+            var moderatedAt = DateTime.UtcNow;
+            await _context.EnhancedComments
                 .Where(c => c.AuthorId == userId && !c.IsModerated)
-                .ToListAsync();
-
-            foreach (var comment in comments)
-            {
-                comment.MarkAsModerated(moderatorId, reason);
-            }
-
-            await _context.SaveChangesAsync();
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(c => c.IsModerated, true)
+                    .SetProperty(c => c.IsHidden, true)
+                    .SetProperty(c => c.ModerationReason, reason)
+                    .SetProperty(c => c.ModeratedByUserId, moderatorId)
+                    .SetProperty(c => c.ModeratedAt, moderatedAt),
+                    cancellationToken);
             return true;
         }
 
-        public async Task<CommentStatistics> GetCommentStatisticsAsync(CommentTarget target)
+        public async Task<CommentStatistics> GetCommentStatisticsAsync(CommentTarget target, CancellationToken cancellationToken = default)
         {
-            var comments = await _context.EnhancedComments
+            var query = _context.EnhancedComments
                 .AsNoTracking()
-                .Include(c => c.Author)
-                .Where(c => c.TargetId == target.TargetId && c.TargetType == target.TargetType)
-                .ToListAsync();
+                .Where(c => c.TargetId == target.TargetId && c.TargetType == target.TargetType);
 
-            var stats = new CommentStatistics
+            var totalComments = await query.CountAsync(c => c.ParentCommentId == null, cancellationToken);
+            var totalReplies = await query.CountAsync(c => c.ParentCommentId != null, cancellationToken);
+            var totalLikes = await query.SumAsync(c => (int?)c.Likes, cancellationToken) ?? 0;
+            var totalDislikes = await query.SumAsync(c => (int?)c.Dislikes, cancellationToken) ?? 0;
+            var moderatedComments = await query.CountAsync(c => c.IsModerated, cancellationToken);
+            var lastCommentAt = await query.MaxAsync(c => (DateTime?)c.CreatedAt, cancellationToken);
+
+            var topCommenterRows = await query
+                .Where(c => !c.IsHidden)
+                .GroupBy(c => c.AuthorId)
+                .Select(g => new
+                {
+                    AuthorId = g.Key,
+                    CommentCount = g.Count(),
+                    TotalLikes = g.Sum(c => c.Likes)
+                })
+                .OrderByDescending(x => x.CommentCount)
+                .Take(5)
+                .ToListAsync(cancellationToken);
+
+            var authorIds = topCommenterRows.Select(x => x.AuthorId).ToList();
+            var usernamesById = authorIds.Count == 0
+                ? new Dictionary<Guid, string>()
+                : await _context.Users.AsNoTracking()
+                    .Where(u => authorIds.Contains(u.Id))
+                    .ToDictionaryAsync(u => u.Id, u => u.Username ?? "Unknown", cancellationToken);
+
+            var topCommenters = topCommenterRows
+                .Select(row => new TopCommenter
+                {
+                    UserId = row.AuthorId,
+                    Username = usernamesById.TryGetValue(row.AuthorId, out var name) ? name : "Unknown",
+                    CommentCount = row.CommentCount,
+                    TotalLikes = row.TotalLikes
+                })
+                .ToList();
+
+            return new CommentStatistics
             {
-                TotalComments = comments.Count(c => !c.ParentCommentId.HasValue),
-                TotalReplies = comments.Count(c => c.ParentCommentId.HasValue),
-                TotalLikes = comments.Sum(c => c.Likes),
-                TotalDislikes = comments.Sum(c => c.Dislikes),
-                ModeratedComments = comments.Count(c => c.IsModerated),
-                LastCommentAt = comments.OrderByDescending(c => c.CreatedAt).FirstOrDefault()?.CreatedAt,
-                TopCommenters = comments
-                    .Where(c => !c.IsHidden)
-                    .GroupBy(c => new { c.AuthorId, c.Author.Username })
-                    .Select(g => new TopCommenter
-                    {
-                        UserId = g.Key.AuthorId,
-                        Username = g.Key.Username ?? "Unknown",
-                        CommentCount = g.Count(),
-                        TotalLikes = g.Sum(c => c.Likes)
-                    })
-                    .OrderByDescending(t => t.CommentCount)
-                    .Take(5)
-                    .ToList()
+                TotalComments = totalComments,
+                TotalReplies = totalReplies,
+                TotalLikes = totalLikes,
+                TotalDislikes = totalDislikes,
+                ModeratedComments = moderatedComments,
+                LastCommentAt = lastCommentAt,
+                TopCommenters = topCommenters
             };
-
-            return stats;
         }
 
-        public async Task<UserCommentStatistics> GetUserCommentStatisticsAsync(Guid userId)
+        public async Task<UserCommentStatistics> GetUserCommentStatisticsAsync(Guid userId, CancellationToken cancellationToken = default)
         {
-            var comments = await _context.EnhancedComments
+            var query = _context.EnhancedComments
                 .AsNoTracking()
-                .Where(c => c.AuthorId == userId)
-                .ToListAsync();
+                .Where(c => c.AuthorId == userId);
 
-            var stats = new UserCommentStatistics
+            var totalComments = await query.CountAsync(cancellationToken);
+            var totalLikes = await query.SumAsync(c => (int?)c.Likes, cancellationToken) ?? 0;
+            var totalDislikes = await query.SumAsync(c => (int?)c.Dislikes, cancellationToken) ?? 0;
+            var moderatedComments = await query.CountAsync(c => c.IsModerated, cancellationToken);
+            var lastCommentAt = await query.MaxAsync(c => (DateTime?)c.CreatedAt, cancellationToken);
+
+            return new UserCommentStatistics
             {
                 UserId = userId,
-                TotalComments = comments.Count,
-                TotalLikes = comments.Sum(c => c.Likes),
-                TotalDislikes = comments.Sum(c => c.Dislikes),
-                ModeratedComments = comments.Count(c => c.IsModerated),
-                LastCommentAt = comments.OrderByDescending(c => c.CreatedAt).FirstOrDefault()?.CreatedAt,
-                AverageLikesPerComment = comments.Count > 0 ? (double)comments.Sum(c => c.Likes) / comments.Count : 0
+                TotalComments = totalComments,
+                TotalLikes = totalLikes,
+                TotalDislikes = totalDislikes,
+                ModeratedComments = moderatedComments,
+                LastCommentAt = lastCommentAt,
+                AverageLikesPerComment = totalComments > 0 ? (double)totalLikes / totalComments : 0
             };
-
-            return stats;
         }
 
         private static string NormalizeContent(string content)

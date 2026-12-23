@@ -16,5 +16,5 @@ public interface IGetCommentStatisticsRepository
 public class GetCommentStatisticsRepository(IEnhancedCommentsPlugin plugin) : IGetCommentStatisticsRepository
 {
     public Task<CommentStatistics> GetCommentStatisticsAsync(CommentTarget target, CancellationToken cancellationToken = default) =>
-        plugin.GetCommentStatisticsAsync(target);
+        plugin.GetCommentStatisticsAsync(target, cancellationToken);
 }

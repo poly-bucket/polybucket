@@ -80,9 +80,12 @@ public abstract class CommentsIntegrationTest : global::PolyBucket.Api.Tests.Bas
         bool hidden = false,
         bool moderated = false,
         DateTime? moderatedAt = null,
-        CommentTargetType targetType = CommentTargetType.Model)
+        CommentTargetType targetType = CommentTargetType.Model,
+        int likes = 0,
+        int dislikes = 0,
+        DateTime? createdAt = null)
     {
-        var now = DateTime.UtcNow;
+        var now = createdAt ?? DateTime.UtcNow;
         var comment = new EnhancedComment
         {
             Id = Guid.NewGuid(),
@@ -91,6 +94,8 @@ public abstract class CommentsIntegrationTest : global::PolyBucket.Api.Tests.Bas
             TargetId = targetId,
             TargetType = targetType,
             ParentCommentId = parentId,
+            Likes = likes,
+            Dislikes = dislikes,
             CreatedAt = now,
             CreatedById = author.Id,
             UpdatedAt = now,
@@ -156,6 +161,28 @@ public abstract class CommentsIntegrationTest : global::PolyBucket.Api.Tests.Bas
         DbContext.ChangeTracker.Clear();
         return await DbContext.EnhancedComments.AsNoTracking().FirstOrDefaultAsync(comment => comment.Id == commentId);
     }
+
+    protected async Task<int> CountCommentReactionsAsync(Guid commentId)
+    {
+        DbContext.ChangeTracker.Clear();
+        return await DbContext.CommentReactions.AsNoTracking().CountAsync(reaction => reaction.CommentId == commentId);
+    }
+
+    protected async Task AddCommentReactionAsync(Guid commentId, Guid userId, CommentReactionType type)
+    {
+        DbContext.CommentReactions.Add(new CommentReaction
+        {
+            Id = Guid.NewGuid(),
+            CommentId = commentId,
+            UserId = userId,
+            Type = type,
+            CreatedAt = DateTime.UtcNow
+        });
+        await DbContext.SaveChangesAsync();
+    }
+
+    protected Task<User> GetUserByEmailAsync(string email) =>
+        DbContext.Users.AsNoTracking().SingleAsync(user => user.Email == email);
 
     protected async Task<int> CountNotificationsAsync(Guid userId, NotificationType type)
     {

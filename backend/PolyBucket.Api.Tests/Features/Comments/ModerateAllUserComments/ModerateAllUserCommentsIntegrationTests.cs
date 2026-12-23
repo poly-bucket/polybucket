@@ -62,6 +62,30 @@ public class ModerateAllUserCommentsIntegrationTests : CommentsIntegrationTest
         (await FindCommentAsync(kept.Id))!.IsHidden.ShouldBeFalse();
     }
 
+    [Fact(DisplayName = "When a moderator hides every comment by a user, new rows record reason and moderator while prior moderation stays unchanged.")]
+    public async Task ModerateAllUserComments_Moderator_SetsReasonAndPreservesPriorModeration()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var seeded = await SeedCommentAsync("moderate-all-detail-owner@test.com", "visible");
+        var already = await AddCommentAsync(seeded.Author, seeded.Model.Id, "already", moderated: true);
+        const string moderatorEmail = "moderate-all-detail-mod@test.com";
+        using var client = await ClientFor(moderatorEmail, "Moderator");
+        var moderator = await GetUserByEmailAsync(moderatorEmail);
+
+        // Act
+        var response = await client.PostAsJsonAsync($"/api/comments/user/{seeded.Author.Id}/moderate-all", new { reason = "spam" });
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var fresh = await FindCommentAsync(seeded.Comment.Id);
+        fresh!.ModerationReason.ShouldBe("spam");
+        fresh.ModeratedByUserId.ShouldBe(moderator.Id);
+        fresh.ModeratedAt.ShouldNotBeNull();
+        var prior = await FindCommentAsync(already.Id);
+        prior!.ModerationReason.ShouldBe("seed");
+    }
+
     [Fact(DisplayName = "When the user does not exist, ModerateAllUserComments returns Ok.")]
     public async Task ModerateAllUserComments_UnknownUser_ReturnsOk()
     {

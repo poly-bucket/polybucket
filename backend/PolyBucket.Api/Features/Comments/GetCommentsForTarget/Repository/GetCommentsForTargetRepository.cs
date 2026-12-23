@@ -24,5 +24,5 @@ public class GetCommentsForTargetRepository(IEnhancedCommentsPlugin plugin) : IG
         plugin.GetCommentCountForTargetAsync(target, includeHidden);
 
     public Task<CommentStatistics> GetCommentStatisticsAsync(CommentTarget target, CancellationToken cancellationToken = default) =>
-        plugin.GetCommentStatisticsAsync(target);
+        plugin.GetCommentStatisticsAsync(target, cancellationToken);
 }

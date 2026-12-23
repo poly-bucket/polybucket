@@ -1,6 +1,7 @@
 using PolyBucket.Api.Common.Plugins;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PolyBucket.Api.Features.Comments.Plugins
@@ -35,12 +36,12 @@ namespace PolyBucket.Api.Features.Comments.Plugins
         Task<bool> ReportCommentAsync(Guid commentId, Guid reporterId, string reason);
         
         // Bulk operations
-        Task<bool> DeleteAllCommentsForTargetAsync(CommentTarget target, Guid deletedByUserId);
-        Task<bool> ModerateAllCommentsForUserAsync(Guid userId, Guid moderatorId, string reason);
+        Task<bool> DeleteAllCommentsForTargetAsync(CommentTarget target, Guid deletedByUserId, CancellationToken cancellationToken = default);
+        Task<bool> ModerateAllCommentsForUserAsync(Guid userId, Guid moderatorId, string reason, CancellationToken cancellationToken = default);
         
         // Statistics
-        Task<CommentStatistics> GetCommentStatisticsAsync(CommentTarget target);
-        Task<UserCommentStatistics> GetUserCommentStatisticsAsync(Guid userId);
+        Task<CommentStatistics> GetCommentStatisticsAsync(CommentTarget target, CancellationToken cancellationToken = default);
+        Task<UserCommentStatistics> GetUserCommentStatisticsAsync(Guid userId, CancellationToken cancellationToken = default);
     }
 
     public class CommentStatistics

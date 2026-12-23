@@ -15,5 +15,5 @@ public interface IModerateAllUserCommentsRepository
 public class ModerateAllUserCommentsRepository(IEnhancedCommentsPlugin plugin) : IModerateAllUserCommentsRepository
 {
     public Task<bool> ModerateAllCommentsForUserAsync(Guid targetUserId, Guid moderatorId, string reason, CancellationToken cancellationToken = default) =>
-        plugin.ModerateAllCommentsForUserAsync(targetUserId, moderatorId, reason);
+        plugin.ModerateAllCommentsForUserAsync(targetUserId, moderatorId, reason, cancellationToken);
 }

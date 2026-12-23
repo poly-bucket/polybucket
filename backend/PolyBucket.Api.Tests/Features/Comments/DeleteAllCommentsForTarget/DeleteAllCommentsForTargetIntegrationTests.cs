@@ -88,6 +88,27 @@ public class DeleteAllCommentsForTargetIntegrationTests : CommentsIntegrationTes
         (await FindCommentAsync(other.Id)).ShouldNotBeNull();
     }
 
+    [Fact(DisplayName = "When an admin deletes comments for a target, replies and reactions are removed.")]
+    public async Task DeleteAll_Admin_RemovesRepliesAndReactions()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var seeded = await SeedCommentAsync("delete-all-cascade@test.com");
+        var reply = await AddCommentAsync(seeded.Author, seeded.Model.Id, "reply", seeded.Comment.Id);
+        var reactor = await CreateTestUser("delete-all-reactor@test.com", Password);
+        await AddCommentReactionAsync(seeded.Comment.Id, reactor.Id, CommentReactionType.Like);
+        using var client = await ClientFor("delete-all-cascade-admin@test.com", "Admin");
+
+        // Act
+        var response = await client.DeleteAsync($"/api/comments/target/model/{seeded.Model.Id}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await FindCommentAsync(seeded.Comment.Id)).ShouldBeNull();
+        (await FindCommentAsync(reply.Id)).ShouldBeNull();
+        (await CountCommentReactionsAsync(seeded.Comment.Id)).ShouldBe(0);
+    }
+
     [Fact(DisplayName = "When an admin deletes comments for a target that has none, the response is Ok.")]
     public async Task DeleteAll_EmptyTarget_ReturnsOk()
     {

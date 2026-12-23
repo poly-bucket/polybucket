@@ -46,6 +46,30 @@ public class GetCommentsForTargetIntegrationTests : CommentsIntegrationTest
         comments[0].GetProperty("replies").GetArrayLength().ShouldBe(1);
     }
 
+    [Fact(DisplayName = "When comments are paged, embedded statistics still cover the full target.")]
+    public async Task GetCommentsForTarget_PagedList_ReturnsFullTargetStatistics()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var seeded = await SeedCommentAsync("list-stats-owner@test.com", "one");
+        await AddCommentAsync(seeded.Author, seeded.Model.Id, "two");
+        await AddCommentAsync(seeded.Author, seeded.Model.Id, "three");
+        await AddCommentAsync(seeded.Author, seeded.Model.Id, "reply", seeded.Comment.Id);
+        using var client = await AuthorizedClient(seeded.Author.Email);
+
+        // Act
+        var response = await client.GetAsync($"/api/comments/target/model/{seeded.Model.Id}?page=1&pageSize=1");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = await ReadBody(response);
+        body.GetProperty("comments").GetArrayLength().ShouldBe(1);
+        body.GetProperty("totalCount").GetInt32().ShouldBe(3);
+        var statistics = body.GetProperty("statistics");
+        statistics.GetProperty("totalComments").GetInt32().ShouldBe(3);
+        statistics.GetProperty("totalReplies").GetInt32().ShouldBe(1);
+    }
+
     [Fact(DisplayName = "When a user asks for hidden comments, hidden comments stay omitted.")]
     public async Task GetCommentsForTarget_IncludeHidden_UserStillOmitsHidden()
     {
