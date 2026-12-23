@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Comments.GetComment.Repository;
 using PolyBucket.Api.Features.Comments.GetCommentsForTarget.Domain;
 using PolyBucket.Api.Features.Comments.Plugins;
@@ -13,22 +14,27 @@ namespace PolyBucket.Api.Features.Comments.GetComment.Domain;
 
 public interface IGetCommentService
 {
-    Task<GetCommentResult> GetAsync(Guid commentId, Guid? currentUserId, bool isAdmin, bool isModerator, CancellationToken cancellationToken = default);
+    Task<GetCommentResult> GetAsync(Guid commentId, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default);
 }
 
 public sealed record GetCommentResult(CommentResponse? Comment, bool NotFound);
 
-public class GetCommentService(IGetCommentRepository repository, ICommentResponseMapper mapper) : IGetCommentService
+public class GetCommentService(
+    IGetCommentRepository repository,
+    ICommentResponseMapper mapper,
+    ICommentPermissionEvaluator permissions) : IGetCommentService
 {
-    public async Task<GetCommentResult> GetAsync(Guid commentId, Guid? currentUserId, bool isAdmin, bool isModerator, CancellationToken cancellationToken = default)
+    public async Task<GetCommentResult> GetAsync(Guid commentId, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
     {
         var comment = await repository.GetCommentByIdAsync(commentId, cancellationToken);
-        if (comment == null || (comment.IsHidden && !isModerator))
+        var canModerate = await permissions.CanModerateCommentsAsync(currentUserId, cancellationToken);
+        if (comment == null || (comment.IsHidden && !canModerate))
         {
             return new GetCommentResult(null, true);
         }
 
-        var mapped = await mapper.MapAsync(new[] { comment }, currentUserId, isAdmin, includeReplies: true, cancellationToken);
+        var canEditAny = await permissions.CanEditAnyCommentAsync(currentUserId, cancellationToken);
+        var mapped = await mapper.MapAsync(new[] { comment }, currentUserId, isAdmin, canEditAny, includeReplies: true, cancellationToken);
         return new GetCommentResult(mapped[0], false);
     }
 }

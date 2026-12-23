@@ -123,18 +123,46 @@ namespace PolyBucket.Api.Tests
                 var userRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "User");
                 var allPermissions = await context.Permissions.ToListAsync();
 
+                var moderatorRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Moderator");
+
                 if (userRole != null)
                 {
-                    var userPermissions = allPermissions
-                        .Where(p => p.Name != PermissionConstants.PLUGIN_MANAGE && p.Name != PermissionConstants.PLUGIN_CONFIGURE)
-                        .Select(p => new RolePermission
+                    var userScopedPermissions = allPermissions.Where(p =>
+                        !p.Name.Contains(".any", StringComparison.OrdinalIgnoreCase)
+                        && !p.Name.StartsWith("admin.", StringComparison.OrdinalIgnoreCase)
+                        && !p.Name.StartsWith("moderation.", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(p.Name, PermissionConstants.MODEL_VIEW_PRIVATE, StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(p.Name, PermissionConstants.PLUGIN_MANAGE, StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(p.Name, PermissionConstants.PLUGIN_CONFIGURE, StringComparison.OrdinalIgnoreCase)).ToList();
+
+                    var userPermissions = userScopedPermissions.Select(p => new RolePermission
                     {
                         RoleId = userRole.Id,
                         PermissionId = p.Id,
                         IsGranted = true,
-                        GrantedByUserId = null // System granted
+                        GrantedByUserId = null
                     }).ToList();
                     await context.RolePermissions.AddRangeAsync(userPermissions);
+                }
+
+                if (moderatorRole != null)
+                {
+                    var moderatorPermissionNames = PermissionConstants.DefaultRoles.USER.Values
+                        .Concat(PermissionConstants.DefaultRoles.MODERATOR.Values)
+                        .SelectMany(names => names)
+                        .Distinct()
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    var moderatorPermissions = allPermissions
+                        .Where(p => moderatorPermissionNames.Contains(p.Name))
+                        .Select(p => new RolePermission
+                        {
+                            RoleId = moderatorRole.Id,
+                            PermissionId = p.Id,
+                            IsGranted = true,
+                            GrantedByUserId = null
+                        }).ToList();
+                    await context.RolePermissions.AddRangeAsync(moderatorPermissions);
                 }
 
                 if (adminRole != null)
@@ -167,6 +195,7 @@ namespace PolyBucket.Api.Tests
 
             var adminRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Admin");
             var userRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "User");
+            var moderatorRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Moderator");
             var allPermissions = await context.Permissions.ToListAsync();
 
             if (userRole != null && allPermissions.Count > 0)
@@ -187,6 +216,26 @@ namespace PolyBucket.Api.Tests
                     GrantedByUserId = null
                 }).ToList();
                 await context.RolePermissions.AddRangeAsync(userPermissions);
+            }
+
+            if (moderatorRole != null && allPermissions.Count > 0)
+            {
+                var moderatorPermissionNames = PermissionConstants.DefaultRoles.USER.Values
+                    .Concat(PermissionConstants.DefaultRoles.MODERATOR.Values)
+                    .SelectMany(names => names)
+                    .Distinct()
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                var moderatorPermissions = allPermissions
+                    .Where(p => moderatorPermissionNames.Contains(p.Name))
+                    .Select(p => new RolePermission
+                    {
+                        RoleId = moderatorRole.Id,
+                        PermissionId = p.Id,
+                        IsGranted = true,
+                        GrantedByUserId = null
+                    }).ToList();
+                await context.RolePermissions.AddRangeAsync(moderatorPermissions);
             }
 
             if (adminRole != null && allPermissions.Count > 0)

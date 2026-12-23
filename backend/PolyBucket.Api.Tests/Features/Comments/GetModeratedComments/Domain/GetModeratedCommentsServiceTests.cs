@@ -18,7 +18,10 @@ public class GetModeratedCommentsServiceTests
     {
         // Arrange
         var repository = new Mock<IGetModeratedCommentsRepository>();
-        var service = new GetModeratedCommentsService(repository.Object, new Mock<PolyBucket.Api.Features.Comments.GetCommentsForTarget.Domain.ICommentResponseMapper>().Object);
+        var service = new GetModeratedCommentsService(
+            repository.Object,
+            new Mock<PolyBucket.Api.Features.Comments.GetCommentsForTarget.Domain.ICommentResponseMapper>().Object,
+            new Mock<PolyBucket.Api.Features.Comments.Domain.ICommentPermissionEvaluator>().Object);
 
         // Act
         var result = await service.GetAsync(page, pageSize, null, false, CancellationToken.None);

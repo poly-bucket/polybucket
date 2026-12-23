@@ -1,10 +1,14 @@
+using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Moq;
+using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Comments.GetCommentsForTarget.Domain;
 using PolyBucket.Api.Features.Comments.Plugins;
 using PolyBucket.Api.Features.Comments.UpdateComment.Domain;
 using PolyBucket.Api.Features.Comments.UpdateComment.Repository;
+using PolyBucket.Database.Entities.Comments;
 using Shouldly;
 using Xunit;
 
@@ -14,16 +18,21 @@ public class UpdateCommentServiceTests
 {
     private readonly Mock<IUpdateCommentRepository> _repository = new();
     private readonly Mock<ICommentResponseMapper> _mapper = new();
+    private readonly Mock<ICommentPermissionEvaluator> _permissions = new();
     private readonly Guid _userId = Guid.NewGuid();
+
+    private UpdateCommentService CreateService() =>
+        new(_repository.Object, _mapper.Object, _permissions.Object);
 
     [Fact(DisplayName = "When the caller cannot edit the comment, the result is forbidden.")]
     public async Task UpdateAsync_Unauthorized_SetsForbidden()
     {
         // Arrange
         var commentId = Guid.NewGuid();
-        _repository.Setup(r => r.UpdateCommentAsync(commentId, _userId, "next", It.IsAny<CancellationToken>()))
+        _permissions.Setup(p => p.CanEditAnyCommentAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _repository.Setup(r => r.UpdateCommentAsync(commentId, _userId, "next", false, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new UnauthorizedAccessException("User cannot edit this comment"));
-        var service = new UpdateCommentService(_repository.Object, _mapper.Object);
+        var service = CreateService();
 
         // Act
         var result = await service.UpdateAsync(commentId, _userId, "next", false, CancellationToken.None);
@@ -39,9 +48,10 @@ public class UpdateCommentServiceTests
     {
         // Arrange
         var commentId = Guid.NewGuid();
-        _repository.Setup(r => r.UpdateCommentAsync(commentId, _userId, "next", It.IsAny<CancellationToken>()))
+        _permissions.Setup(p => p.CanEditAnyCommentAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _repository.Setup(r => r.UpdateCommentAsync(commentId, _userId, "next", false, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("Comment not found"));
-        var service = new UpdateCommentService(_repository.Object, _mapper.Object);
+        var service = CreateService();
 
         // Act
         var result = await service.UpdateAsync(commentId, _userId, "next", false, CancellationToken.None);
@@ -50,5 +60,26 @@ public class UpdateCommentServiceTests
         result.Forbidden.ShouldBeFalse();
         result.ErrorMessage.ShouldBe("Comment not found");
         result.Comment.ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "When the caller has edit-any, the repository receives canEditAny true.")]
+    public async Task UpdateAsync_EditAny_PassesFlagToRepository()
+    {
+        // Arrange
+        var commentId = Guid.NewGuid();
+        var entity = new EnhancedComment { Id = commentId, Content = "next" };
+        _permissions.Setup(p => p.CanEditAnyCommentAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _repository.Setup(r => r.UpdateCommentAsync(commentId, _userId, "next", true, It.IsAny<CancellationToken>())).ReturnsAsync(entity);
+        _mapper.Setup(m => m.MapAsync(It.IsAny<IReadOnlyList<EnhancedComment>>(), _userId, false, true, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<CommentResponse> { new() { Id = commentId, Content = "next" } });
+        var service = CreateService();
+
+        // Act
+        var result = await service.UpdateAsync(commentId, _userId, "next", false, CancellationToken.None);
+
+        // Assert
+        result.Forbidden.ShouldBeFalse();
+        result.Comment.ShouldNotBeNull();
+        result.Comment!.Content.ShouldBe("next");
     }
 }

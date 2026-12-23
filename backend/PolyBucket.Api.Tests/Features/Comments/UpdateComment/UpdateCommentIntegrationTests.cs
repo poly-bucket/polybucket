@@ -59,19 +59,20 @@ public class UpdateCommentIntegrationTests : CommentsIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When an admin is not the author, UpdateComment returns Forbidden.")]
-    public async Task UpdateComment_AdminNotAuthor_ReturnsForbidden()
+    [Fact(DisplayName = "When a moderator has edit-any, UpdateComment updates another user's comment.")]
+    public async Task UpdateComment_ModeratorEditAny_UpdatesOtherAuthor()
     {
         // Arrange
         await ResetStateAsync();
-        var seeded = await SeedCommentAsync("update-owner-admin@test.com");
-        using var client = await ClientFor("update-admin@test.com", "Admin");
+        var seeded = await SeedCommentAsync("update-owner-mod@test.com");
+        using var client = await ClientFor("update-mod-edit@test.com", "Moderator");
 
         // Act
-        var response = await client.PutAsJsonAsync($"/api/comments/{seeded.Comment.Id}", new { content = "nope" });
+        var response = await client.PutAsJsonAsync($"/api/comments/{seeded.Comment.Id}", new { content = "moderator fix" });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await FindCommentAsync(seeded.Comment.Id))!.Content.ShouldBe("moderator fix");
     }
 
     [Fact(DisplayName = "When the author updates a moderated comment, UpdateComment returns Forbidden.")]

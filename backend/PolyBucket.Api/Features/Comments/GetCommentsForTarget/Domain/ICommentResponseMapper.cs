@@ -13,6 +13,7 @@ public interface ICommentResponseMapper
         IReadOnlyList<EnhancedComment> comments,
         Guid? currentUserId,
         bool isAdmin,
+        bool canEditAny,
         bool includeReplies,
         CancellationToken cancellationToken = default);
 }

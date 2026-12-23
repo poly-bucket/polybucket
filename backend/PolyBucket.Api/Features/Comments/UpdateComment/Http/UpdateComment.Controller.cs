@@ -16,7 +16,7 @@ namespace PolyBucket.Api.Features.Comments.UpdateComment.Http;
 public class UpdateCommentController(IUpdateCommentService updateCommentService) : ControllerBase
 {
     /// <summary>
-    /// Edits the content of the caller's own comment.
+    /// Edits a comment when the caller is the author or holds edit-any permission.
     /// </summary>
     /// <param name="commentId">The comment id.</param>
     /// <param name="request">The new content.</param>
@@ -24,7 +24,7 @@ public class UpdateCommentController(IUpdateCommentService updateCommentService)
     /// <response code="200">The updated comment.</response>
     /// <response code="400">The comment could not be updated.</response>
     /// <response code="401">The caller is not signed in.</response>
-    /// <response code="403">The caller does not own the comment, or their email must be verified first.</response>
+    /// <response code="403">The caller cannot edit the comment, or their email must be verified first.</response>
     [HttpPut("{commentId:guid}")]
     [RequireVerifiedEmail]
     [ProducesResponseType(typeof(CommentResponse), StatusCodes.Status200OK)]

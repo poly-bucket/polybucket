@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Comments.GetCommentsForTarget.Repository;
 using PolyBucket.Api.Features.Comments.Plugins;
 using PolyBucket.Database.Entities.Comments;
@@ -12,14 +13,17 @@ namespace PolyBucket.Api.Features.Comments.GetCommentsForTarget.Domain;
 
 public interface IGetCommentsForTargetService
 {
-    Task<GetCommentsForTargetResult> GetAsync(string targetType, Guid targetId, int page, int pageSize, bool includeHidden, bool isModerator, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default);
+    Task<GetCommentsForTargetResult> GetAsync(string targetType, Guid targetId, int page, int pageSize, bool includeHidden, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default);
 }
 
 public sealed record GetCommentsForTargetResult(CommentsPagedResponse? Page, string? ErrorMessage);
 
-public class GetCommentsForTargetService(IGetCommentsForTargetRepository repository, ICommentResponseMapper mapper) : IGetCommentsForTargetService
+public class GetCommentsForTargetService(
+    IGetCommentsForTargetRepository repository,
+    ICommentResponseMapper mapper,
+    ICommentPermissionEvaluator permissions) : IGetCommentsForTargetService
 {
-    public async Task<GetCommentsForTargetResult> GetAsync(string targetType, Guid targetId, int page, int pageSize, bool includeHidden, bool isModerator, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
+    public async Task<GetCommentsForTargetResult> GetAsync(string targetType, Guid targetId, int page, int pageSize, bool includeHidden, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
     {
         if (!CommentTargetParser.TryParse(targetType, targetId, out var target))
         {
@@ -31,11 +35,13 @@ public class GetCommentsForTargetService(IGetCommentsForTargetRepository reposit
             return new GetCommentsForTargetResult(null, $"Page must be at least 1 and page size between 1 and {CommentLimits.MaxPageSize}");
         }
 
-        var showHidden = includeHidden && isModerator;
+        var canModerate = await permissions.CanModerateCommentsAsync(currentUserId, cancellationToken);
+        var showHidden = includeHidden && canModerate;
         var comments = (await repository.GetCommentsForTargetAsync(target, showHidden, page, pageSize, cancellationToken)).ToList();
         var totalCount = await repository.GetCommentCountForTargetAsync(target, showHidden, cancellationToken);
         var statistics = await repository.GetCommentStatisticsAsync(target, cancellationToken);
-        var mapped = await mapper.MapAsync(comments, currentUserId, isAdmin, includeReplies: true, cancellationToken);
+        var canEditAny = await permissions.CanEditAnyCommentAsync(currentUserId, cancellationToken);
+        var mapped = await mapper.MapAsync(comments, currentUserId, isAdmin, canEditAny, includeReplies: true, cancellationToken);
 
         return new GetCommentsForTargetResult(new CommentsPagedResponse
         {

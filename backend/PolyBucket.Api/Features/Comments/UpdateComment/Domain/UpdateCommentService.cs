@@ -1,9 +1,8 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Comments.GetCommentsForTarget.Domain;
 using PolyBucket.Api.Features.Comments.Plugins;
 using PolyBucket.Api.Features.Comments.UpdateComment.Repository;
@@ -17,14 +16,18 @@ public interface IUpdateCommentService
 
 public sealed record UpdateCommentResult(CommentResponse? Comment, string? ErrorMessage, bool Forbidden);
 
-public class UpdateCommentService(IUpdateCommentRepository repository, ICommentResponseMapper mapper) : IUpdateCommentService
+public class UpdateCommentService(
+    IUpdateCommentRepository repository,
+    ICommentResponseMapper mapper,
+    ICommentPermissionEvaluator permissions) : IUpdateCommentService
 {
     public async Task<UpdateCommentResult> UpdateAsync(Guid commentId, Guid userId, string content, bool isAdmin, CancellationToken cancellationToken = default)
     {
         try
         {
-            var comment = await repository.UpdateCommentAsync(commentId, userId, content, cancellationToken);
-            var mapped = await mapper.MapAsync(new[] { comment }, userId, isAdmin, includeReplies: true, cancellationToken);
+            var canEditAny = await permissions.CanEditAnyCommentAsync(userId, cancellationToken);
+            var comment = await repository.UpdateCommentAsync(commentId, userId, content, canEditAny, cancellationToken);
+            var mapped = await mapper.MapAsync(new[] { comment }, userId, isAdmin, canEditAny, includeReplies: true, cancellationToken);
             return new UpdateCommentResult(mapped[0], null, false);
         }
         catch (InvalidOperationException ex)

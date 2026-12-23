@@ -3,6 +3,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Comments.Http;
 using PolyBucket.Api.Features.Comments.ModerateAllUserComments.Domain;
 
@@ -10,7 +12,8 @@ namespace PolyBucket.Api.Features.Comments.ModerateAllUserComments.Http;
 
 [ApiController]
 [Route("api/comments")]
-[Authorize(Roles = "Admin,Moderator")]
+[Authorize]
+[RequirePermission(PermissionConstants.MODERATION_MODERATE_COMMENTS)]
 [ServiceFilter(typeof(RequireCommentsWriteAccessFilter))]
 public class ModerateAllUserCommentsController(IModerateAllUserCommentsService moderateAllUserCommentsService) : ControllerBase
 {
@@ -23,7 +26,7 @@ public class ModerateAllUserCommentsController(IModerateAllUserCommentsService m
     /// <response code="200">The comments were moderated.</response>
     /// <response code="400">The comments could not be moderated.</response>
     /// <response code="401">The caller is not signed in.</response>
-    /// <response code="403">The caller is not an admin or moderator.</response>
+    /// <response code="403">The caller lacks comment moderation permission.</response>
     [HttpPost("user/{targetUserId:guid}/moderate-all")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

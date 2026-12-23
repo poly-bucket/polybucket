@@ -43,7 +43,7 @@ public class CommentResponseMapperTests
         var mapper = new CommentResponseMapper(_plugin.Object, _reactions.Object);
 
         // Act
-        var mapped = await mapper.MapAsync(new[] { liked, neutral }, _viewerId, isAdmin: false, includeReplies: true);
+        var mapped = await mapper.MapAsync(new[] { liked, neutral }, _viewerId, isAdmin: false, canEditAny: false, includeReplies: true);
 
         // Assert
         mapped[0].UserHasLiked.ShouldBeTrue();
@@ -65,13 +65,29 @@ public class CommentResponseMapperTests
         var mapper = new CommentResponseMapper(_plugin.Object, _reactions.Object);
 
         // Act
-        var mapped = await mapper.MapAsync(new[] { own, other }, _viewerId, isAdmin: false, includeReplies: false);
+        var mapped = await mapper.MapAsync(new[] { own, other }, _viewerId, isAdmin: false, canEditAny: false, includeReplies: false);
 
         // Assert
         mapped[0].CanEdit.ShouldBeTrue();
         mapped[0].CanDelete.ShouldBeTrue();
         mapped[1].CanEdit.ShouldBeFalse();
         mapped[1].CanDelete.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "When the viewer has edit-any, another user's comment is editable.")]
+    public async Task MapAsync_EditAny_SetsCanEditOnOthersComment()
+    {
+        // Arrange
+        var other = CreateComment(Guid.NewGuid());
+        _reactions.Setup(r => r.GetUserReactionsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), _viewerId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, CommentReactionType>());
+        var mapper = new CommentResponseMapper(_plugin.Object, _reactions.Object);
+
+        // Act
+        var mapped = await mapper.MapAsync(new[] { other }, _viewerId, isAdmin: false, canEditAny: true, includeReplies: false);
+
+        // Assert
+        mapped[0].CanEdit.ShouldBeTrue();
     }
 
     [Fact(DisplayName = "When there is no viewer, no reaction lookup is made and nothing is editable.")]
@@ -82,7 +98,7 @@ public class CommentResponseMapperTests
         var mapper = new CommentResponseMapper(_plugin.Object, _reactions.Object);
 
         // Act
-        var mapped = await mapper.MapAsync(new[] { comment }, null, isAdmin: false, includeReplies: false);
+        var mapped = await mapper.MapAsync(new[] { comment }, null, isAdmin: false, canEditAny: false, includeReplies: false);
 
         // Assert
         mapped.Single().CanEdit.ShouldBeFalse();

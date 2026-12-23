@@ -9,7 +9,7 @@ namespace PolyBucket.Api.Features.Comments.Plugins
     {
         // Basic comment operations
         Task<EnhancedComment> AddCommentAsync(CommentTarget target, Guid authorId, string content, Guid? parentCommentId = null);
-        Task<EnhancedComment> UpdateCommentAsync(Guid commentId, Guid userId, string content);
+        Task<EnhancedComment> UpdateCommentAsync(Guid commentId, Guid userId, string content, bool canEditAny = false);
         Task<bool> DeleteCommentAsync(Guid commentId, Guid userId, bool isAdmin = false);
         
         // Retrieval operations

@@ -10,11 +10,11 @@ namespace PolyBucket.Api.Features.Comments.UpdateComment.Repository;
 
 public interface IUpdateCommentRepository
 {
-    Task<EnhancedComment> UpdateCommentAsync(Guid commentId, Guid userId, string content, CancellationToken cancellationToken = default);
+    Task<EnhancedComment> UpdateCommentAsync(Guid commentId, Guid userId, string content, bool canEditAny, CancellationToken cancellationToken = default);
 }
 
 public class UpdateCommentRepository(IEnhancedCommentsPlugin plugin) : IUpdateCommentRepository
 {
-    public Task<EnhancedComment> UpdateCommentAsync(Guid commentId, Guid userId, string content, CancellationToken cancellationToken = default) =>
-        plugin.UpdateCommentAsync(commentId, userId, content);
+    public Task<EnhancedComment> UpdateCommentAsync(Guid commentId, Guid userId, string content, bool canEditAny, CancellationToken cancellationToken = default) =>
+        plugin.UpdateCommentAsync(commentId, userId, content, canEditAny);
 }

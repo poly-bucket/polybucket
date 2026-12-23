@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using PolyBucket.Api.Features.Comments.CreateComment.Repository;
+using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Comments.GetCommentsForTarget.Domain;
 using PolyBucket.Api.Features.Comments.Plugins;
 using PolyBucket.Database.Entities.Comments;
@@ -18,14 +19,18 @@ public interface ICreateCommentService
 
 public sealed record CreateCommentResult(CommentResponse? Comment, string? ErrorMessage);
 
-public class CreateCommentService(ICreateCommentRepository repository, ICommentResponseMapper mapper) : ICreateCommentService
+public class CreateCommentService(
+    ICreateCommentRepository repository,
+    ICommentResponseMapper mapper,
+    ICommentPermissionEvaluator permissions) : ICreateCommentService
 {
     public async Task<CreateCommentResult> CreateAsync(Guid userId, CommentTarget target, string content, Guid? parentCommentId, bool isAdmin, CancellationToken cancellationToken = default)
     {
         try
         {
             var comment = await repository.AddCommentAsync(target, userId, content, parentCommentId, cancellationToken);
-            var mapped = await mapper.MapAsync(new[] { comment }, userId, isAdmin, includeReplies: false, cancellationToken);
+            var canEditAny = await permissions.CanEditAnyCommentAsync(userId, cancellationToken);
+            var mapped = await mapper.MapAsync(new[] { comment }, userId, isAdmin, canEditAny, includeReplies: false, cancellationToken);
             return new CreateCommentResult(mapped[0], null);
         }
         catch (InvalidOperationException ex)

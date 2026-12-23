@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PolyBucket.Api.Features.SystemSettings.Services;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Tests.Features.ACL;
 
 namespace PolyBucket.Api.Tests.Features.Comments;
@@ -35,6 +36,21 @@ public abstract class CommentsIntegrationTest : global::PolyBucket.Api.Tests.Bas
         await AclIntegrationUsers.SetPrimaryRole(DbContext, user.Id, role.Id);
         return await AuthorizedClient(email);
     }
+
+    protected async Task<User> CreateUserWithPermissionsAsync(string email, params string[] permissions)
+    {
+        var user = await CreateTestUser(email, Password);
+        var role = await AclIntegrationUsers.AddRole(DbContext, $"cmt-{Guid.NewGuid():N}"[..16], priority: 400);
+        foreach (var permission in permissions)
+        {
+            await AclIntegrationUsers.Grant(DbContext, role.Id, permission);
+        }
+
+        await AclIntegrationUsers.SetPrimaryRole(DbContext, user.Id, role.Id);
+        return user;
+    }
+
+    protected Task<HttpClient> ClientForUser(User user) => AuthorizedClient(user.Email);
 
     protected async Task<HttpClient> AuthorizedClient(string email)
     {

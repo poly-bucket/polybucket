@@ -15,6 +15,7 @@ public class CommentResponseMapper(IEnhancedCommentsPlugin commentsPlugin, IComm
         IReadOnlyList<EnhancedComment> comments,
         Guid? currentUserId,
         bool isAdmin,
+        bool canEditAny,
         bool includeReplies,
         CancellationToken cancellationToken = default)
     {
@@ -37,9 +38,9 @@ public class CommentResponseMapper(IEnhancedCommentsPlugin commentsPlugin, IComm
             : new Dictionary<Guid, CommentReactionType>();
 
         return comments
-            .Select(c => Map(c, currentUserId, isAdmin, reactions,
+            .Select(c => Map(c, currentUserId, isAdmin, canEditAny, reactions,
                 replies.TryGetValue(c.Id, out var children)
-                    ? children.Select(r => Map(r, currentUserId, isAdmin, reactions, new List<CommentResponse>())).ToList()
+                    ? children.Select(r => Map(r, currentUserId, isAdmin, canEditAny, reactions, new List<CommentResponse>())).ToList()
                     : new List<CommentResponse>()))
             .ToList();
     }
@@ -48,6 +49,7 @@ public class CommentResponseMapper(IEnhancedCommentsPlugin commentsPlugin, IComm
         EnhancedComment comment,
         Guid? currentUserId,
         bool isAdmin,
+        bool canEditAny,
         IReadOnlyDictionary<Guid, CommentReactionType> reactions,
         List<CommentResponse> replies)
     {
@@ -70,7 +72,7 @@ public class CommentResponseMapper(IEnhancedCommentsPlugin commentsPlugin, IComm
             LastEditedAt = comment.LastEditedAt,
             UserHasLiked = hasReaction && reaction == CommentReactionType.Like,
             UserHasDisliked = hasReaction && reaction == CommentReactionType.Dislike,
-            CanEdit = currentUserId.HasValue && comment.CanBeEditedBy(currentUserId.Value),
+            CanEdit = currentUserId.HasValue && comment.CanBeEditedBy(currentUserId.Value, canEditAny),
             CanDelete = currentUserId.HasValue && comment.CanBeDeletedBy(currentUserId.Value, isAdmin),
             Replies = replies
         };

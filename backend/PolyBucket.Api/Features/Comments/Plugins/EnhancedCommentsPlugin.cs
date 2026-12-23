@@ -5,6 +5,7 @@ using PolyBucket.Api.Features.Comments.LikeComment.Domain;
 using PolyBucket.Api.Features.Comments.LikeComment.Repository;
 using PolyBucket.Api.Common.Plugins;
 using PolyBucket.Api.Features.Reports.Domain;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Notifications.Domain;
 using System;
@@ -76,9 +77,9 @@ namespace PolyBucket.Api.Features.Comments.Plugins
             RequiredPermissions = new List<string> { "comment.create", "comment.view" },
             OptionalPermissions = new List<string> 
             { 
-                "comment.moderate", 
-                "comment.delete.any", 
-                "comment.edit.any",
+                PermissionConstants.MODERATION_MODERATE_COMMENTS,
+                "comment.delete.any",
+                PermissionConstants.COMMENT_EDIT_ANY,
                 "comment.report"
             },
             Settings = new Dictionary<string, PluginSetting>
@@ -280,7 +281,7 @@ namespace PolyBucket.Api.Features.Comments.Plugins
             return content.Length <= maxLength ? content : content[..maxLength].TrimEnd() + "…";
         }
 
-        public async Task<EnhancedComment> UpdateCommentAsync(Guid commentId, Guid userId, string content)
+        public async Task<EnhancedComment> UpdateCommentAsync(Guid commentId, Guid userId, string content, bool canEditAny = false)
         {
             var normalizedContent = NormalizeContent(content);
 
@@ -291,7 +292,7 @@ namespace PolyBucket.Api.Features.Comments.Plugins
             if (comment == null)
                 throw new InvalidOperationException("Comment not found");
 
-            if (!comment.CanBeEditedBy(userId))
+            if (!comment.CanBeEditedBy(userId, canEditAny))
                 throw new UnauthorizedAccessException("User cannot edit this comment");
 
             comment.Content = normalizedContent;

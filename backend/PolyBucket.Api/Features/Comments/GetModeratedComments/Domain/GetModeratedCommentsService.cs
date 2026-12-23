@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using PolyBucket.Api.Features.Comments.Domain;
 using PolyBucket.Api.Features.Comments.GetCommentsForTarget.Domain;
 using PolyBucket.Api.Features.Comments.GetModeratedComments.Repository;
 using PolyBucket.Api.Features.Comments.Plugins;
@@ -18,7 +19,10 @@ public interface IGetModeratedCommentsService
 
 public sealed record GetModeratedCommentsResult(IReadOnlyList<CommentResponse>? Comments, string? ErrorMessage);
 
-public class GetModeratedCommentsService(IGetModeratedCommentsRepository repository, ICommentResponseMapper mapper) : IGetModeratedCommentsService
+public class GetModeratedCommentsService(
+    IGetModeratedCommentsRepository repository,
+    ICommentResponseMapper mapper,
+    ICommentPermissionEvaluator permissions) : IGetModeratedCommentsService
 {
     public async Task<GetModeratedCommentsResult> GetAsync(int page, int pageSize, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
     {
@@ -28,7 +32,8 @@ public class GetModeratedCommentsService(IGetModeratedCommentsRepository reposit
         }
 
         var comments = (await repository.GetModeratedCommentsAsync(page, pageSize, cancellationToken)).ToList();
-        var mapped = await mapper.MapAsync(comments, currentUserId, isAdmin, includeReplies: false, cancellationToken);
+        var canEditAny = await permissions.CanEditAnyCommentAsync(currentUserId, cancellationToken);
+        var mapped = await mapper.MapAsync(comments, currentUserId, isAdmin, canEditAny, includeReplies: false, cancellationToken);
         return new GetModeratedCommentsResult(mapped, null);
     }
 }

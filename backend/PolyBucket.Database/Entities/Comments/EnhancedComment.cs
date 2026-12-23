@@ -50,9 +50,14 @@ namespace PolyBucket.Database.Entities.Comments
         
         public bool IsReply => ParentCommentId.HasValue;
         
-        public bool CanBeEditedBy(Guid userId)
+        public bool CanBeEditedBy(Guid userId, bool canEditAny = false)
         {
-            return AuthorId == userId && !IsModerated;
+            if (IsModerated)
+            {
+                return false;
+            }
+
+            return AuthorId == userId || canEditAny;
         }
         
         public bool CanBeDeletedBy(Guid userId, bool isAdmin = false)
