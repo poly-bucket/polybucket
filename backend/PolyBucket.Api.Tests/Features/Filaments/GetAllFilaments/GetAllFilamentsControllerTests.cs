@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PolyBucket.Api.Features.Filaments.GetAllFilaments.Domain;
@@ -13,6 +15,16 @@ namespace PolyBucket.Api.Tests.Features.Filaments.GetAllFilaments;
 
 public class GetAllFilamentsControllerTests
 {
+    [Fact(DisplayName = "The list filaments controller requires Authorize.")]
+    public void Controller_ShouldRequireAuthorize()
+    {
+        // Act
+        var authorizeAttr = typeof(GetAllFilamentsController).GetCustomAttribute<AuthorizeAttribute>();
+
+        // Assert
+        authorizeAttr.ShouldNotBeNull();
+    }
+
     [Fact(DisplayName = "When filaments exist, GetAll returns Ok with the list.")]
     public async Task GetAll_ReturnsOk()
     {

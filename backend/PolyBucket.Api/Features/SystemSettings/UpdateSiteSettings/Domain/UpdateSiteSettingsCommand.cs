@@ -25,6 +25,7 @@ namespace PolyBucket.Api.Features.SystemSettings.UpdateSiteSettings.Domain
         public bool DisableEmailSettings { get; set; } = false;
         
         // File Upload Settings
+        [Range(1024 * 1024, 1024L * 1024 * 1024, ErrorMessage = "Max file size must be between 1 and 1024 MB")]
         public long MaxFileSizeBytes { get; set; } = 100L * 1024 * 1024; // 100MB
         
         [Required(ErrorMessage = "Allowed file types are required")]
@@ -95,12 +96,9 @@ namespace PolyBucket.Api.Features.SystemSettings.UpdateSiteSettings.Domain
                 }
             }
             
-            // Validate MaxFileSizeBytes
-            var minSize = 1L * 1024 * 1024; // 1MB in bytes
-            var maxSize = 1024L * 1024 * 1024; // 1024MB in bytes
-            if (MaxFileSizeBytes < minSize || MaxFileSizeBytes > maxSize)
+            if (!SiteAllowedFileTypesValidator.TryValidate(AllowedFileTypes, out var allowedFileTypesError))
             {
-                validationResults.Add(new ValidationResult("Max file size must be between 1 and 1024 MB", new[] { nameof(MaxFileSizeBytes) }));
+                validationResults.Add(new ValidationResult(allowedFileTypesError, new[] { nameof(AllowedFileTypes) }));
             }
             
             // Validate AdminContact if provided

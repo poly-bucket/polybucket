@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Text.Json;
-using Microsoft.Extensions.Hosting;
 using PolyBucket.Api.Features.Plugins.Domain;
 
 namespace PolyBucket.Api.Features.Plugins.Services;
@@ -9,19 +8,16 @@ public class PluginInstallationService
 {
     private readonly IPluginArchiveDownloader _archiveDownloader;
     private readonly PluginManifestValidator _manifestValidator;
-    private readonly IHostApplicationLifetime _lifetime;
     private readonly ILogger<PluginInstallationService> _logger;
     private readonly string _pluginsPath;
 
     public PluginInstallationService(
         IPluginArchiveDownloader archiveDownloader,
         PluginManifestValidator manifestValidator,
-        IHostApplicationLifetime lifetime,
         ILogger<PluginInstallationService> logger)
     {
         _archiveDownloader = archiveDownloader;
         _manifestValidator = manifestValidator;
-        _lifetime = lifetime;
         _logger = logger;
         _pluginsPath = Path.Combine(Directory.GetCurrentDirectory(), "plugins");
         Directory.CreateDirectory(_pluginsPath);
@@ -95,7 +91,19 @@ public class PluginInstallationService
             using (var stream = new MemoryStream(archiveBytes))
             using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
             {
-                archive.ExtractToDirectory(tempPath);
+                try
+                {
+                    ExtractZipSafely(archive, tempPath);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return new PluginInstallationResult
+                    {
+                        Success = false,
+                        Message = ex.Message,
+                        Errors = { ex.Message }
+                    };
+                }
             }
 
             var manifestPath = PluginRepositoryArchiveHelper.FindManifestPath(tempPath, repositorySubpath);
@@ -136,6 +144,16 @@ public class PluginInstallationService
                 };
             }
 
+            if (!TryResolveInstallationDirectory(manifest.Id, out var installationPath, out var pathError))
+            {
+                return new PluginInstallationResult
+                {
+                    Success = false,
+                    Message = pathError,
+                    Errors = { pathError }
+                };
+            }
+
             var sourceDir = Path.GetDirectoryName(manifestPath);
             if (sourceDir == null)
             {
@@ -147,7 +165,6 @@ public class PluginInstallationService
                 };
             }
 
-            var installationPath = Path.Combine(_pluginsPath, manifest.Id);
             if (Directory.Exists(installationPath))
             {
                 Directory.Delete(installationPath, true);
@@ -157,10 +174,6 @@ public class PluginInstallationService
             CopyDirectory(sourceDir, installationPath);
 
             var restartRequired = PluginManifestTargets.TargetsApi(manifest.Targets);
-            if (restartRequired)
-            {
-                ScheduleApiRestart();
-            }
 
             _logger.LogInformation(
                 "Installed plugin {PluginId} version {Version}. RestartRequired={RestartRequired}",
@@ -172,7 +185,7 @@ public class PluginInstallationService
             {
                 Success = true,
                 Message = restartRequired
-                    ? $"Plugin {manifest.Name} installed. The API will restart to load backend plugin code."
+                    ? $"Plugin {manifest.Name} installed. Restart or reload the API to load backend plugin code."
                     : $"Plugin {manifest.Name} installed successfully",
                 PluginId = manifest.Id,
                 Version = manifest.Version,
@@ -193,7 +206,12 @@ public class PluginInstallationService
     {
         try
         {
-            var pluginPath = Path.Combine(_pluginsPath, pluginId);
+            if (!TryResolveInstallationDirectory(pluginId, out var pluginPath, out _))
+            {
+                _logger.LogWarning("Plugin {PluginId} not found for uninstallation", pluginId);
+                return Task.FromResult(false);
+            }
+
             if (Directory.Exists(pluginPath))
             {
                 Directory.Delete(pluginPath, true);
@@ -285,8 +303,7 @@ public class PluginInstallationService
             return false;
         }
 
-        var pluginRoot = Path.GetFullPath(Path.Combine(_pluginsPath, pluginId));
-        if (!pluginRoot.StartsWith(Path.GetFullPath(_pluginsPath), StringComparison.Ordinal))
+        if (!TryResolveInstallationDirectory(pluginId, out var pluginRoot, out _))
         {
             return false;
         }
@@ -312,19 +329,56 @@ public class PluginInstallationService
         return true;
     }
 
-    private void ScheduleApiRestart()
+    internal static void ExtractZipSafely(ZipArchive archive, string destinationDirectory)
     {
-        _ = Task.Run(async () =>
+        var destinationFullPath = Path.GetFullPath(destinationDirectory);
+        foreach (var entry in archive.Entries)
         {
-            try
+            if (string.IsNullOrEmpty(entry.Name))
             {
-                await Task.Delay(TimeSpan.FromSeconds(1), _lifetime.ApplicationStopping).ConfigureAwait(false);
-                _lifetime.StopApplication();
+                continue;
             }
-            catch (OperationCanceledException)
+
+            var entryPath = Path.GetFullPath(Path.Combine(destinationDirectory, entry.FullName));
+            if (!entryPath.StartsWith(destinationFullPath, StringComparison.Ordinal))
             {
+                throw new InvalidOperationException("Archive entry path escapes the extraction directory");
             }
-        }, CancellationToken.None);
+
+            var entryDirectory = Path.GetDirectoryName(entryPath);
+            if (!string.IsNullOrEmpty(entryDirectory))
+            {
+                Directory.CreateDirectory(entryDirectory);
+            }
+
+            entry.ExtractToFile(entryPath, overwrite: true);
+        }
+    }
+
+    private bool TryResolveInstallationDirectory(string pluginId, out string installationPath, out string error)
+    {
+        error = string.Empty;
+        installationPath = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(pluginId)
+            || pluginId.Contains("..", StringComparison.Ordinal)
+            || pluginId.Contains('/', StringComparison.Ordinal)
+            || pluginId.Contains('\\', StringComparison.Ordinal))
+        {
+            error = "Invalid plugin identifier";
+            return false;
+        }
+
+        var pluginsRoot = Path.GetFullPath(_pluginsPath);
+        installationPath = Path.GetFullPath(Path.Combine(pluginsRoot, pluginId));
+        if (!installationPath.StartsWith(pluginsRoot, StringComparison.Ordinal))
+        {
+            error = "Invalid plugin identifier";
+            installationPath = string.Empty;
+            return false;
+        }
+
+        return true;
     }
 
     private static void CopyDirectory(string sourceDir, string destinationDir)

@@ -1,7 +1,11 @@
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Plugins.UninstallPlugin.Domain;
 using PolyBucket.Api.Features.Plugins.UninstallPlugin.Http;
 using Shouldly;
@@ -11,6 +15,23 @@ namespace PolyBucket.Api.Tests.Features.Plugins.UninstallPlugin;
 
 public class UninstallPluginControllerTests
 {
+    [Fact(DisplayName = "The uninstall plugin controller requires PLUGIN_MANAGE.")]
+    public void Controller_ShouldRequirePluginManagePermission()
+    {
+        // Arrange
+        var permissionsField = typeof(RequirePermissionAttribute).GetField("_permissions", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        // Act
+        var authorizeAttr = typeof(UninstallPluginController).GetCustomAttribute<AuthorizeAttribute>();
+        var permissionAttr = typeof(UninstallPluginController).GetCustomAttribute<RequirePermissionAttribute>();
+
+        // Assert
+        authorizeAttr.ShouldNotBeNull();
+        permissionAttr.ShouldNotBeNull();
+        var permissions = (string[])permissionsField!.GetValue(permissionAttr!)!;
+        permissions.ShouldContain(PermissionConstants.PLUGIN_MANAGE);
+    }
+
     [Fact(DisplayName = "When plugin id is empty, UninstallPlugin returns BadRequest.")]
     public async Task UninstallPlugin_EmptyId_ReturnsBadRequest()
     {

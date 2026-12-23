@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PolyBucket.Api.Common;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Admin.GetModerationAuditLogs.Domain;
 using PolyBucket.Api.Features.Admin.GetModerationAuditLogs.Http;
 
 namespace PolyBucket.Api.Features.Admin.GetModerationAuditLogs.Http;
 
 [Authorize]
+[RequirePermission(PermissionConstants.MODERATION_VIEW_AUDIT_LOG)]
 [ApiController]
 [Route("api/admin/moderation")]
 public class GetModerationAuditLogsController(IGetModerationAuditLogsService service) : ControllerBase

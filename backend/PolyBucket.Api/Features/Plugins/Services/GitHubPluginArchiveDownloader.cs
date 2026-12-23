@@ -2,6 +2,7 @@ namespace PolyBucket.Api.Features.Plugins.Services;
 
 public class GitHubPluginArchiveDownloader(
     HttpClient httpClient,
+    IPluginTrustedRepositoryHosts trustedHosts,
     ILogger<GitHubPluginArchiveDownloader> logger) : IPluginArchiveDownloader
 {
     public async Task<PluginArchiveDownloadResult> DownloadRepositoryArchiveAsync(
@@ -9,7 +10,12 @@ public class GitHubPluginArchiveDownloader(
         string branch,
         CancellationToken cancellationToken = default)
     {
-        if (!PluginRepositoryArchiveHelper.TryBuildGitArchiveUrl(repositoryUrl, branch, out var archiveUrl, out var error))
+        if (!PluginRepositoryArchiveHelper.TryBuildGitArchiveUrl(
+                repositoryUrl,
+                branch,
+                trustedHosts.TrustedHosts,
+                out var archiveUrl,
+                out var error))
         {
             return new PluginArchiveDownloadResult { Success = false, Message = error };
         }
@@ -33,7 +39,12 @@ public class GitHubPluginArchiveDownloader(
 
 public static class PluginRepositoryArchiveHelper
 {
-    public static bool TryBuildGitArchiveUrl(string repositoryUrl, string branch, out string archiveUrl, out string error)
+    public static bool TryBuildGitArchiveUrl(
+        string repositoryUrl,
+        string branch,
+        IReadOnlyList<string> trustedHosts,
+        out string archiveUrl,
+        out string error)
     {
         error = string.Empty;
         archiveUrl = string.Empty;
@@ -50,26 +61,42 @@ public static class PluginRepositoryArchiveHelper
             return false;
         }
 
-        if (!repositoryUrl.Contains("github.com", StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrEmpty(uri.UserInfo))
         {
-            error = "Only GitHub repository URLs are supported in this release";
+            error = "Repository URLs with embedded credentials are not supported";
+            return false;
+        }
+
+        if (!IsTrustedHost(uri.Host, trustedHosts))
+        {
+            error = "Repository host is not in the trusted plugin source list";
             return false;
         }
 
         var path = uri.AbsolutePath.Trim('/');
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2)
+        if (parts.Length < 2 || parts.Length > 2)
         {
             error = "Invalid GitHub repository URL";
             return false;
         }
 
+        if (!IsValidRepositorySegment(parts[0]) || !IsValidRepositorySegment(StripGitSuffix(parts[1])))
+        {
+            error = "Invalid GitHub repository owner or name";
+            return false;
+        }
+
         var owner = parts[0];
-        var repo = parts[1].EndsWith(".git", StringComparison.OrdinalIgnoreCase)
-            ? parts[1][..^4]
-            : parts[1];
+        var repo = StripGitSuffix(parts[1]);
         var targetBranch = string.IsNullOrWhiteSpace(branch) ? "main" : branch.Trim();
-        archiveUrl = $"https://github.com/{owner}/{repo}/archive/refs/heads/{targetBranch}.zip";
+        if (!IsValidBranchName(targetBranch))
+        {
+            error = "Invalid repository branch name";
+            return false;
+        }
+
+        archiveUrl = $"https://{uri.Host}/{owner}/{repo}/archive/refs/heads/{targetBranch}.zip";
         return true;
     }
 
@@ -90,6 +117,41 @@ public static class PluginRepositoryArchiveHelper
 
         return FindManifestRecursive(extractRoot);
     }
+
+    private static bool IsTrustedHost(string host, IReadOnlyList<string> trustedHosts)
+    {
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return false;
+        }
+
+        if (System.Net.IPAddress.TryParse(host, out var ip))
+        {
+            return false;
+        }
+
+        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return trustedHosts.Any(trusted => string.Equals(trusted, host, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool IsValidRepositorySegment(string value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && value.All(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_');
+
+    private static bool IsValidBranchName(string value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && value.Length <= 255
+        && !value.Contains('/', StringComparison.Ordinal)
+        && !value.Contains('\\', StringComparison.Ordinal)
+        && !value.Contains("..", StringComparison.Ordinal);
+
+    private static string StripGitSuffix(string repo) =>
+        repo.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? repo[..^4] : repo;
 
     private static string? FindManifestRecursive(string directory)
     {

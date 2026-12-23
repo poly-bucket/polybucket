@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using PolyBucket.Api.Features.Plugins.Domain;
 using PolyBucket.Api.Features.Plugins.InstallPlugin.Domain;
@@ -16,7 +17,7 @@ public class InstallPluginServiceTests
         var service = Service(out _);
 
         // Act
-        var result = await service.InstallAsync(new PluginInstallationRequest { Source = " " });
+        var result = await service.InstallAsync(new PluginInstallationRequest { Source = " " }, Guid.NewGuid());
 
         // Assert
         result.HttpStatus.ShouldBe(InstallPluginHttpStatus.BadRequest);
@@ -29,7 +30,7 @@ public class InstallPluginServiceTests
         var service = Service(out _);
 
         // Act
-        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "ftp" });
+        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "ftp" }, Guid.NewGuid());
 
         // Assert
         result.HttpStatus.ShouldBe(InstallPluginHttpStatus.BadRequest);
@@ -42,7 +43,7 @@ public class InstallPluginServiceTests
         var service = Service(out var repository);
 
         // Act
-        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "url" });
+        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "url" }, Guid.NewGuid());
 
         // Assert
         result.HttpStatus.ShouldBe(InstallPluginHttpStatus.BadRequest);
@@ -56,7 +57,7 @@ public class InstallPluginServiceTests
         var service = Service(out var repository);
 
         // Act
-        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "github" });
+        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "github" }, Guid.NewGuid());
 
         // Assert
         result.HttpStatus.ShouldBe(InstallPluginHttpStatus.BadRequest);
@@ -70,7 +71,7 @@ public class InstallPluginServiceTests
         var service = Service(out _);
 
         // Act
-        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "marketplace" });
+        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "marketplace" }, Guid.NewGuid());
 
         // Assert
         result.HttpStatus.ShouldBe(InstallPluginHttpStatus.BadRequest);
@@ -85,7 +86,7 @@ public class InstallPluginServiceTests
             .ReturnsAsync((MarketplacePluginDetails?)null);
 
         // Act
-        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "marketplace", PluginId = "missing" });
+        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "marketplace", PluginId = "missing" }, Guid.NewGuid());
 
         // Assert
         result.HttpStatus.ShouldBe(InstallPluginHttpStatus.NotFound);
@@ -100,7 +101,7 @@ public class InstallPluginServiceTests
             .ReturnsAsync(new PluginInstallationResult { Success = false, Message = "download failed" });
 
         // Act
-        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "url", Url = "https://example.com/plugin" });
+        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "url", Url = "https://example.com/plugin" }, Guid.NewGuid());
 
         // Assert
         result.HttpStatus.ShouldBe(InstallPluginHttpStatus.BadRequest);
@@ -117,7 +118,7 @@ public class InstallPluginServiceTests
             .ReturnsAsync(new PluginInstallationResult { Success = true, PluginId = "sample" });
 
         // Act
-        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "url", Url = "https://example.com/plugin" });
+        var result = await service.InstallAsync(new PluginInstallationRequest { Source = "url", Url = "https://example.com/plugin" }, Guid.NewGuid());
 
         // Assert
         result.HttpStatus.ShouldBe(InstallPluginHttpStatus.Ok);
@@ -128,6 +129,6 @@ public class InstallPluginServiceTests
     private static InstallPluginService Service(out Mock<IInstallPluginRepository> repository)
     {
         repository = new Mock<IInstallPluginRepository>();
-        return new InstallPluginService(repository.Object);
+        return new InstallPluginService(repository.Object, NullLogger<InstallPluginService>.Instance);
     }
 }

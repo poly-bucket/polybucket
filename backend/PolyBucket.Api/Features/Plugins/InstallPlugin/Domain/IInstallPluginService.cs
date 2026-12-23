@@ -18,5 +18,5 @@ public enum InstallPluginHttpStatus
 
 public interface IInstallPluginService
 {
-    Task<InstallPluginOutcome> InstallAsync(PluginInstallationRequest request, CancellationToken cancellationToken = default);
+    Task<InstallPluginOutcome> InstallAsync(PluginInstallationRequest request, Guid installerUserId, CancellationToken cancellationToken = default);
 }

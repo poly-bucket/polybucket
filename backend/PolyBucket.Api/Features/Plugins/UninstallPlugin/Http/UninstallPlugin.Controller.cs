@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Plugins.UninstallPlugin.Domain;
 
 namespace PolyBucket.Api.Features.Plugins.UninstallPlugin.Http;
@@ -7,18 +9,20 @@ namespace PolyBucket.Api.Features.Plugins.UninstallPlugin.Http;
 [ApiController]
 [Route("api/plugins")]
 [Authorize]
+[RequirePermission(PermissionConstants.PLUGIN_MANAGE)]
 public class UninstallPluginController(IUninstallPluginService uninstallPluginService) : ControllerBase
 {
     private readonly IUninstallPluginService _uninstallPluginService = uninstallPluginService;
 
     /// <summary>
-    /// Uninstall a plugin
+    /// Uninstalls an installed plugin by identifier.
     /// </summary>
     [HttpDelete("{pluginId}")]
-    [ProducesResponseType(200)]
-    [ProducesResponseType(400)]
-    [ProducesResponseType(401)]
-    [ProducesResponseType(404)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> UninstallPlugin(string pluginId, CancellationToken cancellationToken)
     {
         var outcome = await _uninstallPluginService.UninstallAsync(pluginId, cancellationToken);

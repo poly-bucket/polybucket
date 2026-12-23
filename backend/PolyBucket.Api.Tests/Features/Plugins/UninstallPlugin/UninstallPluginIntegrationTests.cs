@@ -27,12 +27,26 @@ public class UninstallPluginIntegrationTests : PluginsIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    [Fact(DisplayName = "When the plugin is unknown, an authenticated UninstallPlugin returns NotFound.")]
-    public async Task UninstallPlugin_Unknown_ReturnsNotFound()
+    [Fact(DisplayName = "When the caller lacks PLUGIN_MANAGE, UninstallPlugin returns Forbidden.")]
+    public async Task UninstallPlugin_User_ReturnsForbidden()
     {
         // Arrange
         await ResetStateAsync();
         using var client = await UserClient("uninstall-user@test.com");
+
+        // Act
+        var response = await client.DeleteAsync("/api/plugins/missing-plugin");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When PLUGIN_MANAGE is granted and the plugin is unknown, UninstallPlugin returns NotFound.")]
+    public async Task UninstallPlugin_Unknown_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await ClientWithPermission("uninstall-manage@test.com", "plugin.manage");
 
         // Act
         var response = await client.DeleteAsync("/api/plugins/missing-plugin");

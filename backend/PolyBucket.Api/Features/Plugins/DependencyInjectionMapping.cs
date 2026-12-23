@@ -15,6 +15,7 @@ public static class PluginsDependencyInjectionMapping
         });
 
         services.AddScoped<IMarketplaceBaseUrlResolver, MarketplaceBaseUrlResolver>();
+        services.AddSingleton<IPluginTrustedRepositoryHosts, PluginTrustedRepositoryHosts>();
         services.AddHttpClient<IPluginArchiveDownloader, GitHubPluginArchiveDownloader>();
         services.AddHttpClient<MarketplaceClient>();
         services.AddScoped<PluginManifestValidator>();

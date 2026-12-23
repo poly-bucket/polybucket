@@ -4,6 +4,7 @@ namespace PolyBucket.Api.Features.SystemSettings.ApplyStorageSetup.Domain;
 
 public class ApplyStorageSetupCommand : IRequest<ApplyStorageSetupResponse>
 {
+    public Guid TriggeredByUserId { get; set; }
 }
 
 public class ApplyStorageSetupResponse

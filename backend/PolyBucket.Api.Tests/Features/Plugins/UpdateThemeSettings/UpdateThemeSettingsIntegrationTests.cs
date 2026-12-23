@@ -28,12 +28,26 @@ public class UpdateThemeSettingsIntegrationTests : PluginsIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    [Fact(DisplayName = "When the theme is not active, UpdateThemeSettings returns BadRequest.")]
-    public async Task UpdateThemeSettings_Inactive_ReturnsBadRequest()
+    [Fact(DisplayName = "When the caller lacks PLUGIN_CONFIGURE, UpdateThemeSettings returns Forbidden.")]
+    public async Task UpdateThemeSettings_User_ReturnsForbidden()
     {
         // Arrange
         await ResetStateAsync();
         using var client = await UserClient("update-theme@test.com");
+
+        // Act
+        var response = await client.PutAsync("/api/plugins/themes/not-active/settings", Json("""{"primaryColor":"#111111"}"""));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When PLUGIN_CONFIGURE is granted and the theme is not active, UpdateThemeSettings returns BadRequest.")]
+    public async Task UpdateThemeSettings_Inactive_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await ClientWithPermission("update-theme-config@test.com", "plugin.configure");
 
         // Act
         var response = await client.PutAsync("/api/plugins/themes/not-active/settings", Json("""{"primaryColor":"#111111"}"""));

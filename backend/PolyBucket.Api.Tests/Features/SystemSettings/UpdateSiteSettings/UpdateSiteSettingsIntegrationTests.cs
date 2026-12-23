@@ -41,6 +41,54 @@ public class UpdateSiteSettingsIntegrationTests : SystemSettingsHostTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    [Fact(DisplayName = "When ADMIN_SYSTEM_SETTINGS is granted on a custom role, update site settings returns Ok.")]
+    public async Task UpdateSiteSettings_PermissionHolder_ReturnsOk()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await PermissionClientAsync("update-site-perm@polybucket.test");
+
+        // Act
+        var response = await client.PostAsync("/api/SystemSetup/site-settings", Json(SiteBody(allowPublicBrowsing: true, siteName: "Perm Site")));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact(DisplayName = "When DefaultUserRole is unknown, update site settings returns BadRequest.")]
+    public async Task UpdateSiteSettings_UnknownDefaultRole_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var session = await AdminSessionAsync("update-site-role@polybucket.test");
+        using var client = session.Client;
+
+        // Act
+        var response = await client.PostAsync(
+            "/api/SystemSetup/site-settings",
+            Json(SiteBody(allowPublicBrowsing: true, defaultUserRole: "NoSuchRole")));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact(DisplayName = "When AllowedFileTypes include an executable extension, update site settings returns BadRequest.")]
+    public async Task UpdateSiteSettings_UnsafeAllowedFileTypes_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var session = await AdminSessionAsync("update-site-files@polybucket.test");
+        using var client = session.Client;
+
+        // Act
+        var response = await client.PostAsync(
+            "/api/SystemSetup/site-settings",
+            Json(SiteBody(allowPublicBrowsing: true, allowedFileTypes: ".stl,.exe")));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     [Fact(DisplayName = "When no setup row exists, update site settings creates one.")]
     public async Task UpdateSiteSettings_NoRow_CreatesSetup()
     {
@@ -113,13 +161,20 @@ public class UpdateSiteSettingsIntegrationTests : SystemSettingsHostTest
         AssertPrivateSiteDenied(models);
     }
 
-    private static string SiteBody(bool allowPublicBrowsing, string siteName = "Edge Site", bool enableFederation = false, string instanceName = "")
+    private static string SiteBody(
+        bool allowPublicBrowsing,
+        string siteName = "Edge Site",
+        bool enableFederation = false,
+        string instanceName = "",
+        string defaultUserRole = "User",
+        string allowedFileTypes = ".stl,.obj")
     {
         return $$"""
         {
           "siteName": "{{siteName}}",
           "contactEmail": "admin@polybucket.test",
-          "allowedFileTypes": ".stl,.obj",
+          "allowedFileTypes": "{{allowedFileTypes}}",
+          "defaultUserRole": "{{defaultUserRole}}",
           "maxFileSizeBytes": 104857600,
           "maxFilesPerUpload": 5,
           "maxFailedLoginAttempts": 5,

@@ -7,6 +7,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
 using PolyBucket.Api.Features.Admin.GetAdminModelStatistics.Domain;
+using PolyBucket.Api.Tests.Features.ACL;
 using PolyBucket.Database.Entities.ModelModeration;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Database.Entities.Models.Enums;
@@ -41,8 +42,8 @@ public class GetAdminModelStatisticsIntegrationTests : BaseIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    [Fact(DisplayName = "When a normal user requests an empty catalog, model statistics returns zeros.")]
-    public async Task GetAdminModelStatistics_EmptyCatalog_ReturnsZeros()
+    [Fact(DisplayName = "When a normal user requests model statistics, the API returns Forbidden.")]
+    public async Task GetAdminModelStatistics_User_ReturnsForbidden()
     {
         // Arrange
         await ResetStateAsync();
@@ -53,27 +54,25 @@ public class GetAdminModelStatisticsIntegrationTests : BaseIntegrationTest
         var response = await client.GetAsync("/api/admin/models/statistics");
 
         // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When ADMIN_VIEW_ANALYTICS is granted, model statistics returns 200.")]
+    public async Task GetAdminModelStatistics_AnalyticsPermission_Returns200()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var user = await UserFactory.CreateTestUser("stats-analytics@test.com");
+        var role = await AclIntegrationUsers.AddRole(DbContext, ($"An{Guid.NewGuid():N}")[..12], 40);
+        await AclIntegrationUsers.Grant(DbContext, role.Id, "admin.view.analytics");
+        await AclIntegrationUsers.SetPrimaryRole(DbContext, user.Id, role.Id);
+        using var client = await CreateAuthorizedClient(user.Email);
+
+        // Act
+        var response = await client.GetAsync("/api/admin/models/statistics");
+
+        // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var body = await ReadBody(response);
-        body.TotalModels.ShouldBe(0);
-        body.TotalFiles.ShouldBe(0);
-        body.TotalFileSizeBytes.ShouldBe(0);
-        body.TotalFileSizeFormatted.ShouldBe("0 B");
-        body.PublicModels.ShouldBe(0);
-        body.PrivateModels.ShouldBe(0);
-        body.UnlistedModels.ShouldBe(0);
-        body.PendingReviewModels.ShouldBe(0);
-        body.FlaggedModels.ShouldBe(0);
-        body.AIGeneratedModels.ShouldBe(0);
-        body.WorkInProgressModels.ShouldBe(0);
-        body.NSFWModels.ShouldBe(0);
-        body.RemixModels.ShouldBe(0);
-        body.AverageFileSizeMB.ShouldBe(0);
-        body.AverageFilesPerModel.ShouldBe(0);
-        body.LastModelUploaded.ShouldBe(DateTime.MinValue);
-        body.LastModelUpdated.ShouldBeNull();
-        body.TopUploaders.ShouldBeEmpty();
-        body.FileTypeDistribution.ShouldBeEmpty();
     }
 
     [Fact(DisplayName = "When live and deleted models exist, statistics keep live counts and the top ten uploaders.")]
@@ -82,6 +81,9 @@ public class GetAdminModelStatisticsIntegrationTests : BaseIntegrationTest
         // Arrange
         await ResetStateAsync();
         var reader = await UserFactory.CreateTestUser("stats-reader@test.com");
+        var analyticsRole = await AclIntegrationUsers.AddRole(DbContext, ($"St{Guid.NewGuid():N}")[..12], 40);
+        await AclIntegrationUsers.Grant(DbContext, analyticsRole.Id, "admin.view.analytics");
+        await AclIntegrationUsers.SetPrimaryRole(DbContext, reader.Id, analyticsRole.Id);
         var highUsers = new List<User>();
         for (var index = 0; index < 10; index++)
         {

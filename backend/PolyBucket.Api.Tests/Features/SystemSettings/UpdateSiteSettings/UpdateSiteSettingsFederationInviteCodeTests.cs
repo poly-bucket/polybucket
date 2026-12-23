@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.SystemSettings.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Api.Features.SystemSettings.UpdateSiteSettings.Domain;
@@ -58,8 +59,10 @@ public class UpdateSiteSettingsFederationInviteCodeTests
         var repository = new UpdateSiteSettingsRepository(context);
         var httpContextAccessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
 
+        var permissionService = new Mock<IPermissionService>();
         var service = new UpdateSiteSettingsService(
             repository,
+            permissionService.Object,
             NullLogger<UpdateSiteSettingsService>.Instance,
             httpContextAccessor,
             Mock.Of<ISitePrivacyState>(),

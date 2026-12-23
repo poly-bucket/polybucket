@@ -1,10 +1,14 @@
 using System;
+using System.Reflection;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Admin.GetModerationAuditLogs.Domain;
 using PolyBucket.Api.Features.Admin.GetModerationAuditLogs.Http;
 using PolyBucket.Api.Tests.Testing;
@@ -20,6 +24,21 @@ public class GetModerationAuditLogsControllerTests
 
     private GetModerationAuditLogsController CreateController(Guid? userId) =>
         new GetModerationAuditLogsController(_service.Object).WithUser(userId);
+
+    [Fact(DisplayName = "The moderation audit logs controller requires MODERATION_VIEW_AUDIT_LOG.")]
+    public void Controller_ShouldRequireModerationAuditPermission()
+    {
+        // Arrange
+        var permissionsField = typeof(RequirePermissionAttribute).GetField("_permissions", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        // Act
+        var permissionAttr = typeof(GetModerationAuditLogsController).GetCustomAttribute<RequirePermissionAttribute>();
+
+        // Assert
+        permissionAttr.ShouldNotBeNull();
+        var permissions = (string[])permissionsField!.GetValue(permissionAttr!)!;
+        permissions.ShouldContain(PermissionConstants.MODERATION_VIEW_AUDIT_LOG);
+    }
 
     [Fact(DisplayName = "When the caller is an admin, GetAuditLogs returns Ok with paginated logs.")]
     public async Task GetAuditLogs_Admin_ReturnsOk()

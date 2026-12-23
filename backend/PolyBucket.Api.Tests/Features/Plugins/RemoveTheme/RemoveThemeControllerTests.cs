@@ -1,5 +1,9 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Plugins.ApplyTheme.Domain;
 using PolyBucket.Api.Features.Plugins.Domain;
 using PolyBucket.Api.Features.Plugins.RemoveTheme.Domain;
@@ -10,6 +14,23 @@ namespace PolyBucket.Api.Tests.Features.Plugins.RemoveTheme;
 
 public class RemoveThemeControllerTests
 {
+    [Fact(DisplayName = "The remove theme controller requires PLUGIN_CONFIGURE.")]
+    public void Controller_ShouldRequirePluginConfigurePermission()
+    {
+        // Arrange
+        var permissionsField = typeof(RequirePermissionAttribute).GetField("_permissions", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        // Act
+        var authorizeAttr = typeof(RemoveThemeController).GetCustomAttribute<AuthorizeAttribute>();
+        var permissionAttr = typeof(RemoveThemeController).GetCustomAttribute<RequirePermissionAttribute>();
+
+        // Assert
+        authorizeAttr.ShouldNotBeNull();
+        permissionAttr.ShouldNotBeNull();
+        var permissions = (string[])permissionsField!.GetValue(permissionAttr!)!;
+        permissions.ShouldContain(PermissionConstants.PLUGIN_CONFIGURE);
+    }
+
     [Fact(DisplayName = "When the theme is not active, RemoveTheme returns BadRequest.")]
     public async Task RemoveTheme_Inactive_ReturnsBadRequest()
     {

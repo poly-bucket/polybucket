@@ -1,5 +1,9 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Plugins.ApplyTheme.Domain;
 using PolyBucket.Api.Features.Plugins.ApplyTheme.Http;
 using PolyBucket.Api.Features.Plugins.Domain;
@@ -9,6 +13,23 @@ namespace PolyBucket.Api.Tests.Features.Plugins.ApplyTheme;
 
 public class ApplyThemeControllerTests
 {
+    [Fact(DisplayName = "The apply theme controller requires PLUGIN_CONFIGURE.")]
+    public void Controller_ShouldRequirePluginConfigurePermission()
+    {
+        // Arrange
+        var permissionsField = typeof(RequirePermissionAttribute).GetField("_permissions", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        // Act
+        var authorizeAttr = typeof(ApplyThemeController).GetCustomAttribute<AuthorizeAttribute>();
+        var permissionAttr = typeof(ApplyThemeController).GetCustomAttribute<RequirePermissionAttribute>();
+
+        // Assert
+        authorizeAttr.ShouldNotBeNull();
+        permissionAttr.ShouldNotBeNull();
+        var permissions = (string[])permissionsField!.GetValue(permissionAttr!)!;
+        permissions.ShouldContain(PermissionConstants.PLUGIN_CONFIGURE);
+    }
+
     [Fact(DisplayName = "When the plugin id is blank, ApplyTheme returns BadRequest.")]
     public void ApplyTheme_BlankId_ReturnsBadRequest()
     {

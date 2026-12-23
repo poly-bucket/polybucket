@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Admin.GetAdminModelStatistics.Domain;
 using System;
 using System.Threading;
@@ -9,6 +11,7 @@ using System.Threading.Tasks;
 namespace PolyBucket.Api.Features.Admin.GetAdminModelStatistics.Http
 {
     [Authorize]
+    [RequirePermission(PermissionConstants.ADMIN_VIEW_ANALYTICS)]
     [ApiController]
     [Route("api/admin/models")]
     public class GetAdminModelStatisticsController : ControllerBase

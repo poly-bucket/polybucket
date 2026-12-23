@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Text;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using PolyBucket.Api.Features.Plugins.Domain;
 using PolyBucket.Api.Features.Plugins.Services;
@@ -19,11 +18,9 @@ public class PluginInstallationServiceTests : IDisposable
         _pluginsRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         Directory.CreateDirectory(_pluginsRoot);
 
-        var lifetime = new TestHostApplicationLifetime();
         _service = new PluginInstallationService(
             new FakeArchiveDownloader(CreateDarkThemeArchiveBytes()),
             new PluginManifestValidator(NullLogger<PluginManifestValidator>.Instance),
-            lifetime,
             NullLogger<PluginInstallationService>.Instance);
 
         typeof(PluginInstallationService)
@@ -62,6 +59,43 @@ public class PluginInstallationServiceTests : IDisposable
         // Assert
         result.Success.ShouldBeTrue();
         result.RestartRequired.ShouldBeTrue();
+        result.Message.ShouldContain("Restart or reload");
+    }
+
+    [Fact(DisplayName = "When the archive entry escapes the extraction directory, install fails.")]
+    public async Task InstallFromArchive_ZipSlip_Fails()
+    {
+        // Arrange
+        using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, true))
+        {
+            archive.CreateEntry("../escape.txt");
+        }
+
+        // Act
+        var result = await _service.InstallFromArchiveBytesAsync(stream.ToArray(), null);
+
+        // Assert
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldContain("extraction directory");
+    }
+
+    [Fact(DisplayName = "When the manifest id escapes the plugins root, install fails.")]
+    public async Task InstallFromArchive_TraversalPluginId_Fails()
+    {
+        // Arrange
+        var archive = CreateManifestArchive(
+            "../evil-plugin",
+            "Evil",
+            Array.Empty<string>(),
+            Array.Empty<string>());
+
+        // Act
+        var result = await _service.InstallFromArchiveBytesAsync(archive, null);
+
+        // Assert
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldContain("Invalid plugin identifier");
     }
 
     [Fact(DisplayName = "When asset path escapes the plugin directory, TryResolveAssetPath returns false.")]
@@ -223,13 +257,4 @@ public class PluginInstallationServiceTests : IDisposable
             Task.FromResult(new PluginArchiveDownloadResult { Success = true, ArchiveBytes = bytes });
     }
 
-    private sealed class TestHostApplicationLifetime : IHostApplicationLifetime
-    {
-        public CancellationToken ApplicationStarted { get; } = CancellationToken.None;
-        public CancellationToken ApplicationStopping { get; } = CancellationToken.None;
-        public CancellationToken ApplicationStopped { get; } = CancellationToken.None;
-        public void StopApplication()
-        {
-        }
-    }
 }

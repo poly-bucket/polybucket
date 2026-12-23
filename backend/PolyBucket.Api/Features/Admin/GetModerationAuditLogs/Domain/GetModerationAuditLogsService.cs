@@ -1,7 +1,7 @@
-using Microsoft.EntityFrameworkCore;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Admin.GetModerationAuditLogs.Http;
 using PolyBucket.Api.Features.Admin.GetModerationAuditLogs.Repository;
-using PolyBucket.Database.Persistence;
 
 namespace PolyBucket.Api.Features.Admin.GetModerationAuditLogs.Domain;
 
@@ -12,19 +12,14 @@ public interface IGetModerationAuditLogsService
 
 public class GetModerationAuditLogsService(
     IGetModerationAuditLogsRepository repository,
-    PolyBucketDbContext context) : IGetModerationAuditLogsService
+    IPermissionService permissionService) : IGetModerationAuditLogsService
 {
     public async Task<ModerationAuditResponseDto?> GetAuditLogsAsync(
         Guid currentUserId,
         GetModerationAuditLogsQuery query,
         CancellationToken cancellationToken = default)
     {
-        var user = await context.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == currentUserId, cancellationToken);
-        var roleName = user?.Role?.Name;
-        var canViewAuditLogs = roleName != null &&
-            (roleName.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
-             roleName.Equals("Moderator", StringComparison.OrdinalIgnoreCase));
-        if (!canViewAuditLogs)
+        if (!await permissionService.HasPermissionAsync(currentUserId, PermissionConstants.MODERATION_VIEW_AUDIT_LOG))
         {
             return null;
         }

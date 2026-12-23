@@ -3,11 +3,15 @@ using PolyBucket.Api.Features.Plugins.InstallPlugin.Repository;
 
 namespace PolyBucket.Api.Features.Plugins.InstallPlugin.Domain;
 
-public class InstallPluginService(IInstallPluginRepository repository) : IInstallPluginService
+public class InstallPluginService(IInstallPluginRepository repository, ILogger<InstallPluginService> logger) : IInstallPluginService
 {
     private readonly IInstallPluginRepository _repository = repository;
+    private readonly ILogger<InstallPluginService> _logger = logger;
 
-    public async Task<InstallPluginOutcome> InstallAsync(PluginInstallationRequest request, CancellationToken cancellationToken = default)
+    public async Task<InstallPluginOutcome> InstallAsync(
+        PluginInstallationRequest request,
+        Guid installerUserId,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.Source))
         {
@@ -18,9 +22,23 @@ public class InstallPluginService(IInstallPluginRepository repository) : IInstal
             };
         }
 
+        var normalizedSource = request.Source.ToLowerInvariant();
+        var installTarget = normalizedSource switch
+        {
+            "url" or "github" => request.Url ?? string.Empty,
+            "marketplace" => request.PluginId ?? string.Empty,
+            _ => string.Empty
+        };
+
+        _logger.LogInformation(
+            "Plugin install requested by {InstallerUserId} with source {Source} and target {InstallTarget}",
+            installerUserId,
+            normalizedSource,
+            installTarget);
+
         PluginInstallationResult result;
 
-        switch (request.Source.ToLowerInvariant())
+        switch (normalizedSource)
         {
             case "url":
                 if (string.IsNullOrWhiteSpace(request.Url))
@@ -81,6 +99,13 @@ public class InstallPluginService(IInstallPluginRepository repository) : IInstal
 
         if (result.Success)
         {
+            _logger.LogInformation(
+                "Plugin install completed by {InstallerUserId} source {Source} target {InstallTarget} pluginId {PluginId} restartRequired {RestartRequired}",
+                installerUserId,
+                normalizedSource,
+                installTarget,
+                result.PluginId,
+                result.RestartRequired);
             return new InstallPluginOutcome { HttpStatus = InstallPluginHttpStatus.Ok, Result = result };
         }
 

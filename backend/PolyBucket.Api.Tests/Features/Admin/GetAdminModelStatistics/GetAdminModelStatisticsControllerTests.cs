@@ -1,7 +1,11 @@
 using System;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PolyBucket.Api.Features.Admin.GetAdminModelStatistics.Domain;
@@ -22,6 +26,21 @@ public class GetAdminModelStatisticsControllerTests
         _controller = new GetAdminModelStatisticsController(
             _service.Object,
             Mock.Of<ILogger<GetAdminModelStatisticsController>>()).WithUser(Guid.NewGuid());
+    }
+
+    [Fact(DisplayName = "The model statistics controller requires ADMIN_VIEW_ANALYTICS.")]
+    public void Controller_ShouldRequireAnalyticsPermission()
+    {
+        // Arrange
+        var permissionsField = typeof(RequirePermissionAttribute).GetField("_permissions", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        // Act
+        var permissionAttr = typeof(GetAdminModelStatisticsController).GetCustomAttribute<RequirePermissionAttribute>();
+
+        // Assert
+        permissionAttr.ShouldNotBeNull();
+        var permissions = (string[])permissionsField!.GetValue(permissionAttr!)!;
+        permissions.ShouldContain(PermissionConstants.ADMIN_VIEW_ANALYTICS);
     }
 
     [Fact(DisplayName = "When statistics are available, GetAdminModelStatistics returns Ok with the response.")]

@@ -91,6 +91,24 @@ public class GetModerationAuditLogsIntegrationTests : BaseIntegrationTest
         body.Logs.ShouldBeEmpty();
     }
 
+    [Fact(DisplayName = "When MODERATION_VIEW_AUDIT_LOG is granted on a custom role, audit logs returns 200.")]
+    public async Task GetAuditLogs_CustomRoleWithPermission_Returns200()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var user = await UserFactory.CreateTestUser("audit-custom@test.com");
+        var role = await AclIntegrationUsers.AddRole(DbContext, ($"Au{Guid.NewGuid():N}")[..12], 40);
+        await AclIntegrationUsers.Grant(DbContext, role.Id, "moderation.view.audit.log");
+        await AclIntegrationUsers.SetPrimaryRole(DbContext, user.Id, role.Id);
+        using var client = await CreateAuthorizedClient(user.Email);
+
+        // Act
+        var response = await client.GetAsync("/api/admin/moderation/audit-logs");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     [Fact(DisplayName = "When the first page is requested, audit logs returns the twenty newest rows.")]
     public async Task GetAuditLogs_DefaultPage_ReturnsNewestPage()
     {

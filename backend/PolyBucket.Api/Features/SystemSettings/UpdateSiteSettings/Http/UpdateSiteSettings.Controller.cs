@@ -1,41 +1,31 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.SystemSettings.UpdateSiteSettings.Domain;
 
 namespace PolyBucket.Api.Features.SystemSettings.UpdateSiteSettings.Http;
 
 [ApiController]
 [Route("api/SystemSetup")]
+[Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 public class UpdateSiteSettingsController(IUpdateSiteSettingsService updateSiteSettingsService) : ControllerBase
 {
-    private static readonly string[] AdminRoleClaimTypes =
-    [
-        ClaimTypes.Role,
-        "role",
-        "roles",
-        "http://schemas.microsoft.com/ws/2008/06/identity/claims/role"
-    ];
-
-    private bool IsAdminRequest() =>
-        User.Claims.Any(claim =>
-            AdminRoleClaimTypes.Contains(claim.Type, StringComparer.OrdinalIgnoreCase)
-            && string.Equals(claim.Value, "Admin", StringComparison.OrdinalIgnoreCase));
-
     /// <summary>
-    /// Update site settings during first-time setup
+    /// Updates site settings during first-time setup or administrative configuration.
     /// </summary>
     /// <param name="command">Site settings configuration</param>
     /// <returns>Update result</returns>
     [HttpPost("site-settings")]
-    [Authorize]
-    public async Task<ActionResult<UpdateSiteSettingsResponse>> UpdateSiteSettings([FromBody] UpdateSiteSettingsCommand command, CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(UpdateSiteSettingsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<UpdateSiteSettingsResponse>> UpdateSiteSettings(
+        [FromBody] UpdateSiteSettingsCommand command,
+        CancellationToken cancellationToken)
     {
-        if (!IsAdminRequest())
-        {
-            return Forbid();
-        }
-
         if (!ModelState.IsValid)
         {
             return BadRequest(ModelState);

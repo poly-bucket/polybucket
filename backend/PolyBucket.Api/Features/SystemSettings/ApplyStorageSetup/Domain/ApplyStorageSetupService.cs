@@ -1,6 +1,5 @@
 using PolyBucket.Api.Features.SystemSettings.ApplyStorageSetup.Repository;
 using Microsoft.EntityFrameworkCore;
-using PolyBucket.Database.Persistence;
 
 namespace PolyBucket.Api.Features.SystemSettings.ApplyStorageSetup.Domain;
 
@@ -9,7 +8,9 @@ public class ApplyStorageSetupService(
     IHostApplicationLifetime lifetime,
     ILogger<ApplyStorageSetupService> logger) : IApplyStorageSetupService
 {
-    public async Task<ApplyStorageSetupResponse> ApplyStorageSetupAsync(ApplyStorageSetupCommand request, CancellationToken cancellationToken = default)
+    public async Task<ApplyStorageSetupResponse> ApplyStorageSetupAsync(
+        ApplyStorageSetupCommand request,
+        CancellationToken cancellationToken = default)
     {
         var systemSetup = await repository.Context.SystemSetups.FirstOrDefaultAsync(cancellationToken);
         if (systemSetup == null || !systemSetup.IsStorageConfigured)
@@ -22,7 +23,9 @@ public class ApplyStorageSetupService(
             };
         }
 
-        logger.LogInformation("Scheduling API restart to apply object storage configuration");
+        logger.LogWarning(
+            "Scheduling API restart to apply object storage configuration. TriggeredByUserId={TriggeredByUserId}",
+            request.TriggeredByUserId);
 
         _ = Task.Run(async () =>
         {
@@ -33,7 +36,6 @@ public class ApplyStorageSetupService(
             }
             catch (OperationCanceledException)
             {
-                // shutdown already in progress
             }
         }, CancellationToken.None);
 

@@ -1,0 +1,277 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Routing;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.Federation.Services;
+using Shouldly;
+using Xunit;
+
+namespace PolyBucket.Api.Tests.Security;
+
+public class AuthorizationCoverageGuardTests
+{
+    private static readonly HashSet<string> PublicControllerSuffixes = new(StringComparer.Ordinal)
+    {
+        "ForgotPassword.Controller.cs",
+        "Login.Controller.cs",
+        "Logout.Controller.cs",
+        "OAuthAuthorizeController.cs",
+        "OAuthCallbackController.cs",
+        "RecoveryCodeResetPasswordController.cs",
+        "RefreshToken.Controller.cs",
+        "Register.Controller.cs",
+        "ResetPassword.Controller.cs",
+        "VerifyEmail.Controller.cs",
+        "AccessCollection.Controller.cs",
+        "GetCollectionById.Controller.cs",
+        "GetModelById.Controller.cs",
+        "GetModelPreviewController.cs",
+        "GetModels.Controller.cs",
+        "GetModelVersions.Controller.cs",
+        "RecordModelView.Controller.cs",
+        "Search.Controller.cs",
+        "SearchModels.Controller.cs",
+        "GetActiveTheme.Controller.cs",
+        "GetPublicUserCollections.Controller.cs",
+        "GetUserComments.Controller.cs",
+        "GetUserFollowers.Controller.cs",
+        "GetUserFollowing.Controller.cs",
+        "GetUserLikedModels.Controller.cs",
+        "GetUserModels.Controller.cs",
+        "GetUserPrinters.Controller.cs",
+        "GetUserProfile.Controller.cs",
+        "CheckFirstTimeSetup.Controller.cs",
+        "GetSiteSettings.Controller.cs",
+    };
+
+    private static readonly HashSet<string> Batch2RequirePermissionDebt = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ReloadPlugins.Controller.cs",
+        "GetFontAwesomeProEnabled.Controller.cs",
+        "TestFontAwesomeLicense.Controller.cs",
+        "UpdateFontAwesomeSettings.Controller.cs",
+        "GetExtensibleThemePlugins.Controller.cs",
+        "SetActiveExtensibleTheme.Controller.cs",
+        "ResetExtensibleTheme.Controller.cs",
+        "ValidateExtensibleThemeConfiguration.Controller.cs",
+        "UpdateExtensibleThemeConfiguration.Controller.cs",
+        "UpdateModelConfigurationSettings.Controller.cs",
+        "UpdateSiteModelSettings.Controller.cs",
+        "UpdateThemeSettings.Controller.cs",
+        "CompleteFirstTimeSetup.Controller.cs",
+        "SkipEmailSetup.Controller.cs",
+        "StartHandshake.Controller.cs",
+        "PreviewFederationPeer.Controller.cs",
+        "SkipPasswordChangeController.cs",
+        "CreateTheme.Controller.cs",
+        "DeleteAllCommentsForTarget.Controller.cs",
+    };
+
+    private static readonly HashSet<string> PluginWriteOAuthMetadataExclusions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "RefreshOAuthToken.Controller.cs",
+        "ValidateOAuthToken.Controller.cs",
+        "HandleOAuthCallback.Controller.cs",
+        "GetOAuthAuthorizationUrl.Controller.cs",
+        "GetOAuthProviders.Controller.cs",
+        "GetOAuthUserInfo.Controller.cs",
+        "GetDefaultMetadata.Controller.cs",
+        "GetMetadataEntityFields.Controller.cs",
+        "GetMetadataPlugins.Controller.cs",
+        "GetMetadataSchema.Controller.cs",
+        "TransformMetadata.Controller.cs",
+        "ValidateMetadata.Controller.cs",
+    };
+
+    private static readonly string[] FederationCatalogControllerNames =
+    [
+        "GetCatalogController",
+        "GetCatalogChangesController",
+        "GetCatalogModelController",
+        "GetCatalogModelFileController",
+    ];
+
+    [Fact(DisplayName = "Every API controller action declares explicit authorization unless on the public allowlist.")]
+    public void AllControllerActions_HaveExplicitAuthorization_OrArePublicAllowlisted()
+    {
+        // Arrange
+        var violations = new List<string>();
+
+        // Act
+        foreach (var controller in GetControllerTypes())
+        {
+            if (IsPublicAllowlisted(controller))
+            {
+                continue;
+            }
+
+            if (HasClassLevelAuth(controller))
+            {
+                continue;
+            }
+
+            foreach (var method in controller.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            {
+                if (!method.GetCustomAttributes<HttpMethodAttribute>().Any())
+                {
+                    continue;
+                }
+
+                if (!HasAuthAttribute(method))
+                {
+                    violations.Add($"{controller.FullName}.{method.Name}");
+                }
+            }
+        }
+
+        // Assert
+        violations.ShouldBeEmpty($"Missing authorization on: {string.Join(", ", violations)}");
+    }
+
+    [Fact(DisplayName = "Protected admin routes and privileged writes require RequirePermission unless on the Batch 2 debt list.")]
+    public void ProtectedRoutes_RequirePermission_OrAreDocumentedDebt()
+    {
+        // Arrange
+        var violations = new List<string>();
+
+        // Act
+        foreach (var controller in GetControllerTypes())
+        {
+            var fileName = GetSourceFileName(controller);
+            if (Batch2RequirePermissionDebt.Contains(fileName) || PluginWriteOAuthMetadataExclusions.Contains(fileName))
+            {
+                continue;
+            }
+
+            var routePrefix = controller.GetCustomAttribute<RouteAttribute>()?.Template ?? string.Empty;
+            var isAdminRoute = routePrefix.StartsWith("api/admin", StringComparison.OrdinalIgnoreCase)
+                && !routePrefix.Contains("user-permissions/me", StringComparison.OrdinalIgnoreCase);
+            var isPrivilegedPrefix = routePrefix.StartsWith("api/system-settings", StringComparison.OrdinalIgnoreCase)
+                || routePrefix.StartsWith("api/SystemSetup", StringComparison.OrdinalIgnoreCase)
+                || routePrefix.StartsWith("api/plugins", StringComparison.OrdinalIgnoreCase);
+
+            foreach (var method in controller.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            {
+                var httpMethods = method.GetCustomAttributes<HttpMethodAttribute>().ToList();
+                if (httpMethods.Count == 0)
+                {
+                    continue;
+                }
+
+                var isWrite = httpMethods.Any(attribute =>
+                    attribute is HttpPostAttribute
+                    || attribute is HttpPutAttribute
+                    || attribute is HttpDeleteAttribute
+                    || attribute is HttpPatchAttribute);
+
+                if (IsSelfPermissionsEndpoint(method))
+                {
+                    continue;
+                }
+
+                if (!isAdminRoute && !(isPrivilegedPrefix && isWrite))
+                {
+                    continue;
+                }
+
+                if (!HasRequirePermission(controller, method))
+                {
+                    violations.Add($"{controller.Name}.{method.Name} ({routePrefix})");
+                }
+            }
+        }
+
+        // Assert
+        violations.ShouldBeEmpty($"Missing RequirePermission on: {string.Join(", ", violations)}");
+    }
+
+    [Fact(DisplayName = "Anonymous federation catalog controllers depend on IFederationPeerTokenValidator in their services.")]
+    public void FederationCatalogControllers_UsePeerTokenValidator()
+    {
+        // Arrange
+        var apiAssembly = typeof(Program).Assembly;
+
+        // Act
+        foreach (var controllerName in FederationCatalogControllerNames)
+        {
+            var controller = apiAssembly.GetTypes().FirstOrDefault(type => type.Name == controllerName);
+            controller.ShouldNotBeNull(controllerName);
+
+            var allowAnonymous = controller!.GetCustomAttributes<AllowAnonymousAttribute>().Any()
+                || controller.GetMethods().Any(method => method.GetCustomAttribute<AllowAnonymousAttribute>() != null);
+            allowAnonymous.ShouldBeTrue($"{controllerName} should remain AllowAnonymous with internal peer-token validation");
+
+            var serviceType = ResolvePrimaryServiceType(controller);
+            serviceType.ShouldNotBeNull($"{controllerName} should inject a domain service");
+
+            var constructor = serviceType!.GetConstructors().FirstOrDefault();
+            constructor.ShouldNotBeNull();
+            var dependsOnPeerValidator = constructor!
+                .GetParameters()
+                .Any(parameter => parameter.ParameterType == typeof(IFederationPeerTokenValidator)
+                    || DependsOnPeerTokenValidator(parameter.ParameterType));
+            dependsOnPeerValidator.ShouldBeTrue($"{serviceType.Name} should validate federation peer tokens");
+        }
+    }
+
+    private static bool DependsOnPeerTokenValidator(Type type)
+    {
+        return type.GetConstructors()
+            .SelectMany(constructor => constructor.GetParameters())
+            .Any(parameter => parameter.ParameterType == typeof(IFederationPeerTokenValidator)
+                || (parameter.ParameterType != type && DependsOnPeerTokenValidator(parameter.ParameterType)));
+    }
+
+    private static Type? ResolvePrimaryServiceType(Type controller)
+    {
+        var constructor = controller.GetConstructors().FirstOrDefault();
+        if (constructor == null)
+        {
+            return null;
+        }
+
+        return constructor.GetParameters()
+            .Select(parameter => parameter.ParameterType)
+            .FirstOrDefault(parameterType => parameterType.IsInterface && parameterType.Name.StartsWith('I'));
+    }
+
+    private static IEnumerable<Type> GetControllerTypes() =>
+        typeof(Program).Assembly
+            .GetTypes()
+            .Where(type => type.IsClass && !type.IsAbstract && typeof(ControllerBase).IsAssignableFrom(type));
+
+    private static bool IsPublicAllowlisted(Type controller) =>
+        PublicControllerSuffixes.Contains(GetSourceFileName(controller));
+
+    private static string GetSourceFileName(Type controller) => $"{controller.Name}.cs";
+
+    private static bool HasClassLevelAuth(Type controller) =>
+        HasAuthAttribute(controller) || HasRequirePermission(controller, null);
+
+    private static bool HasAuthAttribute(MemberInfo member) =>
+        member.GetCustomAttributes<AuthorizeAttribute>().Any()
+        || member.GetCustomAttributes<AllowAnonymousAttribute>().Any()
+        || member.GetCustomAttributes<RequirePermissionAttribute>().Any();
+
+    private static bool IsSelfPermissionsEndpoint(MethodInfo method)
+    {
+        var getAttribute = method.GetCustomAttribute<HttpGetAttribute>();
+        return getAttribute?.Template?.Equals("me/permissions", StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    private static bool HasRequirePermission(Type controller, MethodInfo? method)
+    {
+        if (controller.GetCustomAttributes<RequirePermissionAttribute>().Any())
+        {
+            return true;
+        }
+
+        if (method != null && method.GetCustomAttributes<RequirePermissionAttribute>().Any())
+        {
+            return true;
+        }
+
+        return false;
+    }
+}

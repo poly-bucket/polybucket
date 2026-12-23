@@ -1,42 +1,36 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PolyBucket.Api.Common;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.SystemSettings.ApplyStorageSetup.Domain;
 
 namespace PolyBucket.Api.Features.SystemSettings.ApplyStorageSetup.Http;
 
 [ApiController]
 [Route("api/SystemSetup")]
+[Authorize]
+[RequirePermission(PermissionConstants.ADMIN_SYSTEM_SETTINGS)]
 public class ApplyStorageSetupController(IApplyStorageSetupService applyStorageSetupService) : ControllerBase
 {
-    private static readonly string[] AdminRoleClaimTypes =
-    [
-        ClaimTypes.Role,
-        "role",
-        "roles",
-        "http://schemas.microsoft.com/ws/2008/06/identity/claims/role"
-    ];
-
-    private bool IsAdminRequest() =>
-        User.Claims.Any(claim =>
-            AdminRoleClaimTypes.Contains(claim.Type, StringComparer.OrdinalIgnoreCase)
-            && string.Equals(claim.Value, "Admin", StringComparison.OrdinalIgnoreCase));
-
     /// <summary>
     /// Restarts the API so object storage settings loaded from the database take effect.
     /// </summary>
     [HttpPost("apply-storage")]
-    [Authorize]
-    [ProducesResponseType(typeof(ApplyStorageSetupResponse), 202)]
-    [ProducesResponseType(typeof(ApplyStorageSetupResponse), 400)]
+    [ProducesResponseType(typeof(ApplyStorageSetupResponse), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ApplyStorageSetupResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ApplyStorageSetupResponse>> ApplyStorageSetup(CancellationToken cancellationToken)
     {
-        if (!IsAdminRequest())
+        if (!Guid.TryParse(User.FindUserIdClaim(), out var userId))
         {
-            return Forbid();
+            return Unauthorized();
         }
 
-        var result = await applyStorageSetupService.ApplyStorageSetupAsync(new ApplyStorageSetupCommand(), cancellationToken);
+        var result = await applyStorageSetupService.ApplyStorageSetupAsync(
+            new ApplyStorageSetupCommand { TriggeredByUserId = userId },
+            cancellationToken);
         if (!result.Success)
         {
             return BadRequest(result);

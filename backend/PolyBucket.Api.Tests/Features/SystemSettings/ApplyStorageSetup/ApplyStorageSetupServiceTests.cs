@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using PolyBucket.Api.Features.SystemSettings.ApplyStorageSetup.Domain;
@@ -14,7 +15,7 @@ public class ApplyStorageSetupServiceTests
     public async Task ApplyStorageSetup_NotConfigured_ReturnsFailure()
     {
         // Arrange
-        var (service, _, lifetime) = CreateService(configured: false);
+        var (service, _, lifetime, _) = CreateService(configured: false);
 
         // Act
         var result = await service.ApplyStorageSetupAsync(new ApplyStorageSetupCommand(), CancellationToken.None);
@@ -29,7 +30,7 @@ public class ApplyStorageSetupServiceTests
     public async Task ApplyStorageSetup_Configured_SchedulesRestart()
     {
         // Arrange
-        var (service, _, lifetime) = CreateService(configured: true);
+        var (service, _, lifetime, _) = CreateService(configured: true);
 
         // Act
         var result = await service.ApplyStorageSetupAsync(new ApplyStorageSetupCommand(), CancellationToken.None);
@@ -41,7 +42,29 @@ public class ApplyStorageSetupServiceTests
         lifetime.Verify(item => item.StopApplication(), Times.Once);
     }
 
-    private static (ApplyStorageSetupService Service, PolyBucketDbContext Context, Mock<IHostApplicationLifetime> Lifetime) CreateService(bool configured)
+    [Fact(DisplayName = "When storage is configured, apply storage setup logs the triggering user id.")]
+    public async Task ApplyStorageSetup_Configured_LogsTriggeredByUserId()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var (service, _, lifetime, logger) = CreateService(configured: true);
+        lifetime.SetupGet(item => item.ApplicationStopping).Returns(new CancellationToken(true));
+
+        // Act
+        await service.ApplyStorageSetupAsync(new ApplyStorageSetupCommand { TriggeredByUserId = userId }, CancellationToken.None);
+
+        // Assert
+        logger.Verify(
+            x => x.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains(userId.ToString(), StringComparison.Ordinal)),
+                It.IsAny<Exception>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+    }
+
+    private static (ApplyStorageSetupService Service, PolyBucketDbContext Context, Mock<IHostApplicationLifetime> Lifetime, Mock<ILogger<ApplyStorageSetupService>> Logger) CreateService(bool configured)
     {
         var options = new DbContextOptionsBuilder<PolyBucketDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
@@ -57,10 +80,11 @@ public class ApplyStorageSetupServiceTests
         context.SaveChanges();
         var lifetime = new Mock<IHostApplicationLifetime>();
         lifetime.SetupGet(item => item.ApplicationStopping).Returns(CancellationToken.None);
+        var logger = new Mock<ILogger<ApplyStorageSetupService>>();
         var service = new ApplyStorageSetupService(
             new ApplyStorageSetupRepository(context),
             lifetime.Object,
-            NullLogger<ApplyStorageSetupService>.Instance);
-        return (service, context, lifetime);
+            logger.Object);
+        return (service, context, lifetime, logger);
     }
 }

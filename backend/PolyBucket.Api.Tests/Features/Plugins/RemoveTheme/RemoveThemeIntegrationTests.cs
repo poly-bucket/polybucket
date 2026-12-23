@@ -27,12 +27,26 @@ public class RemoveThemeIntegrationTests : PluginsIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    [Fact(DisplayName = "When the theme is not active, RemoveTheme returns BadRequest.")]
-    public async Task RemoveTheme_Inactive_ReturnsBadRequest()
+    [Fact(DisplayName = "When the caller lacks PLUGIN_CONFIGURE, RemoveTheme returns Forbidden.")]
+    public async Task RemoveTheme_User_ReturnsForbidden()
     {
         // Arrange
         await ResetStateAsync();
         using var client = await UserClient("remove-theme@test.com");
+
+        // Act
+        var response = await client.DeleteAsync("/api/plugins/themes/not-active");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When PLUGIN_CONFIGURE is granted and the theme is not active, RemoveTheme returns BadRequest.")]
+    public async Task RemoveTheme_Inactive_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        using var client = await ClientWithPermission("remove-theme-config@test.com", "plugin.configure");
 
         // Act
         var response = await client.DeleteAsync("/api/plugins/themes/not-active");
