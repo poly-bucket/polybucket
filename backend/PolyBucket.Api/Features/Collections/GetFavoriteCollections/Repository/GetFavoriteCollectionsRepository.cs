@@ -20,7 +20,7 @@ namespace PolyBucket.Api.Features.Collections.GetFavoriteCollections.Repository
         public async Task<IEnumerable<GetFavoriteCollectionsResponse>> GetFavoriteCollectionsByUserIdAsync(Guid userId)
         {
             var collections = await _context.Collections
-                .Where(c => c.OwnerId == userId && c.Favorite)
+                .Where(c => c.OwnerId == userId && c.Favorite && c.DeletedAt == null)
                 .Select(c => new GetFavoriteCollectionsResponse
                 {
                     Id = c.Id,
@@ -30,7 +30,9 @@ namespace PolyBucket.Api.Features.Collections.GetFavoriteCollections.Repository
                     Avatar = c.Avatar,
                     Favorite = c.Favorite,
                     DisplayOrder = c.DisplayOrder,
-                    ModelCount = c.CollectionModels.Count,
+                    ModelCount = c.CollectionModels.Count(cm =>
+                        cm.Model.DeletedAt == null
+                        && (cm.Model.Privacy != PrivacySettings.Private || cm.Model.AuthorId == userId)),
                     CreatedAt = c.CreatedAt,
                     UpdatedAt = c.UpdatedAt ?? c.CreatedAt
                 })

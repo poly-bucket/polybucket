@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PolyBucket.Database.Entities.Models.Enums;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Api.Features.Collections.Domain.Enums;
 using PolyBucket.Api.Features.Users.GetPublicUserCollections.Domain;
@@ -72,7 +73,11 @@ public class GetPublicUserCollectionsRepository(PolyBucketDbContext dbContext) :
                 Visibility = c.Visibility.ToString(),
                 CreatedAt = c.CreatedAt,
                 UpdatedAt = c.UpdatedAt ?? c.CreatedAt,
-                ModelCount = c.CollectionModels.Count(cm => cm.Model.DeletedAt == null),
+                ModelCount = c.CollectionModels.Count(cm =>
+                    cm.Model.DeletedAt == null
+                    && (cm.Model.Privacy != PrivacySettings.Private
+                        || (query.RequestingUserId.HasValue && cm.Model.AuthorId == query.RequestingUserId.Value)
+                        || query.CanViewPrivateModels)),
                 IsPasswordProtected = c.PasswordHash != null
             })
             .ToListAsync(cancellationToken);

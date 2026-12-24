@@ -49,6 +49,15 @@ public abstract class CollectionsIntegrationTest : BaseIntegrationTest
         return (await AuthorizedClient(email), user);
     }
 
+    protected async Task<(HttpClient Client, User User)> ClientWithModelViewPrivateAsync(string email)
+    {
+        var user = await CreateTestUser(email, Password);
+        var role = await AclIntegrationUsers.AddRole(DbContext, ($"Mvp{Guid.NewGuid():N}")[..12], 40);
+        await AclIntegrationUsers.Grant(DbContext, role.Id, PermissionConstants.MODEL_VIEW_PRIVATE);
+        await AclIntegrationUsers.SetPrimaryRole(DbContext, user.Id, role.Id);
+        return (await AuthorizedClient(email), user);
+    }
+
     protected async Task<(HttpClient Client, User User)> ClientWithDeleteAnyAsync(string email)
     {
         var user = await CreateTestUser(email, Password);

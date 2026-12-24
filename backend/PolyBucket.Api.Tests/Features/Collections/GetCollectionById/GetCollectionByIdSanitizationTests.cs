@@ -8,10 +8,13 @@ using Moq;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Api.Features.Collections.Domain;
 using PolyBucket.Api.Features.Collections.Domain.Enums;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Collections.GetCollectionById.Domain;
 using PolyBucket.Api.Features.Collections.GetCollectionById.Repository;
 using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using PolyBucket.Database.Entities.Models.Enums;
+using System.Linq;
 using Shouldly;
 using Xunit;
 
@@ -22,16 +25,24 @@ public class GetCollectionByIdSanitizationTests
     private readonly Mock<ICollectionRepository> _repository = new();
     private readonly Mock<IHttpContextAccessor> _httpContextAccessor = new();
     private readonly Mock<IThumbnailUrlResolver> _thumbnails = new();
+    private readonly Mock<IPermissionService> _permissions = new();
     private readonly GetCollectionByIdQueryHandler _handler;
 
     public GetCollectionByIdSanitizationTests()
     {
         _httpContextAccessor.Setup(x => x.HttpContext).Returns((HttpContext?)null);
+        _permissions
+            .Setup(p => p.HasPermissionAsync(It.IsAny<Guid>(), PermissionConstants.MODEL_VIEW_PRIVATE))
+            .ReturnsAsync(false);
         _thumbnails
             .Setup(s => s.ResolveAsync(It.IsAny<Guid>(), It.IsAny<PrivacySettings>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Guid id, PrivacySettings _, string? url, CancellationToken _) =>
                 string.IsNullOrWhiteSpace(url) ? url : $"/api/models/{id}/thumbnail/{url.Split('/')[^1]}");
-        _handler = new GetCollectionByIdQueryHandler(_repository.Object, _httpContextAccessor.Object, _thumbnails.Object);
+        _handler = new GetCollectionByIdQueryHandler(
+            _repository.Object,
+            _httpContextAccessor.Object,
+            _thumbnails.Object,
+            _permissions.Object);
     }
 
     [Fact(DisplayName = "When getting a public collection, the handler returns a DTO without leaking owner credentials or password hashes.")]
@@ -208,6 +219,130 @@ public class GetCollectionByIdSanitizationTests
         // Assert
         response.RequiresPassword.ShouldBeFalse();
         response.Collection.ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "When a collection contains another user's private model, a stranger does not see it or its thumbnail.")]
+    public async Task Handle_OtherUsersPrivateModel_OmittedForStranger()
+    {
+        // Arrange
+        var collectionId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var privateModelId = Guid.NewGuid();
+        var strangerId = Guid.NewGuid();
+        SignIn(strangerId);
+        var collection = new Collection
+        {
+            Id = collectionId,
+            Name = "Public Set",
+            Visibility = CollectionVisibility.Public,
+            OwnerId = ownerId,
+            CollectionModels =
+            [
+                new CollectionModel
+                {
+                    CollectionId = collectionId,
+                    ModelId = privateModelId,
+                    Model = new Model
+                    {
+                        Id = privateModelId,
+                        Name = "secret-part",
+                        AuthorId = Guid.NewGuid(),
+                        Privacy = PrivacySettings.Private,
+                        ThumbnailUrl = "models/secret/cover.png"
+                    }
+                }
+            ]
+        };
+        _repository.Setup(r => r.GetCollectionByIdAsync(collectionId)).ReturnsAsync(collection);
+
+        // Act
+        var response = await _handler.Handle(new GetCollectionByIdQuery { Id = collectionId }, CancellationToken.None);
+
+        // Assert
+        response.Collection!.CollectionModels.ShouldBeEmpty();
+        _thumbnails.Verify(
+            s => s.ResolveAsync(privateModelId, PrivacySettings.Private, It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact(DisplayName = "When the viewer holds model.view.private, another user's private model remains visible.")]
+    public async Task Handle_ModelViewPrivate_SeesPrivateModel()
+    {
+        // Arrange
+        var collectionId = Guid.NewGuid();
+        var viewerId = Guid.NewGuid();
+        var privateModelId = Guid.NewGuid();
+        SignIn(viewerId);
+        _permissions
+            .Setup(p => p.HasPermissionAsync(viewerId, PermissionConstants.MODEL_VIEW_PRIVATE))
+            .ReturnsAsync(true);
+        var collection = new Collection
+        {
+            Id = collectionId,
+            Name = "Public Set",
+            Visibility = CollectionVisibility.Public,
+            OwnerId = Guid.NewGuid(),
+            CollectionModels =
+            [
+                new CollectionModel
+                {
+                    CollectionId = collectionId,
+                    ModelId = privateModelId,
+                    Model = new Model
+                    {
+                        Id = privateModelId,
+                        Name = "secret-part",
+                        AuthorId = Guid.NewGuid(),
+                        Privacy = PrivacySettings.Private
+                    }
+                }
+            ]
+        };
+        _repository.Setup(r => r.GetCollectionByIdAsync(collectionId)).ReturnsAsync(collection);
+
+        // Act
+        var response = await _handler.Handle(new GetCollectionByIdQuery { Id = collectionId }, CancellationToken.None);
+
+        // Assert
+        response.Collection!.CollectionModels.Single().Model!.Name.ShouldBe("secret-part");
+    }
+
+    [Fact(DisplayName = "When a collection model is soft-deleted, it is omitted from the response.")]
+    public async Task Handle_SoftDeletedModel_Omitted()
+    {
+        // Arrange
+        var collectionId = Guid.NewGuid();
+        var modelId = Guid.NewGuid();
+        var collection = new Collection
+        {
+            Id = collectionId,
+            Name = "Public Set",
+            Visibility = CollectionVisibility.Public,
+            OwnerId = Guid.NewGuid(),
+            CollectionModels =
+            [
+                new CollectionModel
+                {
+                    CollectionId = collectionId,
+                    ModelId = modelId,
+                    Model = new Model
+                    {
+                        Id = modelId,
+                        Name = "gone-part",
+                        AuthorId = Guid.NewGuid(),
+                        Privacy = PrivacySettings.Public,
+                        DeletedAt = DateTime.UtcNow
+                    }
+                }
+            ]
+        };
+        _repository.Setup(r => r.GetCollectionByIdAsync(collectionId)).ReturnsAsync(collection);
+
+        // Act
+        var response = await _handler.Handle(new GetCollectionByIdQuery { Id = collectionId }, CancellationToken.None);
+
+        // Assert
+        response.Collection!.CollectionModels.ShouldBeEmpty();
     }
 
     private void SignIn(Guid userId)

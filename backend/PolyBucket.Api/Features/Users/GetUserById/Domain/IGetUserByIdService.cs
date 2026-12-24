@@ -6,5 +6,5 @@ namespace PolyBucket.Api.Features.Users.GetUserById.Domain;
 
 public interface IGetUserByIdService
 {
-    Task<GetUserByIdResult> GetUserByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<GetUserByIdResult> GetUserByIdAsync(GetUserByIdQuery query, CancellationToken cancellationToken = default);
 }

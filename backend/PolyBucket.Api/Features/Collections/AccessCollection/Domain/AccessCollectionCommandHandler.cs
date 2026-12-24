@@ -1,4 +1,6 @@
 using MediatR;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Collections.Domain;
 using PolyBucket.Api.Features.Collections.Domain.Enums;
 using PolyBucket.Api.Features.Collections.AccessCollection.Repository;
@@ -7,6 +9,7 @@ using PolyBucket.Api.Features.Models.GetModelThumbnail.Domain;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -16,12 +19,14 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
         ICollectionRepository repository,
         IHttpContextAccessor httpContextAccessor,
         IPasswordHasher passwordHasher,
-        IThumbnailUrlResolver thumbnailUrlResolver) : IRequestHandler<AccessCollectionCommand, AccessCollectionResponse>
+        IThumbnailUrlResolver thumbnailUrlResolver,
+        IPermissionService permissionService) : IRequestHandler<AccessCollectionCommand, AccessCollectionResponse>
     {
         private readonly ICollectionRepository _repository = repository;
         private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
         private readonly IPasswordHasher _passwordHasher = passwordHasher;
         private readonly IThumbnailUrlResolver _thumbnailUrlResolver = thumbnailUrlResolver;
+        private readonly IPermissionService _permissionService = permissionService;
 
         public async Task<AccessCollectionResponse> Handle(AccessCollectionCommand request, CancellationToken cancellationToken)
         {
@@ -37,15 +42,14 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
             }
 
             var userId = _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var isOwner = userId != null && collection.OwnerId == Guid.Parse(userId);
+            Guid? viewerUserId = Guid.TryParse(userId, out var parsedViewerId) ? parsedViewerId : null;
+            var isOwner = viewerUserId.HasValue && collection.OwnerId == viewerUserId.Value;
 
-            // Public collections are always accessible
             if (collection.Visibility == CollectionVisibility.Public)
             {
-                return await AccessibleAsync(collection, cancellationToken);
+                return await AccessibleAsync(collection, viewerUserId, cancellationToken);
             }
 
-            // Private collections - only owner can access
             if (collection.Visibility == CollectionVisibility.Private)
             {
                 if (!isOwner)
@@ -57,18 +61,16 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
                     };
                 }
 
-                return await AccessibleAsync(collection, cancellationToken);
+                return await AccessibleAsync(collection, viewerUserId, cancellationToken);
             }
 
-            // Unlisted collections - owner can always access, others need password if set
             if (collection.Visibility == CollectionVisibility.Unlisted)
             {
                 if (isOwner)
                 {
-                    return await AccessibleAsync(collection, cancellationToken);
+                    return await AccessibleAsync(collection, viewerUserId, cancellationToken);
                 }
 
-                // Check if password is required
                 if (!string.IsNullOrEmpty(collection.PasswordHash))
                 {
                     if (string.IsNullOrEmpty(request.Password))
@@ -81,7 +83,6 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
                         };
                     }
 
-                    // Verify password
                     if (!_passwordHasher.VerifyPassword(request.Password, collection.PasswordHash))
                     {
                         return new AccessCollectionResponse
@@ -93,7 +94,7 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
                     }
                 }
 
-                return await AccessibleAsync(collection, cancellationToken);
+                return await AccessibleAsync(collection, viewerUserId, cancellationToken);
             }
 
             return new AccessCollectionResponse
@@ -103,9 +104,21 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
             };
         }
 
-        private async Task<AccessCollectionResponse> AccessibleAsync(Collection collection, CancellationToken cancellationToken)
+        private async Task<AccessCollectionResponse> AccessibleAsync(
+            Collection collection,
+            Guid? viewerUserId,
+            CancellationToken cancellationToken)
         {
-            var dto = AccessCollectionMapper.ToDto(collection);
+            var canViewPrivateModels = viewerUserId.HasValue
+                && await _permissionService.HasPermissionAsync(
+                    viewerUserId.Value,
+                    PermissionConstants.MODEL_VIEW_PRIVATE);
+
+            var visibleModels = collection.CollectionModels
+                .Where(cm => CollectionModelVisibility.IsVisibleToViewer(cm.Model, viewerUserId, canViewPrivateModels))
+                .ToList();
+
+            var dto = AccessCollectionMapper.ToDto(collection, visibleModels);
             foreach (var item in dto.CollectionModels)
             {
                 if (item.Model == null)
@@ -113,7 +126,7 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
                     continue;
                 }
 
-                var source = collection.CollectionModels
+                var source = visibleModels
                     .FirstOrDefault(entry => entry.ModelId == item.ModelId)
                     ?.Model;
                 if (source == null)
@@ -135,4 +148,4 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
             };
         }
     }
-} 
+}

@@ -79,8 +79,8 @@ public class AddModelToCollectionIntegrationTests : CollectionsIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    [Fact(DisplayName = "When the model is soft-deleted, POST /api/collections/{collectionId}/models/{modelId} still returns NoContent.")]
-    public async Task Add_SoftDeletedModel_ReturnsNoContent()
+    [Fact(DisplayName = "When the model is soft-deleted, POST /api/collections/{collectionId}/models/{modelId} returns NotFound.")]
+    public async Task Add_SoftDeletedModel_ReturnsNotFound()
     {
         // Arrange
         await ResetStateAsync();
@@ -93,9 +93,50 @@ public class AddModelToCollectionIntegrationTests : CollectionsIntegrationTest
         var response = await client.PostAsync($"/api/collections/{collection.Id}/models/{model.Id}", null);
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         DbContext.ChangeTracker.Clear();
-        (await DbContext.CollectionModels.CountAsync(item => item.CollectionId == collection.Id && item.ModelId == model.Id)).ShouldBe(1);
+        (await DbContext.CollectionModels.CountAsync(item => item.CollectionId == collection.Id && item.ModelId == model.Id)).ShouldBe(0);
+    }
+
+    [Fact(DisplayName = "When another user's private model is added, POST returns NotFound.")]
+    public async Task Add_OtherUsersPrivateModel_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var other = await CreateTestUser("add-private-other@test.com", Password);
+        var privateModel = await SeedModelAsync(other.Id, name: "Secret part");
+        privateModel.Privacy = PrivacySettings.Private;
+        await DbContext.SaveChangesAsync();
+        var (client, owner) = await UserClient("add-private-owner@test.com");
+        using var _ = client;
+        var collection = await SeedCollectionAsync(owner.Id, "Set");
+
+        // Act
+        var response = await client.PostAsync($"/api/collections/{collection.Id}/models/{privateModel.Id}", null);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        DbContext.ChangeTracker.Clear();
+        (await DbContext.CollectionModels.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact(DisplayName = "When the owner adds their own private model, POST returns NoContent.")]
+    public async Task Add_OwnPrivateModel_ReturnsNoContent()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var (client, user) = await UserClient("add-own-private@test.com");
+        using var _ = client;
+        var collection = await SeedCollectionAsync(user.Id, "Set");
+        var model = await SeedModelAsync(user.Id, name: "My secret");
+        model.Privacy = PrivacySettings.Private;
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var response = await client.PostAsync($"/api/collections/{collection.Id}/models/{model.Id}", null);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     [Fact(DisplayName = "When a model is added twice, the first call returns NoContent and the second returns BadRequest.")]

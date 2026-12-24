@@ -14,6 +14,7 @@ public class GetPublicUserCollectionsQuery
     public bool SortDescending { get; set; } = true;
     public Guid? RequestingUserId { get; set; }
     public bool IsRequestingUserAdmin { get; set; }
+    public bool CanViewPrivateModels { get; set; }
 }
 
 public class GetPublicUserCollectionsResult

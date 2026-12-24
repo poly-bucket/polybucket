@@ -17,7 +17,7 @@ public class GetUserProfileRepository(PolyBucketDbContext dbContext) : IGetUserP
         return dbContext.Users
             .Include(u => u.Role)
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(u => u.Id == id && u.DeletedAt == null, cancellationToken);
     }
 
     public Task<User?> GetByUsernameWithRoleAsync(string username, CancellationToken cancellationToken = default)
@@ -25,7 +25,7 @@ public class GetUserProfileRepository(PolyBucketDbContext dbContext) : IGetUserP
         return dbContext.Users
             .Include(u => u.Role)
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Username == username, cancellationToken);
+            .FirstOrDefaultAsync(u => u.Username == username && u.DeletedAt == null, cancellationToken);
     }
 
     public async Task<GetUserProfileStatisticsRow> GetProfileStatisticsAsync(Guid userId, bool includePrivate, CancellationToken cancellationToken = default)

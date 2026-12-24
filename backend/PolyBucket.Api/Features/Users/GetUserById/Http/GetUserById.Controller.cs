@@ -1,32 +1,32 @@
 using System;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using PolyBucket.Api.Features.Users.GetUserById.Domain;
 using Microsoft.Extensions.Logging;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
+using PolyBucket.Api.Features.Users.GetUserById.Domain;
 
 namespace PolyBucket.Api.Features.Users.GetUserById.Http;
 
 [ApiController]
 [Route("api/users")]
 [Authorize]
-public class GetUserByIdController : ControllerBase
+public class GetUserByIdController(
+    IGetUserByIdService getUserByIdService,
+    IPermissionService permissionService,
+    ILogger<GetUserByIdController> logger) : ControllerBase
 {
-    private readonly IGetUserByIdService _getUserByIdService;
-    private readonly ILogger<GetUserByIdController> _logger;
-
-    public GetUserByIdController(IGetUserByIdService getUserByIdService, ILogger<GetUserByIdController> logger)
-    {
-        _getUserByIdService = getUserByIdService;
-        _logger = logger;
-    }
-
     /// <summary>
-    /// Get a user by id
+    /// Gets limited user fields by id for authenticated callers.
+    /// Email is returned only for the profile owner, users with admin.view.user.details, or when the owner enabled ShowEmail.
+    /// Private profiles return only the username to other viewers.
     /// </summary>
     [HttpGet("{id}")]
     [ProducesResponseType(200, Type = typeof(GetUserByIdResult))]
+    [ProducesResponseType(401)]
     [ProducesResponseType(404)]
     [ProducesResponseType(500)]
     [Produces("application/json")]
@@ -34,7 +34,26 @@ public class GetUserByIdController : ControllerBase
     {
         try
         {
-            var user = await _getUserByIdService.GetUserByIdAsync(id, cancellationToken);
+            Guid? requestingUserId = null;
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (Guid.TryParse(userIdClaim, out var parsedUserId))
+            {
+                requestingUserId = parsedUserId;
+            }
+
+            var canViewUserDetails = requestingUserId.HasValue
+                && await permissionService.HasPermissionAsync(
+                    requestingUserId.Value,
+                    PermissionConstants.ADMIN_VIEW_USER_DETAILS);
+
+            var query = new GetUserByIdQuery
+            {
+                Id = id,
+                RequestingUserId = requestingUserId,
+                CanViewUserDetails = canViewUserDetails
+            };
+
+            var user = await getUserByIdService.GetUserByIdAsync(query, cancellationToken);
             return user;
         }
         catch (KeyNotFoundException)
@@ -43,7 +62,7 @@ public class GetUserByIdController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error retrieving user with ID {Id}", id);
+            logger.LogError(ex, "Error retrieving user with ID {Id}", id);
             return StatusCode(500, new { message = "An error occurred while retrieving the user" });
         }
     }

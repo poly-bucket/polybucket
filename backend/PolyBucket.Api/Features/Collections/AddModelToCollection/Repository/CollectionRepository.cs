@@ -17,11 +17,11 @@ namespace PolyBucket.Api.Features.Collections.AddModelToCollection.Repository
                 .FirstOrDefaultAsync(c => c.Id == id);
         }
 
-        public async Task<bool> ModelExistsAsync(Guid modelId)
+        public Task<Model?> GetModelPrivacyInfoAsync(Guid modelId)
         {
-            return await _context.Models
+            return _context.Models
                 .AsNoTracking()
-                .AnyAsync(m => m.Id == modelId);
+                .FirstOrDefaultAsync(m => m.Id == modelId);
         }
 
         public async Task<bool> IsModelInCollectionAsync(Guid collectionId, Guid modelId)

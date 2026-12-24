@@ -61,8 +61,10 @@ public class GetPublicUserCollectionsController : ControllerBase
 
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
             Guid? requestingUserId = Guid.TryParse(userIdClaim, out var parsedUserId) ? parsedUserId : null;
-            var canViewPrivate = requestingUserId.HasValue
+            var canViewPrivateCollections = requestingUserId.HasValue
                 && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.COLLECTION_VIEW_PRIVATE);
+            var canViewPrivateModels = requestingUserId.HasValue
+                && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.MODEL_VIEW_PRIVATE);
             var query = new GetPublicUserCollectionsQuery
             {
                 UserId = userId,
@@ -72,7 +74,8 @@ public class GetPublicUserCollectionsController : ControllerBase
                 SortBy = sortBy,
                 SortDescending = sortDescending,
                 RequestingUserId = requestingUserId,
-                IsRequestingUserAdmin = canViewPrivate
+                IsRequestingUserAdmin = canViewPrivateCollections,
+                CanViewPrivateModels = canViewPrivateModels
             };
 
             var response = await _getPublicUserCollectionsService.GetPublicUserCollectionsAsync(query, cancellationToken);
@@ -128,8 +131,10 @@ public class GetPublicUserCollectionsController : ControllerBase
 
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
             Guid? requestingUserId = Guid.TryParse(userIdClaim, out var parsedUserId) ? parsedUserId : null;
-            var canViewPrivate = requestingUserId.HasValue
+            var canViewPrivateCollections = requestingUserId.HasValue
                 && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.COLLECTION_VIEW_PRIVATE);
+            var canViewPrivateModels = requestingUserId.HasValue
+                && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.MODEL_VIEW_PRIVATE);
             var query = new GetPublicUserCollectionsQuery
             {
                 Username = username,
@@ -139,7 +144,8 @@ public class GetPublicUserCollectionsController : ControllerBase
                 SortBy = sortBy,
                 SortDescending = sortDescending,
                 RequestingUserId = requestingUserId,
-                IsRequestingUserAdmin = canViewPrivate
+                IsRequestingUserAdmin = canViewPrivateCollections,
+                CanViewPrivateModels = canViewPrivateModels
             };
 
             var response = await _getPublicUserCollectionsService.GetPublicUserCollectionsAsync(query, cancellationToken);

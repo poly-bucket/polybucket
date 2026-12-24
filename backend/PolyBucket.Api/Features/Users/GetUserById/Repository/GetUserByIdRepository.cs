@@ -15,6 +15,6 @@ public class GetUserByIdRepository(PolyBucketDbContext context) : IGetUserByIdRe
             .Include(u => u.Settings)
             .Include(u => u.Logins)
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(u => u.Id == id && u.DeletedAt == null, cancellationToken);
     }
 }

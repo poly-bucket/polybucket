@@ -81,7 +81,7 @@ namespace PolyBucket.Api.Features.Search.Repository
         {
             var visible = _context.Users
                 .AsNoTracking()
-                .Where(u => u.DeletedAt == null && u.IsProfilePublic);
+                .Where(u => u.DeletedAt == null && !u.IsBanned && u.IsProfilePublic);
 
             var scored = SearchQueryBuilder.ScoreUsers(visible, term, mode);
             var count = await scored.CountAsync(cancellationToken);

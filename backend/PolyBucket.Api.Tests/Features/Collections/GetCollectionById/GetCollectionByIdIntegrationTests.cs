@@ -109,4 +109,52 @@ public class GetCollectionByIdIntegrationTests : CollectionsIntegrationTest
         body.ShouldNotContain("stored-hash-value");
         body.ShouldContain("Locked");
     }
+
+    [Fact(DisplayName = "When a public collection links another user's private model, a stranger does not see that model.")]
+    public async Task GetById_PrivateModelInPublicCollection_HiddenFromStranger()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var modelAuthor = await CreateTestUser("col-private-author@test.com", Password);
+        var privateModel = await SeedModelAsync(modelAuthor.Id, name: "Secret widget");
+        privateModel.Privacy = PrivacySettings.Private;
+        await DbContext.SaveChangesAsync();
+        var (ownerClient, owner) = await UserClient("col-public-owner@test.com");
+        var collection = await SeedCollectionAsync(owner.Id, "Showcase", CollectionVisibility.Public);
+        await SeedLinkAsync(collection.Id, privateModel.Id);
+        var (strangerClient, _) = await UserClient("col-public-stranger@test.com");
+        using var _ = strangerClient;
+        ownerClient.Dispose();
+
+        // Act
+        var response = await strangerClient.GetAsync($"/api/collections/{collection.Id}");
+        var body = await response.Content.ReadAsStringAsync();
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        body.ShouldNotContain("Secret widget");
+    }
+
+    [Fact(DisplayName = "When the model owner views a public collection, their private model is visible.")]
+    public async Task GetById_PrivateModelVisibleToAuthor()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var (authorClient, author) = await UserClient("col-author-view@test.com");
+        using var _ = authorClient;
+        var privateModel = await SeedModelAsync(author.Id, name: "Author secret");
+        privateModel.Privacy = PrivacySettings.Private;
+        await DbContext.SaveChangesAsync();
+        var owner = await CreateTestUser("col-owner-for-author@test.com", Password);
+        var collection = await SeedCollectionAsync(owner.Id, "Mixed", CollectionVisibility.Public);
+        await SeedLinkAsync(collection.Id, privateModel.Id);
+
+        // Act
+        var response = await authorClient.GetAsync($"/api/collections/{collection.Id}");
+        var body = await response.Content.ReadAsStringAsync();
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        body.ShouldContain("Author secret");
+    }
 }

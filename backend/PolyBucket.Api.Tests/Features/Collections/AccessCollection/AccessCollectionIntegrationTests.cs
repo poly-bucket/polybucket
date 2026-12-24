@@ -94,4 +94,27 @@ public class AccessCollectionIntegrationTests : CollectionsIntegrationTest
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
+
+    [Fact(DisplayName = "When an unlocked unlisted collection links a private model, strangers do not see that model.")]
+    public async Task Access_UnlistedWithPrivateModel_HidesPrivateModelFromStranger()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var modelAuthor = await CreateTestUser("access-priv-author@test.com", Password);
+        var privateModel = await SeedModelAsync(modelAuthor.Id, name: "Vault part");
+        privateModel.Privacy = PrivacySettings.Private;
+        await DbContext.SaveChangesAsync();
+        var owner = await CreateTestUser("access-unlisted-owner@test.com", Password);
+        var collection = await SeedCollectionAsync(owner.Id, "Unlisted mix", CollectionVisibility.Unlisted);
+        await SeedLinkAsync(collection.Id, privateModel.Id);
+        using var client = Factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync($"/api/collections/{collection.Id}/access", new { collectionId = collection.Id });
+        var body = await response.Content.ReadAsStringAsync();
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        body.ShouldNotContain("Vault part");
+    }
 }

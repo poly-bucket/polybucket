@@ -74,7 +74,11 @@ namespace PolyBucket.Api.Features.Collections.GetUserCollections.Repository
                     Favorite = c.Favorite,
                     DisplayOrder = c.DisplayOrder,
                     IsPasswordProtected = c.PasswordHash != null,
-                    ModelCount = c.CollectionModels.Count(cm => cm.Model.DeletedAt == null),
+                    ModelCount = c.CollectionModels.Count(cm =>
+                        cm.Model.DeletedAt == null
+                        && (cm.Model.Privacy != PrivacySettings.Private
+                            || (query.RequestingUserId.HasValue && cm.Model.AuthorId == query.RequestingUserId.Value)
+                            || query.CanViewPrivateModels)),
                     CreatedAt = c.CreatedAt,
                     UpdatedAt = c.UpdatedAt
                 })

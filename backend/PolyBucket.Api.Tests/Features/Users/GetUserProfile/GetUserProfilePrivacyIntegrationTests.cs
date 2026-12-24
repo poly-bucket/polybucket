@@ -119,6 +119,38 @@ public class GetUserProfilePrivacyIntegrationTests : BaseIntegrationTest
         profile!.LastLoginAt.ShouldBeNull();
     }
 
+    [Fact(DisplayName = "When a user is soft-deleted, profile by id returns 404.")]
+    public async Task GetProfile_SoftDeleted_ById_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var target = await UserFactory.CreateTestUser("deleted-id@test.com");
+        target.DeletedAt = DateTime.UtcNow;
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var response = await Factory.CreateClient().GetAsync($"/api/users/profile/{target.Id}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact(DisplayName = "When a user is soft-deleted, profile by username returns 404.")]
+    public async Task GetProfile_SoftDeleted_ByUsername_ReturnsNotFound()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var target = await UserFactory.CreateTestUser("deleted-name@test.com");
+        target.DeletedAt = DateTime.UtcNow;
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var response = await Factory.CreateClient().GetAsync($"/api/users/profile/by-username/{target.Username}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     private static JsonSerializerOptions JsonOptions => new()
     {
         PropertyNameCaseInsensitive = true

@@ -404,6 +404,25 @@ public class SearchIntegrationTests : BaseIntegrationTest
         deletedResult.Results.ShouldBeEmpty();
     }
 
+    [Fact(DisplayName = "When a banned user has a public profile, search omits that user.")]
+    public async Task Search_BannedPublicUser_AreAbsent()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var banned = await CreateTestUser();
+        banned.Username = "qxbannedvisible";
+        banned.IsProfilePublic = true;
+        banned.IsBanned = true;
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var result = await SearchAsync("/api/search?query=qxbannedvisible&type=Users");
+
+        // Assert
+        result.Results.ShouldBeEmpty();
+        result.Counts.Users.ShouldBe(0);
+    }
+
     [Fact(DisplayName = "When the query is an email address, search does not return that user.")]
     public async Task Search_Email_IsNotAMatchField()
     {

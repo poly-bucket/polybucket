@@ -43,11 +43,14 @@ namespace PolyBucket.Api.Features.Collections.GetUserCollections.Http
             if (page < 1) page = 1;
             if (pageSize < 1 || pageSize > 100) pageSize = 12;
 
+            var canViewPrivateCollections = await _permissionService.HasPermissionAsync(userId, PermissionConstants.COLLECTION_VIEW_PRIVATE);
+            var canViewPrivateModels = await _permissionService.HasPermissionAsync(userId, PermissionConstants.MODEL_VIEW_PRIVATE);
             var response = await _getUserCollectionsService.GetUserCollectionsAsync(new GetUserCollectionsQuery
             {
                 TargetUserId = userId,
                 RequestingUserId = userId,
-                IsRequestingUserAdmin = await _permissionService.HasPermissionAsync(userId, PermissionConstants.COLLECTION_VIEW_PRIVATE),
+                IsRequestingUserAdmin = canViewPrivateCollections,
+                CanViewPrivateModels = canViewPrivateModels,
                 Page = page,
                 PageSize = pageSize,
                 SearchQuery = searchQuery
@@ -83,13 +86,16 @@ namespace PolyBucket.Api.Features.Collections.GetUserCollections.Http
 
             try
             {
-                var canViewPrivate = requestingUserId.HasValue
+                var canViewPrivateCollections = requestingUserId.HasValue
                     && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.COLLECTION_VIEW_PRIVATE);
+                var canViewPrivateModels = requestingUserId.HasValue
+                    && await _permissionService.HasPermissionAsync(requestingUserId.Value, PermissionConstants.MODEL_VIEW_PRIVATE);
                 var response = await _getUserCollectionsService.GetUserCollectionsAsync(new GetUserCollectionsQuery
                 {
                     TargetUserId = userId,
                     RequestingUserId = requestingUserId,
-                    IsRequestingUserAdmin = canViewPrivate,
+                    IsRequestingUserAdmin = canViewPrivateCollections,
+                    CanViewPrivateModels = canViewPrivateModels,
                     Page = page,
                     PageSize = pageSize,
                     SearchQuery = searchQuery

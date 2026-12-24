@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Moq;
+using PolyBucket.Api.Features.ACL.Domain;
+using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Features.Collections.AccessCollection.Domain;
 using PolyBucket.Api.Features.Collections.AccessCollection.Repository;
@@ -14,6 +16,7 @@ public class AccessCollectionCommandHandlerTests
     private readonly Mock<ICollectionRepository> _repository = new();
     private readonly Mock<IPasswordHasher> _hasher = new();
     private readonly Mock<IThumbnailUrlResolver> _thumbnails = new();
+    private readonly Mock<IPermissionService> _permissions = new();
 
     [Fact(DisplayName = "When the collection is public, access succeeds and the DTO has no password hash.")]
     public async Task Handle_Public_ReturnsCollectionWithoutHash()
@@ -146,8 +149,18 @@ public class AccessCollectionCommandHandlerTests
         result.Message.ShouldBe("Collection not found");
     }
 
-    private AccessCollectionCommandHandler Handler(Guid? userId) =>
-        new(_repository.Object, CollectionTestUsers.Accessor(userId), _hasher.Object, _thumbnails.Object);
+    private AccessCollectionCommandHandler Handler(Guid? userId)
+    {
+        _permissions
+            .Setup(p => p.HasPermissionAsync(It.IsAny<Guid>(), PermissionConstants.MODEL_VIEW_PRIVATE))
+            .ReturnsAsync(false);
+        return new AccessCollectionCommandHandler(
+            _repository.Object,
+            CollectionTestUsers.Accessor(userId),
+            _hasher.Object,
+            _thumbnails.Object,
+            _permissions.Object);
+    }
 
     private static AccessCollectionCommand Command(Guid id, string? password = null) =>
         new() { CollectionId = id, Password = password };

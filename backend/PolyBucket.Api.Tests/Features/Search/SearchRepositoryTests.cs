@@ -336,6 +336,21 @@ namespace PolyBucket.Api.Tests.Features.Search
             byUnknown.ShouldBe(new[] { "Qxsort newer", "Qxsort older" });
         }
 
+        [Fact(DisplayName = "When a user is banned with a public profile, user search omits them.")]
+        public async Task SearchAsync_BannedPublicUser_Omitted()
+        {
+            // Arrange
+            var banned = AddUser("qxbannedpublic", isProfilePublic: true);
+            banned.IsBanned = true;
+            await _context.SaveChangesAsync();
+
+            // Act
+            var result = await _searchRepository.SearchAsync(Query("qxbannedpublic", SearchType.Users));
+
+            // Assert
+            result.Results.ShouldBeEmpty();
+        }
+
         [Fact(DisplayName = "When users are hidden, private, or deleted, search omits them. Email is not a match field.")]
         public async Task SearchAsync_UserVisibility_OmitsHiddenRowsAndEmail()
         {

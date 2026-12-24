@@ -7,17 +7,32 @@ namespace PolyBucket.Api.Features.Users.GetUserById.Domain;
 
 public class GetUserByIdService(IGetUserByIdRepository repository) : IGetUserByIdService
 {
-    public async Task<GetUserByIdResult> GetUserByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<GetUserByIdResult> GetUserByIdAsync(GetUserByIdQuery query, CancellationToken cancellationToken = default)
     {
-        var user = await repository.GetByIdAsNoTrackingAsync(id, cancellationToken);
+        var user = await repository.GetByIdAsNoTrackingAsync(query.Id, cancellationToken);
         if (user == null)
         {
-            throw new KeyNotFoundException($"User with ID {id} not found");
+            throw new KeyNotFoundException($"User with ID {query.Id} not found");
         }
 
+        var canViewSensitive = query.CanViewUserDetails
+            || (query.RequestingUserId.HasValue && query.RequestingUserId.Value == user.Id);
+
+        if (!user.IsProfilePublic && !canViewSensitive)
+        {
+            return new GetUserByIdResult
+            {
+                Username = user.Username,
+                Email = null,
+                FirstName = null,
+                LastName = null
+            };
+        }
+
+        var showEmail = canViewSensitive || user.ShowEmail;
         return new GetUserByIdResult
         {
-            Email = user.Email,
+            Email = showEmail ? user.Email : null,
             FirstName = user.FirstName,
             LastName = user.LastName,
             Username = user.Username

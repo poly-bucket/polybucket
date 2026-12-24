@@ -1,12 +1,13 @@
 using PolyBucket.Api.Features.Collections.Domain;
 using PolyBucket.Api.Features.Collections.GetCollectionById.Http;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace PolyBucket.Api.Features.Collections.GetCollectionById.Domain;
 
 public static class GetCollectionByIdMapper
 {
-    public static GetCollectionByIdResponseDto ToDto(Collection collection)
+    public static GetCollectionByIdResponseDto ToDto(Collection collection, IReadOnlyList<CollectionModel> collectionModels)
     {
         return new GetCollectionByIdResponseDto
         {
@@ -30,7 +31,7 @@ public static class GetCollectionByIdMapper
             IsPasswordProtected = !string.IsNullOrEmpty(collection.PasswordHash),
             CreatedAt = collection.CreatedAt,
             UpdatedAt = collection.UpdatedAt,
-            CollectionModels = collection.CollectionModels
+            CollectionModels = collectionModels
                 .Select(cm => new GetCollectionByIdCollectionModelDto
                 {
                     CollectionId = cm.CollectionId,
