@@ -1,31 +1,44 @@
 import { describe, it, expect, vi } from "vitest";
+import { ADMIN_SYSTEM_SETTINGS_PERMISSION } from "./adminAccess";
 import { MODEL_QUEUE_PERMISSION, resolveModerationEntry } from "./modelQueueAccess";
 
 const ORIGIN = "http://localhost:3000";
 
 describe("resolveModerationEntry", () => {
-  it("allows an Admin into moderation without loading permissions", async () => {
+  it("allows an Admin into moderation when the queue permission is present", async () => {
     // Arrange
-    const loadPermissions = vi.fn();
+    const loadPermissions = vi.fn().mockResolvedValue([MODEL_QUEUE_PERMISSION]);
 
     // Act
     const result = await resolveModerationEntry("/moderation/models", ORIGIN, true, ["Admin"], loadPermissions);
 
     // Assert
     expect(result).toBeNull();
-    expect(loadPermissions).not.toHaveBeenCalled();
+    expect(loadPermissions).toHaveBeenCalledOnce();
   });
 
-  it("keeps a User out of admin pages without loading permissions", async () => {
+  it("keeps a User out of admin pages when admin permission is absent", async () => {
     // Arrange
-    const loadPermissions = vi.fn();
+    const loadPermissions = vi.fn().mockResolvedValue([]);
 
     // Act
     const result = await resolveModerationEntry("/admin/users", ORIGIN, true, ["User"], loadPermissions);
 
     // Assert
     expect(result).toBe("/dashboard");
-    expect(loadPermissions).not.toHaveBeenCalled();
+    expect(loadPermissions).toHaveBeenCalledOnce();
+  });
+
+  it("allows a custom role into admin pages when admin permission is present", async () => {
+    // Arrange
+    const loadPermissions = vi.fn().mockResolvedValue([ADMIN_SYSTEM_SETTINGS_PERMISSION]);
+
+    // Act
+    const result = await resolveModerationEntry("/admin/users", ORIGIN, true, ["CustomAdmin"], loadPermissions);
+
+    // Assert
+    expect(result).toBeNull();
+    expect(loadPermissions).toHaveBeenCalledOnce();
   });
 
   it("allows a custom role into moderation when the queue permission is present", async () => {

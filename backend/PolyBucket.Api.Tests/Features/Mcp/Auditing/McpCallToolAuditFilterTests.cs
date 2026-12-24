@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -98,8 +99,7 @@ public class McpCallToolAuditFilterTests
     private static RequestContext<CallToolRequestParams> CreateRequestContext(IServiceProvider services)
     {
         var requestType = typeof(RequestContext<>).MakeGenericType(typeof(CallToolRequestParams));
-        var request = Activator.CreateInstance(requestType)
-            ?? throw new InvalidOperationException("Failed to create MCP request context.");
+        var request = RuntimeHelpers.GetUninitializedObject(requestType);
 
         var servicesProperty = requestType.GetProperty(
             nameof(RequestContext<CallToolRequestParams>.Services),

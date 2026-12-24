@@ -127,21 +127,20 @@ namespace PolyBucket.Api.Tests
 
                 if (userRole != null)
                 {
-                    var userScopedPermissions = allPermissions.Where(p =>
-                        !p.Name.Contains(".any", StringComparison.OrdinalIgnoreCase)
-                        && !p.Name.StartsWith("admin.", StringComparison.OrdinalIgnoreCase)
-                        && !p.Name.StartsWith("moderation.", StringComparison.OrdinalIgnoreCase)
-                        && !string.Equals(p.Name, PermissionConstants.MODEL_VIEW_PRIVATE, StringComparison.OrdinalIgnoreCase)
-                        && !string.Equals(p.Name, PermissionConstants.PLUGIN_MANAGE, StringComparison.OrdinalIgnoreCase)
-                        && !string.Equals(p.Name, PermissionConstants.PLUGIN_CONFIGURE, StringComparison.OrdinalIgnoreCase)).ToList();
+                    var userPermissionNames = PermissionConstants.DefaultRoles.USER.Values
+                        .SelectMany(names => names)
+                        .Distinct()
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                    var userPermissions = userScopedPermissions.Select(p => new RolePermission
-                    {
-                        RoleId = userRole.Id,
-                        PermissionId = p.Id,
-                        IsGranted = true,
-                        GrantedByUserId = null
-                    }).ToList();
+                    var userPermissions = allPermissions
+                        .Where(p => userPermissionNames.Contains(p.Name))
+                        .Select(p => new RolePermission
+                        {
+                            RoleId = userRole.Id,
+                            PermissionId = p.Id,
+                            IsGranted = true,
+                            GrantedByUserId = null
+                        }).ToList();
                     await context.RolePermissions.AddRangeAsync(userPermissions);
                 }
 
@@ -200,21 +199,20 @@ namespace PolyBucket.Api.Tests
 
             if (userRole != null && allPermissions.Count > 0)
             {
-                var userScopedPermissions = allPermissions.Where(p =>
-                    !p.Name.Contains(".any", StringComparison.OrdinalIgnoreCase)
-                    && !p.Name.StartsWith("admin.", StringComparison.OrdinalIgnoreCase)
-                    && !p.Name.StartsWith("moderation.", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(p.Name, PermissionConstants.MODEL_VIEW_PRIVATE, StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(p.Name, PermissionConstants.PLUGIN_MANAGE, StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(p.Name, PermissionConstants.PLUGIN_CONFIGURE, StringComparison.OrdinalIgnoreCase)).ToList();
+                var userPermissionNames = PermissionConstants.DefaultRoles.USER.Values
+                    .SelectMany(names => names)
+                    .Distinct()
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                var userPermissions = userScopedPermissions.Select(p => new RolePermission
-                {
-                    RoleId = userRole.Id,
-                    PermissionId = p.Id,
-                    IsGranted = true,
-                    GrantedByUserId = null
-                }).ToList();
+                var userPermissions = allPermissions
+                    .Where(p => userPermissionNames.Contains(p.Name))
+                    .Select(p => new RolePermission
+                    {
+                        RoleId = userRole.Id,
+                        PermissionId = p.Id,
+                        IsGranted = true,
+                        GrantedByUserId = null
+                    }).ToList();
                 await context.RolePermissions.AddRangeAsync(userPermissions);
             }
 

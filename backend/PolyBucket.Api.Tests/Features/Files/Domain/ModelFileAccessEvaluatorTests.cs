@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Moq;
 using PolyBucket.Api.Features.Files.Domain;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Database.Entities.ACL;
@@ -136,8 +137,7 @@ public class ModelFileAccessEvaluatorTests
         // Arrange
         AllowDownloads();
         var userId = Guid.NewGuid();
-        _permissionService.Setup(service => service.IsAdminAsync(userId)).ReturnsAsync(true);
-        _permissionService.Setup(service => service.GetUserRoleAsync(userId)).ReturnsAsync(new Role { Name = "User" });
+        _permissionService.Setup(service => service.HasPermissionAsync(userId, PermissionConstants.MODEL_VIEW_PRIVATE)).ReturnsAsync(true);
         var model = PublicModel();
         model.Privacy = PrivacySettings.Private;
 
@@ -154,8 +154,7 @@ public class ModelFileAccessEvaluatorTests
         // Arrange
         AllowDownloads();
         var userId = Guid.NewGuid();
-        _permissionService.Setup(service => service.IsAdminAsync(userId)).ReturnsAsync(false);
-        _permissionService.Setup(service => service.GetUserRoleAsync(userId)).ReturnsAsync(new Role { Name = "moderator" });
+        _permissionService.Setup(service => service.HasPermissionAsync(userId, PermissionConstants.MODEL_VIEW_PRIVATE)).ReturnsAsync(true);
         var model = PublicModel();
         model.Privacy = PrivacySettings.Private;
 

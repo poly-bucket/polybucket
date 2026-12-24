@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.AspNetCore;
 using PolyBucket.Api.Features.ACL.Domain;
@@ -29,29 +30,26 @@ public static class McpServiceCollectionExtensions
 
         services.AddAuthorization(options => ConfigureMcpPolicies(options));
 
-        var mcpSettings = configuration.GetSection(McpSettings.SectionName).Get<McpSettings>() ?? new McpSettings();
-        if (mcpSettings.CorsAllowedOrigins.Length > 0)
+        services.AddCors();
+        services.AddOptions<CorsOptions>().Configure<IOptions<McpSettings>>((options, mcpOptions) =>
         {
-            var corsOrigins = McpSettingsNormalizer.NormalizeCorsOrigins(mcpSettings.CorsAllowedOrigins);
-            services.AddCors(options =>
+            var corsOrigins = mcpOptions.Value.EffectiveCorsOrigins;
+            if (corsOrigins.Length == 0)
             {
-                options.AddPolicy(McpCorsPolicy.Name, policy =>
-                    policy.WithOrigins(corsOrigins)
-                        .WithMethods("GET", "POST", "OPTIONS")
-                        .WithHeaders(
-                            "Authorization",
-                            "X-API-Key",
-                            "Content-Type",
-                            "Accept",
-                            "MCP-Protocol-Version")
-                        .AllowCredentials());
-            });
-        }
+                return;
+            }
 
-        if (!mcpSettings.Enabled)
-        {
-            return services;
-        }
+            options.AddPolicy(McpCorsPolicy.Name, policy =>
+                policy.WithOrigins(corsOrigins)
+                    .WithMethods("GET", "POST", "OPTIONS")
+                    .WithHeaders(
+                        "Authorization",
+                        "X-API-Key",
+                        "Content-Type",
+                        "Accept",
+                        "MCP-Protocol-Version")
+                    .AllowCredentials());
+        });
 
         services.AddMcpServer()
             .WithHttpTransport(options => options.Stateless = true)

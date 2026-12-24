@@ -16,6 +16,8 @@ namespace PolyBucket.Api.Features.ACL.Authorization
         private readonly string[] _permissions;
         private readonly PermissionRequirement _requirement;
 
+        public IReadOnlyList<string> Permissions => _permissions;
+
         public RequirePermissionAttribute(params string[] permissions)
         {
             _permissions = permissions ?? throw new ArgumentNullException(nameof(permissions));

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Users.GetUserFollowing.Domain;
 using PolyBucket.Api.Features.Users.GetUserFollowing.Http;
@@ -140,7 +141,14 @@ public class GetUserFollowingControllerTests
             .Setup(s => s.GetFollowingAsync(It.IsAny<GetUserFollowingQuery>(), It.IsAny<CancellationToken>()))
             .Callback<GetUserFollowingQuery, CancellationToken>((query, _) => captured = query)
             .ReturnsAsync((GetUserFollowingOutcome.Success, new GetUserFollowingResult()));
-        var controller = Controller(service).WithUser(adminId, "Admin");
+        var permissions = new Mock<IPermissionService>();
+        permissions
+            .Setup(p => p.HasPermissionAsync(adminId, PermissionConstants.ADMIN_VIEW_USER_DETAILS))
+            .ReturnsAsync(true);
+        var controller = new GetUserFollowingController(
+            service.Object,
+            permissions.Object,
+            Mock.Of<ILogger<GetUserFollowingController>>()).WithUser(adminId, "Admin");
 
         // Act
         await controller.GetFollowingByUserId(Guid.NewGuid(), cancellationToken: CancellationToken.None);

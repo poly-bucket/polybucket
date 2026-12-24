@@ -547,7 +547,16 @@ namespace PolyBucket.Api.Features.Comments.Plugins
             var query = _context.EnhancedComments
                 .Where(c => c.TargetId == target.TargetId && c.TargetType == target.TargetType);
             var deletedCount = await query.CountAsync(cancellationToken);
-            await query.ExecuteDeleteAsync(cancellationToken);
+            if (_context.Database.IsRelational())
+            {
+                await query.ExecuteDeleteAsync(cancellationToken);
+            }
+            else
+            {
+                var comments = await query.ToListAsync(cancellationToken);
+                _context.EnhancedComments.RemoveRange(comments);
+                await _context.SaveChangesAsync(cancellationToken);
+            }
 
             _logger.LogInformation(
                 "Deleted {DeletedCount} comments on {TargetType} {TargetId} by user {DeletedByUserId}",

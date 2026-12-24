@@ -105,7 +105,7 @@ public class ExchangeTokenService(
         string thisInstanceUrl,
         CancellationToken cancellationToken)
     {
-        var isInitiator = handshake.InitiatorUrl != thisInstanceUrl;
+        var isInitiator = string.Equals(handshake.InitiatorUrl, thisInstanceUrl, StringComparison.OrdinalIgnoreCase);
         var remoteUrl = isInitiator ? handshake.ResponderUrl : handshake.InitiatorUrl;
         var remoteName = request.InstanceName ?? "Remote Instance";
 

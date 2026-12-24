@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Database.Entities.ACL;
@@ -107,7 +108,7 @@ public class SiteModelVersioningPolicyTests : IDisposable
         var user = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, adminId.ToString())],
             "Test"));
-        _permissions.Setup(p => p.IsAdminAsync(adminId)).ReturnsAsync(true);
+        _permissions.Setup(p => p.HasPermissionAsync(adminId, PermissionConstants.MODEL_VIEW_PRIVATE)).ReturnsAsync(true);
 
         // Act
         var allowed = await _policy.CanViewVersionHistoryWhenDisabledAsync(user, Guid.NewGuid(), CancellationToken.None);

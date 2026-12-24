@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Moq;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Models.DislikeModel.Domain;
 using PolyBucket.Api.Features.Models.DislikeModel.Repository;
@@ -203,8 +204,7 @@ public class DislikeModelServiceTests
         var model = PublicModel(Guid.NewGuid());
         model.Privacy = PrivacySettings.Private;
         GivenModel(model);
-        _permissions.Setup(p => p.IsAdminAsync(userId)).ReturnsAsync(true);
-        _permissions.Setup(p => p.GetUserRoleAsync(userId)).ReturnsAsync((Role?)null);
+        _permissions.Setup(p => p.HasPermissionAsync(userId, PermissionConstants.MODEL_VIEW_PRIVATE)).ReturnsAsync(true);
         _repository.SetupSequence(r => r.GetUserReactionAsync(model.Id, userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((ModelReactionType?)null)
             .ReturnsAsync(ModelReactionType.Dislike);
@@ -226,8 +226,7 @@ public class DislikeModelServiceTests
         var model = PublicModel(Guid.NewGuid());
         model.Privacy = PrivacySettings.Private;
         GivenModel(model);
-        _permissions.Setup(p => p.IsAdminAsync(userId)).ReturnsAsync(false);
-        _permissions.Setup(p => p.GetUserRoleAsync(userId)).ReturnsAsync(new Role { Name = "Moderator" });
+        _permissions.Setup(p => p.HasPermissionAsync(userId, PermissionConstants.MODEL_VIEW_PRIVATE)).ReturnsAsync(true);
         _repository.SetupSequence(r => r.GetUserReactionAsync(model.Id, userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((ModelReactionType?)null)
             .ReturnsAsync(ModelReactionType.Dislike);

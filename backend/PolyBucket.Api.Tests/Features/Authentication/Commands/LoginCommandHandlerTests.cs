@@ -341,7 +341,7 @@ public class LoginCommandHandlerTests
         {
             await _handler.Handle(command, CancellationToken.None);
         });
-        ex.Message.ShouldContain("locked");
+        ex.Message.ShouldBe(AuthenticationAccountState.InvalidCredentialsMessage);
         _mockPasswordHasher.Verify(x => x.VerifyPassword(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 

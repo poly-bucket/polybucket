@@ -65,7 +65,7 @@ export function resolveRoleProtectedRedirect(
     return buildLoginRedirectUrl(pathname, origin);
   }
   if (isPermissionGatedBrowsePath(pathname)) {
-    return null;
+    return "/dashboard";
   }
   if (!pathAllowedForRoles(pathname, roles)) {
     return "/dashboard";

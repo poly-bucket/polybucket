@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "@/test/test-utils";
 import type { AuthUser } from "@/lib/auth/authSession";
+import { ADMIN_SYSTEM_SETTINGS_PERMISSION } from "@/lib/auth/adminAccess";
 import SetupPage from "./page";
 
 const navigation = vi.hoisted(() => ({
@@ -10,6 +11,11 @@ const navigation = vi.hoisted(() => ({
 }));
 const mockStatus = vi.fn();
 const mockComplete = vi.fn();
+const mockLoadEffectivePermissions = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/auth/loadEffectivePermissions", () => ({
+  loadEffectivePermissions: (...args: unknown[]) => mockLoadEffectivePermissions(...args),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => navigation,
@@ -76,6 +82,9 @@ describe("SetupPage", () => {
     navigation.push.mockReset();
     mockStatus.mockReset();
     mockComplete.mockReset().mockResolvedValue({ success: true });
+    mockLoadEffectivePermissions.mockReset().mockImplementation((userId: string) =>
+      Promise.resolve(userId === admin.id ? [ADMIN_SYSTEM_SETTINGS_PERMISSION] : [])
+    );
   });
 
   it("sends a signed-out visitor to login", async () => {

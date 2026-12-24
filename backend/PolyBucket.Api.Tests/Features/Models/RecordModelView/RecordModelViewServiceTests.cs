@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Moq;
 using PolyBucket.Database.Entities.Models;
 using PolyBucket.Database.Entities.Models.Enums;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Database.Entities.ACL;
 using PolyBucket.Api.Features.Models.RecordModelView.Domain;
@@ -245,8 +246,7 @@ public class RecordModelViewServiceTests
         model.Privacy = PrivacySettings.Private;
         model.IsPublic = false;
         _repository.Setup(r => r.GetModelForViewAsync(modelId, It.IsAny<CancellationToken>())).ReturnsAsync(model);
-        _permissionService.Setup(p => p.IsAdminAsync(adminId)).ReturnsAsync(true);
-        _permissionService.Setup(p => p.GetUserRoleAsync(adminId)).ReturnsAsync((Role?)null);
+        _permissionService.Setup(p => p.HasPermissionAsync(adminId, PermissionConstants.MODEL_VIEW_PRIVATE)).ReturnsAsync(true);
         _repository.Setup(r => r.TryRecordViewAsync(modelId, $"u:{adminId}", It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((5, true));
 

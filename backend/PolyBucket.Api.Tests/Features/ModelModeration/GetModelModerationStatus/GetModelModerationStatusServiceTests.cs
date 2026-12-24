@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Moq;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.ModelModeration.GetModelModerationStatus.Domain;
 using PolyBucket.Api.Features.ModelModeration.GetModelModerationStatus.Repository;
@@ -47,8 +48,7 @@ public class GetModelModerationStatusServiceTests
         // Arrange
         var moderatorId = Guid.NewGuid();
         _repository.Setup(r => r.GetAuthorIdAsync(_modelId, It.IsAny<CancellationToken>())).ReturnsAsync(_authorId);
-        _permissions.Setup(p => p.IsAdminAsync(moderatorId)).ReturnsAsync(false);
-        _permissions.Setup(p => p.GetUserRoleAsync(moderatorId)).ReturnsAsync(new Role { Name = "Moderator" });
+        _permissions.Setup(p => p.HasPermissionAsync(moderatorId, PermissionConstants.MODERATION_VIEW_QUEUE)).ReturnsAsync(true);
         _repository.Setup(r => r.GetSnapshotAsync(_modelId, It.IsAny<CancellationToken>())).ReturnsAsync(
             new ModelModerationStatusSnapshot
             {
@@ -88,7 +88,7 @@ public class GetModelModerationStatusServiceTests
         // Arrange
         var adminId = Guid.NewGuid();
         _repository.Setup(r => r.GetAuthorIdAsync(_modelId, It.IsAny<CancellationToken>())).ReturnsAsync(_authorId);
-        _permissions.Setup(p => p.IsAdminAsync(adminId)).ReturnsAsync(true);
+        _permissions.Setup(p => p.HasPermissionAsync(adminId, PermissionConstants.MODERATION_VIEW_QUEUE)).ReturnsAsync(true);
         _repository.Setup(r => r.GetSnapshotAsync(_modelId, It.IsAny<CancellationToken>())).ReturnsAsync(
             new ModelModerationStatusSnapshot { Status = ModelModerationStatus.Approved });
         var service = CreateService();
@@ -135,14 +135,13 @@ public class GetModelModerationStatusServiceTests
         result.ReviewedByUsername.ShouldBeNull();
     }
 
-    [Fact(DisplayName = "The moderator role name matches without case sensitivity.")]
+    [Fact(DisplayName = "A caller with moderation queue permission receives the review status without role lookup.")]
     public async Task GetAsync_ModeratorRoleAnyCase_ReturnsSuccess()
     {
         // Arrange
         var moderatorId = Guid.NewGuid();
         _repository.Setup(r => r.GetAuthorIdAsync(_modelId, It.IsAny<CancellationToken>())).ReturnsAsync(_authorId);
-        _permissions.Setup(p => p.IsAdminAsync(moderatorId)).ReturnsAsync(false);
-        _permissions.Setup(p => p.GetUserRoleAsync(moderatorId)).ReturnsAsync(new Role { Name = "moderator" });
+        _permissions.Setup(p => p.HasPermissionAsync(moderatorId, PermissionConstants.MODERATION_VIEW_QUEUE)).ReturnsAsync(true);
         _repository.Setup(r => r.GetSnapshotAsync(_modelId, It.IsAny<CancellationToken>())).ReturnsAsync(
             new ModelModerationStatusSnapshot { Status = ModelModerationStatus.Pending });
         var service = CreateService();

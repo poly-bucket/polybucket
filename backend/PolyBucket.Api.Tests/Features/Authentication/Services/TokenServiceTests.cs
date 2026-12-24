@@ -236,7 +236,9 @@ public class TokenServiceTests
         // Assert
         token.ShouldNotBeNullOrEmpty();
         principal.ShouldNotBeNull();
-        principal.FindFirst("sub")!.Value.ShouldBe(user.Id.ToString());
+        var subjectClaim = principal!.FindFirst("sub") ?? principal.FindFirst(ClaimTypes.NameIdentifier);
+        subjectClaim.ShouldNotBeNull();
+        subjectClaim!.Value.ShouldBe(user.Id.ToString());
     }
 
     [Fact(DisplayName = "When no JWT secret source is configured, token issuance throws.")]

@@ -464,14 +464,14 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
             // Verify all expected calls were made up to the point of failure
             _authRepositoryMock.Verify(x => x.GetRefreshTokenAsync(command.RefreshToken), Times.Once);
             _authRepositoryMock.Verify(x => x.GetUserByIdAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
+            _tokenServiceMock.Verify(x => x.GenerateAuthenticationResponse(user), Times.Once);
             _authRepositoryMock.Verify(
                 x => x.RevokeRefreshTokenAsync(
-                    command.RefreshToken,
-                    "Replaced by new token",
-                    "127.0.0.1",
-                    TokenHasher.Hash("new-refresh-token")),
-                Times.Once);
-            _tokenServiceMock.Verify(x => x.GenerateAuthenticationResponse(user), Times.Once);
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string?>()),
+                Times.Never);
             _authRepositoryMock.Verify(x => x.CreateRefreshTokenAsync(It.IsAny<RefreshTokenModel>()), Times.Never);
         }
     }

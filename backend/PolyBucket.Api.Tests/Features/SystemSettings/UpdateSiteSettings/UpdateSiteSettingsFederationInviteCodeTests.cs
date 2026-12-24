@@ -10,6 +10,7 @@ using PolyBucket.Api.Features.SystemSettings.Domain;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using PolyBucket.Api.Features.SystemSettings.UpdateSiteSettings.Domain;
 using PolyBucket.Api.Features.SystemSettings.UpdateSiteSettings.Repository;
+using PolyBucket.Database.Entities.ACL;
 using PolyBucket.Database.Entities.SystemSettings;
 using PolyBucket.Database.Persistence;
 using PolyBucket.Email;
@@ -32,6 +33,14 @@ public class UpdateSiteSettingsFederationInviteCodeTests
             FederationInviteCode = string.Empty,
             InstanceName = "Node"
         };
+        context.Roles.Add(new Role
+        {
+            Id = Guid.NewGuid(),
+            Name = "User",
+            Description = "Standard user",
+            IsSystemRole = true,
+            IsActive = true
+        });
         context.SystemSetups.Add(setup);
         await context.SaveChangesAsync();
 

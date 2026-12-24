@@ -155,7 +155,7 @@ public class GetModelVersionsServiceTests
         // Arrange
         var adminId = Guid.NewGuid();
         GivenAccess(PrivacySettings.Private);
-        _permissions.Setup(p => p.IsAdminAsync(adminId)).ReturnsAsync(true);
+        _permissions.Setup(p => p.HasPermissionAsync(adminId, PermissionConstants.MODEL_VIEW_PRIVATE)).ReturnsAsync(true);
 
         // Act
         var result = await _service.GetModelVersionsAsync(ModelId, adminId, CancellationToken.None);
@@ -170,7 +170,7 @@ public class GetModelVersionsServiceTests
         // Arrange
         var moderatorId = Guid.NewGuid();
         GivenAccess(PrivacySettings.Public, passedModeration: false);
-        _permissions.Setup(p => p.GetUserRoleAsync(moderatorId)).ReturnsAsync(new Role { Name = "Moderator" });
+        _permissions.Setup(p => p.HasPermissionAsync(moderatorId, PermissionConstants.MODEL_VIEW_PRIVATE)).ReturnsAsync(true);
 
         // Act
         var result = await _service.GetModelVersionsAsync(ModelId, moderatorId, CancellationToken.None);

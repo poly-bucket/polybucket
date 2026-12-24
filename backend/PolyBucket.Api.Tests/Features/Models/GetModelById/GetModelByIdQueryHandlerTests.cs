@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Moq;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Models.GetModelById.Domain;
 using PolyBucket.Api.Features.Models.GetModelById.Repository;
@@ -324,5 +325,9 @@ public class GetModelByIdQueryHandlerTests
     {
         _permissions.Setup(p => p.IsAdminAsync(It.IsAny<Guid>())).ReturnsAsync(isAdmin);
         _permissions.Setup(p => p.GetUserRoleAsync(It.IsAny<Guid>())).ReturnsAsync(new Role { Name = roleName });
+        var canViewPrivate = isAdmin || roleName.Equals("Moderator", StringComparison.OrdinalIgnoreCase);
+        _permissions
+            .Setup(p => p.HasPermissionAsync(It.IsAny<Guid>(), PermissionConstants.MODEL_VIEW_PRIVATE))
+            .ReturnsAsync(canViewPrivate);
     }
 }

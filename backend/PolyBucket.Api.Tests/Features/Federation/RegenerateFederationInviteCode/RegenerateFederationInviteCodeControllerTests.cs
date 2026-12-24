@@ -1,7 +1,10 @@
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using PolyBucket.Api.Features.ACL.Authorization;
+using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Federation.RegenerateFederationInviteCode.Domain;
 using PolyBucket.Api.Features.Federation.RegenerateFederationInviteCode.Http;
 using PolyBucket.Api.Tests.Testing;
@@ -33,17 +36,17 @@ public class RegenerateFederationInviteCodeControllerTests
         result.Result.ShouldBeOfType<OkObjectResult>();
     }
 
-    [Fact(DisplayName = "Regenerate returns Forbid for non-admin callers.")]
-    public async Task Regenerate_NonAdmin_ReturnsForbid()
+    [Fact(DisplayName = "Regenerate requires ADMIN_SYSTEM_SETTINGS permission.")]
+    public void Regenerate_RequiresAdminSystemSettingsPermission()
     {
         // Arrange
-        var controller = new RegenerateFederationInviteCodeController(_service.Object)
-            .WithUser(System.Guid.NewGuid(), "User");
+        var controllerType = typeof(RegenerateFederationInviteCodeController);
 
         // Act
-        var result = await controller.Regenerate();
+        var requirePermission = controllerType.GetCustomAttribute<RequirePermissionAttribute>();
 
         // Assert
-        result.Result.ShouldBeOfType<ForbidResult>();
+        requirePermission.ShouldNotBeNull();
+        requirePermission!.Permissions.ShouldContain(PermissionConstants.ADMIN_SYSTEM_SETTINGS);
     }
 }

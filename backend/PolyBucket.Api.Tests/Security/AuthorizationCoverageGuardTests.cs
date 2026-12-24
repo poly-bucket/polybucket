@@ -118,8 +118,8 @@ public class AuthorizationCoverageGuardTests
         // Act
         foreach (var controller in GetControllerTypes())
         {
-            var fileName = GetSourceFileName(controller);
-            if (Batch2RequirePermissionDebt.Contains(fileName) || PluginWriteOAuthMetadataExclusions.Contains(fileName))
+            var fileNames = GetSourceFileNameCandidates(controller);
+            if (fileNames.Any(Batch2RequirePermissionDebt.Contains) || fileNames.Any(PluginWriteOAuthMetadataExclusions.Contains))
             {
                 continue;
             }
@@ -224,25 +224,38 @@ public class AuthorizationCoverageGuardTests
                 || controller.GetMethods().Any(method => method.GetCustomAttribute<AllowAnonymousAttribute>() != null);
             allowAnonymous.ShouldBeTrue($"{controllerName} should remain AllowAnonymous with internal peer-token validation");
 
-            var serviceType = ResolvePrimaryServiceType(controller);
-            serviceType.ShouldNotBeNull($"{controllerName} should inject a domain service");
+            var serviceInterface = ResolvePrimaryServiceType(controller);
+            serviceInterface.ShouldNotBeNull($"{controllerName} should inject a domain service");
+
+            var serviceType = apiAssembly.GetTypes().FirstOrDefault(type =>
+                type.IsClass && !type.IsAbstract && serviceInterface!.IsAssignableFrom(type));
+            serviceType.ShouldNotBeNull($"{serviceInterface!.Name} should have a concrete implementation");
 
             var constructor = serviceType!.GetConstructors().FirstOrDefault();
             constructor.ShouldNotBeNull();
             var dependsOnPeerValidator = constructor!
                 .GetParameters()
                 .Any(parameter => parameter.ParameterType == typeof(IFederationPeerTokenValidator)
-                    || DependsOnPeerTokenValidator(parameter.ParameterType));
+                    || DependsOnPeerTokenValidator(parameter.ParameterType, apiAssembly));
             dependsOnPeerValidator.ShouldBeTrue($"{serviceType.Name} should validate federation peer tokens");
         }
     }
 
-    private static bool DependsOnPeerTokenValidator(Type type)
+    private static bool DependsOnPeerTokenValidator(Type type, Assembly assembly)
     {
-        return type.GetConstructors()
+        var concreteType = type.IsInterface
+            ? assembly.GetTypes().FirstOrDefault(t => t.IsClass && !t.IsAbstract && type.IsAssignableFrom(t))
+            : type;
+        if (concreteType == null)
+        {
+            return false;
+        }
+
+        return concreteType.GetConstructors()
             .SelectMany(constructor => constructor.GetParameters())
             .Any(parameter => parameter.ParameterType == typeof(IFederationPeerTokenValidator)
-                || (parameter.ParameterType != type && DependsOnPeerTokenValidator(parameter.ParameterType)));
+                || (parameter.ParameterType != type && parameter.ParameterType != concreteType
+                    && DependsOnPeerTokenValidator(parameter.ParameterType, assembly)));
     }
 
     private static Type? ResolvePrimaryServiceType(Type controller)
@@ -264,9 +277,17 @@ public class AuthorizationCoverageGuardTests
             .Where(type => type.IsClass && !type.IsAbstract && typeof(ControllerBase).IsAssignableFrom(type));
 
     private static bool IsPublicAllowlisted(Type controller) =>
-        PublicControllerSuffixes.Contains(GetSourceFileName(controller));
+        GetSourceFileNameCandidates(controller).Any(PublicControllerSuffixes.Contains);
 
-    private static string GetSourceFileName(Type controller) => $"{controller.Name}.cs";
+    private static IEnumerable<string> GetSourceFileNameCandidates(Type controller)
+    {
+        yield return $"{controller.Name}.cs";
+        if (controller.Name.EndsWith("Controller", StringComparison.Ordinal))
+        {
+            var prefix = controller.Name[..^"Controller".Length];
+            yield return $"{prefix}.Controller.cs";
+        }
+    }
 
     private static bool HasClassLevelAuth(Type controller) =>
         HasAuthAttribute(controller) || HasRequirePermission(controller, null);

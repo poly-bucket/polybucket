@@ -87,7 +87,7 @@ public class PluginInstallationServiceTests : IDisposable
         var archive = CreateManifestArchive(
             "../evil-plugin",
             "Evil",
-            Array.Empty<string>(),
+            new[] { "frontend" },
             Array.Empty<string>());
 
         // Act

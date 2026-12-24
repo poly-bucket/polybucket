@@ -30,19 +30,27 @@ public class GetFavoriteCollectionsRepositoryTests
         result.Select(item => item.Name).ShouldBe(["Alpha", "Zulu", "Later"]);
     }
 
-    [Fact(DisplayName = "When a favorite row is soft-deleted, the repository still returns it and the payload has no password hash.")]
-    public async Task GetFavorites_DeletedFavorite_IsReturnedWithoutHash()
+    [Fact(DisplayName = "When a favorite row is soft-deleted, the repository excludes it and active rows omit password hash.")]
+    public async Task GetFavorites_DeletedFavorite_IsExcludedAndActiveHasNoHash()
     {
         // Arrange
         await using var context = CreateContext();
         var ownerId = Guid.NewGuid();
-        context.Collections.Add(Collection(
-            ownerId,
-            "Gone But Listed",
-            favorite: true,
-            displayOrder: 0,
-            passwordHash: "stored-hash-value",
-            deletedAt: DateTime.UtcNow));
+        context.Collections.AddRange(
+            Collection(
+                ownerId,
+                "Gone Favorite",
+                favorite: true,
+                displayOrder: 0,
+                passwordHash: "stored-hash-value",
+                deletedAt: DateTime.UtcNow),
+            Collection(
+                ownerId,
+                "Active Favorite",
+                favorite: true,
+                displayOrder: 1,
+                passwordHash: "stored-hash-value",
+                deletedAt: null));
         await context.SaveChangesAsync();
         var sut = new GetFavoriteCollectionsRepository(context);
 
@@ -51,7 +59,7 @@ public class GetFavoriteCollectionsRepositoryTests
 
         // Assert
         result.Count.ShouldBe(1);
-        result[0].Name.ShouldBe("Gone But Listed");
+        result[0].Name.ShouldBe("Active Favorite");
         var json = System.Text.Json.JsonSerializer.Serialize(result);
         json.ShouldNotContain("passwordHash");
         json.ShouldNotContain("stored-hash-value");

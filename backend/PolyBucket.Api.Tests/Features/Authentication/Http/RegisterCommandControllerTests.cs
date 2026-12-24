@@ -289,7 +289,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.Http
 
             // Assert
             result.ShouldBeOfType<OkObjectResult>();
-            _authRepositoryMock.Verify(x => x.CreateRefreshTokenAsync(It.Is<RefreshToken>(t => t.Token == "refresh-token")), Times.Once);
+            _authRepositoryMock.Verify(x => x.CreateRefreshTokenAsync(It.Is<RefreshToken>(t => t.Token == TokenHasher.Hash("refresh-token"))), Times.Once);
             _authRepositoryMock.Verify(x => x.CreateUserAsync(It.Is<User>(u => u.EmailVerifiedAt == null)), Times.Once);
         }
 

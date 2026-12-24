@@ -69,8 +69,8 @@ namespace PolyBucket.Api.Features.Authentication.Login.Domain
 
             var isValid = expectedTokens.Contains(token);
 
-            _logger.LogInformation("Token validation for user {UserId}: Token={Token}, ExpectedTokens={ExpectedTokens}, IsValid={IsValid}",
-                twoFactorAuth.UserId, token, string.Join(",", expectedTokens), isValid);
+            _logger.LogInformation("Token validation for user {UserId}: IsValid={IsValid}",
+                twoFactorAuth.UserId, isValid);
 
             if (isValid)
             {
