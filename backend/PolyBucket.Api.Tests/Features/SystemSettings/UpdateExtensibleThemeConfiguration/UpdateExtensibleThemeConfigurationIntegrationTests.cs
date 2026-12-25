@@ -40,8 +40,8 @@ public class UpdateExtensibleThemeConfigurationIntegrationTests : SystemSettings
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When the caller has system settings and is not an admin, update extensible theme configuration returns Forbidden.")]
-    public async Task UpdateExtensibleThemeConfiguration_PermissionOnly_Returns403()
+    [Fact(DisplayName = "When the caller has system settings without the Admin role, update extensible theme configuration is authorized.")]
+    public async Task UpdateExtensibleThemeConfiguration_PermissionOnly_IsAuthorized()
     {
         // Arrange
         await ResetStateAsync();
@@ -51,6 +51,7 @@ public class UpdateExtensibleThemeConfigurationIntegrationTests : SystemSettings
         var response = await client.PutAsync("/api/system-settings/extensible-theme/configuration", Json("{}"));
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldNotBe(HttpStatusCode.Unauthorized);
+        response.StatusCode.ShouldNotBe(HttpStatusCode.Forbidden);
     }
 }

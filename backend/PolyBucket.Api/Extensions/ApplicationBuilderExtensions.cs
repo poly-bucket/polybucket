@@ -19,6 +19,7 @@ public static class ApplicationBuilderExtensions
 {
     public static async Task<WebApplication> ConfigurePolyBucketApplicationAsync(this WebApplication app)
     {
+        ServiceCollectionExtensions.ValidateJwtConfiguration(app.Configuration, app.Environment);
         await InitializeDatabaseAsync(app);
         ConfigureMiddleware(app);
 
@@ -92,8 +93,6 @@ public static class ApplicationBuilderExtensions
 
         app.UseGlobalExceptionHandler();
         
-        app.UseCors();
-        
         app.UseRequestLogging();
         
         app.UseSecurityHeaders();
@@ -117,6 +116,8 @@ public static class ApplicationBuilderExtensions
         app.UseStaticFiles();
 
         app.UseRouting();
+
+        app.UseCors();
 
         app.UseRateLimiter();
 

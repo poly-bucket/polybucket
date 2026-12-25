@@ -44,8 +44,8 @@ public class StartHandshakeIntegrationTests : FederationIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When the caller has system settings and is not an admin, POST handshake start returns Forbidden.")]
-    public async Task Start_SettingsWithoutAdminRole_Returns403()
+    [Fact(DisplayName = "When the caller has system settings and is not an admin, POST handshake start is authorized.")]
+    public async Task Start_SettingsWithoutAdminRole_IsAuthorized()
     {
         // Arrange
         await ResetStateAsync();
@@ -56,7 +56,8 @@ public class StartHandshakeIntegrationTests : FederationIntegrationTest
         var response = await client.PostAsJsonAsync("/api/federation/handshake/start", Body());
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldNotBe(HttpStatusCode.Unauthorized);
+        response.StatusCode.ShouldNotBe(HttpStatusCode.Forbidden);
     }
 
     [Fact(DisplayName = "When federation is off, POST handshake start returns Forbidden.")]

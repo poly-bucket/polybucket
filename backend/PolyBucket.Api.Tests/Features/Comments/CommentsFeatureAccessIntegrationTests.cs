@@ -36,13 +36,14 @@ public class CommentsFeatureAccessIntegrationTests : CommentsIntegrationTest
     {
         // Arrange
         await ResetStateAsync();
+        var author = await CreateTestUser("comments-readonly-owner@test.com", Password);
+        var model = await ModelFactory.CreateTestModel("Read only target", "desc", author.Id);
         using var client = await ClientFor("comments-readonly@test.com", "User");
         await SetCommentsAccess(false, FeatureDisabledMode.ReadOnly);
-        var targetId = Guid.NewGuid();
 
         // Act
-        var read = await client.GetAsync($"/api/comments/target/model/{targetId}");
-        var write = await client.PostAsJsonAsync("/api/comments", CommentBody(targetId, "readonly"));
+        var read = await client.GetAsync($"/api/comments/target/model/{model.Id}");
+        var write = await client.PostAsJsonAsync("/api/comments", CommentBody(model.Id, "readonly"));
 
         // Assert
         read.StatusCode.ShouldBe(HttpStatusCode.OK);

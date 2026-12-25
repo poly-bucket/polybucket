@@ -172,7 +172,8 @@ public class RevokeSessionIntegrationTests : BaseIntegrationTest
         using var document = JsonDocument.Parse(await ownerLogin.Content.ReadAsStringAsync());
         var refresh = document.RootElement.GetProperty("refreshToken").GetString()!;
         DbContext.ChangeTracker.Clear();
-        var session = await DbContext.RefreshTokens.AsNoTracking().FirstAsync(item => item.Token == refresh);
+        var refreshHash = PolyBucket.Api.Features.Authentication.Services.TokenHasher.Hash(refresh);
+        var session = await DbContext.RefreshTokens.AsNoTracking().FirstAsync(item => item.Token == refreshHash);
         var strangerToken = await GetAuthToken(stranger.Email, "TestPassword123!");
         var client = Factory.CreateClient();
         AuthHostSupport.SetBearer(client, strangerToken);

@@ -77,7 +77,9 @@ public static class ServiceCollectionExtensions
         return EmailServiceCollectionExtensions.AddPolyBucketEmail(services, configuration);
     }
 
-    public static IServiceCollection AddPolyBucketAuthentication(this IServiceCollection services, IConfiguration configuration)
+    internal static (AppSettings AppSettings, string JwtSecret) ValidateJwtConfiguration(
+        IConfiguration configuration,
+        IHostEnvironment? hostEnvironment = null)
     {
         var appSettings = configuration.GetSection("AppSettings").Get<AppSettings>();
         if (appSettings?.Security == null)
@@ -95,7 +97,9 @@ public static class ServiceCollectionExtensions
 
         if (jwtSecret == "your-super-secret-key-with-at-least-32-characters-12345678")
         {
-            var environment = configuration["ASPNETCORE_ENVIRONMENT"] ?? "Development";
+            var environment = hostEnvironment?.EnvironmentName
+                ?? configuration["ASPNETCORE_ENVIRONMENT"]
+                ?? "Development";
             if (!environment.Equals("Development", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
@@ -103,62 +107,73 @@ public static class ServiceCollectionExtensions
             }
         }
 
+        return (appSettings, jwtSecret);
+    }
+
+    public static IServiceCollection AddPolyBucketAuthentication(this IServiceCollection services, IConfiguration configuration)
+    {
+        ValidateJwtConfiguration(configuration);
+
         services.AddAuthentication(options =>
         {
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
             options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
         })
-        .AddJwtBearer(options =>
-        {
-            options.MapInboundClaims = false;
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidateAudience = true,
-                ValidateLifetime = true,
-                ValidateIssuerSigningKey = true,
-                ValidIssuer = appSettings.Security.JwtIssuer,
-                ValidAudience = appSettings.Security.JwtAudience,
-                IssuerSigningKey = new SymmetricSecurityKey(
-                    Encoding.UTF8.GetBytes(jwtSecret)),
-                NameClaimType = "name",
-                RoleClaimType = "role",
-                SaveSigninToken = true
-            };
-            options.Events = new JwtBearerEvents
-            {
-                OnTokenValidated = async context =>
-                {
-                    if (context.Principal?.Identity is not ClaimsIdentity identity)
-                        return;
-
-                    var userId = identity.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                        ?? identity.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
-                        ?? identity.FindFirst("sub")?.Value;
-                    if (string.IsNullOrEmpty(userId))
-                        return;
-
-                    if (identity.FindFirst(ClaimTypes.NameIdentifier) == null)
-                        identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, userId));
-
-                    if (!Guid.TryParse(userId, out var userGuid))
-                    {
-                        context.Fail("Invalid user identifier in token.");
-                        return;
-                    }
-
-                    var accountState = context.HttpContext.RequestServices
-                        .GetRequiredService<IAuthenticationAccountStateService>();
-                    if (!await accountState.CanAuthenticateAsync(userGuid, context.HttpContext.RequestAborted))
-                    {
-                        context.Fail("The account cannot authenticate.");
-                    }
-                }
-            };
-        })
+        .AddJwtBearer()
         .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
             ApiKeyAuthenticationDefaults.AuthenticationScheme,
             _ => { });
+
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IConfiguration>((options, config) =>
+            {
+                var (appSettings, jwtSecret) = ValidateJwtConfiguration(config);
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidIssuer = appSettings.Security.JwtIssuer,
+                    ValidAudience = appSettings.Security.JwtAudience,
+                    IssuerSigningKey = new SymmetricSecurityKey(
+                        Encoding.UTF8.GetBytes(jwtSecret)),
+                    NameClaimType = "name",
+                    RoleClaimType = "role",
+                    SaveSigninToken = true
+                };
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        if (context.Principal?.Identity is not ClaimsIdentity identity)
+                            return;
+
+                        var userId = identity.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                            ?? identity.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+                            ?? identity.FindFirst("sub")?.Value;
+                        if (string.IsNullOrEmpty(userId))
+                            return;
+
+                        if (identity.FindFirst(ClaimTypes.NameIdentifier) == null)
+                            identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, userId));
+
+                        if (!Guid.TryParse(userId, out var userGuid))
+                        {
+                            context.Fail("Invalid user identifier in token.");
+                            return;
+                        }
+
+                        var accountState = context.HttpContext.RequestServices
+                            .GetRequiredService<IAuthenticationAccountStateService>();
+                        if (!await accountState.CanAuthenticateAsync(userGuid, context.HttpContext.RequestAborted))
+                        {
+                            context.Fail("The account cannot authenticate.");
+                        }
+                    }
+                };
+            });
 
         services.AddScoped<IApiKeyValidator, ApiKeyValidator>();
         services.AddScoped<IApiKeyRequestAuthenticator, ApiKeyRequestAuthenticator>();

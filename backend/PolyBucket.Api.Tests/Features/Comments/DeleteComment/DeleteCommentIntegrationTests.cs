@@ -72,8 +72,8 @@ public class DeleteCommentIntegrationTests : CommentsIntegrationTest
         (await FindCommentAsync(seeded.Comment.Id)).ShouldBeNull();
     }
 
-    [Fact(DisplayName = "When a moderator deletes another user's comment, the response is NotFound.")]
-    public async Task DeleteComment_Moderator_ReturnsNotFound()
+    [Fact(DisplayName = "When a moderator deletes another user's comment, the comment is removed.")]
+    public async Task DeleteComment_Moderator_ReturnsNoContent()
     {
         // Arrange
         await ResetStateAsync();
@@ -84,8 +84,8 @@ public class DeleteCommentIntegrationTests : CommentsIntegrationTest
         var response = await client.DeleteAsync($"/api/comments/{seeded.Comment.Id}");
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await FindCommentAsync(seeded.Comment.Id)).ShouldNotBeNull();
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await FindCommentAsync(seeded.Comment.Id)).ShouldBeNull();
     }
 
     [Fact(DisplayName = "When the comment does not exist, DeleteComment returns NotFound.")]

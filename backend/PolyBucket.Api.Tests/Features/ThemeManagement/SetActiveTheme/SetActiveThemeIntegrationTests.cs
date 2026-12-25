@@ -28,14 +28,29 @@ public class SetActiveThemeIntegrationTests : ThemeManagementIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    [Fact(DisplayName = "When a user activates a theme, the new row becomes active and defaults stay unchanged.")]
-    public async Task SetActiveTheme_User_SwitchesActiveAndKeepsDefault()
+    [Fact(DisplayName = "When a normal user activates a theme, POST activate returns Forbidden.")]
+    public async Task SetActiveTheme_User_ReturnsForbidden()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var theme = await SeedThemeAsync("Ocean", isDefault: true, isActive: false);
+        using var client = await UserClient("theme-activate-denied@test.com");
+
+        // Act
+        var response = await client.PostAsync(ActivateUrl(theme.Id), null);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact(DisplayName = "When an admin activates a theme, the new row becomes active and defaults stay unchanged.")]
+    public async Task SetActiveTheme_Admin_SwitchesActiveAndKeepsDefault()
     {
         // Arrange
         await ResetStateAsync();
         await SeedThemeAsync("First", isDefault: true, isActive: true);
         var second = await SeedThemeAsync("Second", isDefault: false, isActive: false, primary: "#222222");
-        using var client = await UserClient("theme-activate-user@test.com");
+        using var client = await AdminClient("theme-activate-user@test.com");
 
         // Act
         var response = await client.PostAsync(ActivateUrl(second.Id), null);
@@ -60,7 +75,7 @@ public class SetActiveThemeIntegrationTests : ThemeManagementIntegrationTest
         // Arrange
         await ResetStateAsync();
         await SeedThemeAsync("Ocean", isDefault: true, isActive: true);
-        using var client = await UserClient("theme-activate-missing@test.com");
+        using var client = await AdminClient("theme-activate-missing@test.com");
 
         // Act
         var response = await client.PostAsync(ActivateUrl(99999), null);
@@ -74,7 +89,7 @@ public class SetActiveThemeIntegrationTests : ThemeManagementIntegrationTest
     {
         // Arrange
         await ResetStateAsync();
-        using var client = await UserClient("theme-activate-zero@test.com");
+        using var client = await AdminClient("theme-activate-zero@test.com");
 
         // Act
         var response = await client.PostAsync(ActivateUrl(0), null);
@@ -88,7 +103,7 @@ public class SetActiveThemeIntegrationTests : ThemeManagementIntegrationTest
     {
         // Arrange
         await ResetStateAsync();
-        using var client = await UserClient("theme-activate-negative@test.com");
+        using var client = await AdminClient("theme-activate-negative@test.com");
 
         // Act
         var response = await client.PostAsync(ActivateUrl(-1), null);
@@ -102,7 +117,7 @@ public class SetActiveThemeIntegrationTests : ThemeManagementIntegrationTest
     {
         // Arrange
         await ResetStateAsync();
-        using var client = await UserClient("theme-activate-text@test.com");
+        using var client = await AdminClient("theme-activate-text@test.com");
 
         // Act
         var response = await client.PostAsync($"{ThemesUrl}/abc/activate", null);
@@ -117,7 +132,7 @@ public class SetActiveThemeIntegrationTests : ThemeManagementIntegrationTest
         // Arrange
         await ResetStateAsync();
         var theme = await SeedThemeAsync("Ocean", isDefault: true, isActive: true);
-        using var client = await UserClient("theme-activate-same@test.com");
+        using var client = await AdminClient("theme-activate-same@test.com");
 
         // Act
         var response = await client.PostAsync(ActivateUrl(theme.Id), null);
@@ -148,14 +163,14 @@ public class SetActiveThemeIntegrationTests : ThemeManagementIntegrationTest
         AssertPrivateSiteDenied(response);
     }
 
-    [Fact(DisplayName = "When the site is private, an authenticated POST activate returns Ok.")]
-    public async Task SetActiveTheme_PrivateSiteUser_ReturnsOk()
+    [Fact(DisplayName = "When the site is private, an authorized POST activate returns Ok.")]
+    public async Task SetActiveTheme_PrivateSiteAdmin_ReturnsOk()
     {
         // Arrange
         await ResetStateAsync();
         var theme = await SeedThemeAsync("Ocean", isDefault: true, isActive: false);
         await SetAllowPublicBrowsingAsync(false);
-        using var client = await UserClient("theme-activate-private@test.com");
+        using var client = await AdminClient("theme-activate-private@test.com");
 
         // Act
         var response = await client.PostAsync(ActivateUrl(theme.Id), null);

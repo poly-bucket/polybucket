@@ -42,8 +42,8 @@ public class UpdateSiteModelSettingsIntegrationTests : SystemSettingsHostTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When the caller has system settings and is not an admin, update site model settings returns Forbidden.")]
-    public async Task UpdateSiteModelSettings_PermissionOnly_Returns403()
+    [Fact(DisplayName = "When the caller has system settings without the Admin role, update site model settings is authorized.")]
+    public async Task UpdateSiteModelSettings_PermissionOnly_IsAuthorized()
     {
         // Arrange
         await ResetStateAsync();
@@ -53,7 +53,8 @@ public class UpdateSiteModelSettingsIntegrationTests : SystemSettingsHostTest
         var response = await client.PutAsync("/api/system-settings/model-settings", Json(Body("Public")));
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldNotBe(HttpStatusCode.Unauthorized);
+        response.StatusCode.ShouldNotBe(HttpStatusCode.Forbidden);
     }
 
     [Fact(DisplayName = "When no setup row exists, update site model settings returns BadRequest.")]

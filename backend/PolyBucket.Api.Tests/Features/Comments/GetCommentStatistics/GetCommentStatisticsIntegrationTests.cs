@@ -105,10 +105,12 @@ public class GetCommentStatisticsIntegrationTests : CommentsIntegrationTest
     {
         // Arrange
         await ResetStateAsync();
+        var author = await CreateTestUser("stats-empty-author@test.com", Password);
+        var model = await ModelFactory.CreateTestModel("Empty comments model", "desc", author.Id);
         using var client = await ClientFor("stats-empty@test.com", "User");
 
         // Act
-        var response = await client.GetAsync($"/api/comments/statistics/model/{Guid.NewGuid()}");
+        var response = await client.GetAsync($"/api/comments/statistics/model/{model.Id}");
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);

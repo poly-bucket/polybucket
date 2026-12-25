@@ -47,8 +47,8 @@ public class GetFavoriteCollectionsIntegrationTests : CollectionsIntegrationTest
         names.ShouldBe(["Mine"]);
     }
 
-    [Fact(DisplayName = "When a favorite is soft-deleted, GET /api/collections/favorites still returns it and omits the password hash.")]
-    public async Task Favorites_Deleted_IsPresentWithoutHash()
+    [Fact(DisplayName = "When a favorite is soft-deleted, GET /api/collections/favorites omits it and omits the password hash.")]
+    public async Task Favorites_Deleted_IsOmittedWithoutHash()
     {
         // Arrange
         await ResetStateAsync();
@@ -69,7 +69,7 @@ public class GetFavoriteCollectionsIntegrationTests : CollectionsIntegrationTest
         var raw = await response.Content.ReadAsStringAsync();
         raw.ShouldNotContain("passwordHash");
         raw.ShouldNotContain("stored-hash-value");
-        NamesFrom(raw).ShouldBe(["Gone But Listed"]);
+        NamesFrom(raw).ShouldBeEmpty();
     }
 
     private static async Task<List<string>> Names(HttpClient client)

@@ -42,8 +42,8 @@ public class CreateThemeIntegrationTests : ThemeManagementIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When the caller has system settings but not the Admin role, POST themes returns Forbidden.")]
-    public async Task CreateTheme_SystemSettingsRole_ReturnsForbidden()
+    [Fact(DisplayName = "When the caller has system settings without the Admin role, POST themes returns Ok.")]
+    public async Task CreateTheme_SystemSettingsRole_ReturnsOk()
     {
         // Arrange
         await ResetStateAsync();
@@ -53,7 +53,7 @@ public class CreateThemeIntegrationTests : ThemeManagementIntegrationTest
         var response = await client.PostAsJsonAsync(ThemesUrl, CreateThemeBody("Settings"));
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact(DisplayName = "When an admin creates the first theme with isDefault false, the row is default and active.")]

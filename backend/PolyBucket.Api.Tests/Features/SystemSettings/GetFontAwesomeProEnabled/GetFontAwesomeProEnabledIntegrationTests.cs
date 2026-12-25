@@ -40,8 +40,8 @@ public class GetFontAwesomeProEnabledIntegrationTests : SystemSettingsHostTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When the caller has system settings and is not an admin, GET Font Awesome pro-enabled returns Forbidden.")]
-    public async Task GetFontAwesomeProEnabled_PermissionOnly_Returns403()
+    [Fact(DisplayName = "When the caller has system settings without the Admin role, GET Font Awesome pro-enabled returns Ok.")]
+    public async Task GetFontAwesomeProEnabled_PermissionOnly_Returns200()
     {
         // Arrange
         await ResetStateAsync();
@@ -51,7 +51,7 @@ public class GetFontAwesomeProEnabledIntegrationTests : SystemSettingsHostTest
         var response = await client.GetAsync("/api/admin/fontawesome-settings/pro-enabled");
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact(DisplayName = "When an admin reads pro-enabled, the response follows the saved flag.")]

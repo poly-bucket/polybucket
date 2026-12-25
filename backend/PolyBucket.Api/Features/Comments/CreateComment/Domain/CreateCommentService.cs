@@ -27,6 +27,11 @@ public class CreateCommentService(
 {
     public async Task<CreateCommentResult> CreateAsync(Guid userId, CommentTarget target, string content, Guid? parentCommentId, CancellationToken cancellationToken = default)
     {
+        if (target.TargetType == CommentTargetType.Report)
+        {
+            return new CreateCommentResult(null, $"Comment target type {target.TargetType} is not supported");
+        }
+
         if (!await targetAccess.CanAccessTargetAsync(target, userId, cancellationToken))
         {
             return new CreateCommentResult(null, null, NotFound: true);

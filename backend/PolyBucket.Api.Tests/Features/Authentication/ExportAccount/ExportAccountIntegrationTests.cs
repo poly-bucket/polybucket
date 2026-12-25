@@ -50,8 +50,8 @@ public class ExportAccountIntegrationTests : BaseIntegrationTest
         body.ShouldNotContain("secretKey", Case.Insensitive);
     }
 
-    [Fact(DisplayName = "When the token names a missing user, export account returns NotFound.")]
-    public async Task Export_UnknownUser_Returns404()
+    [Fact(DisplayName = "When the token names a missing user, export account returns Unauthorized.")]
+    public async Task Export_UnknownUser_Returns401()
     {
         // Arrange
         await ResetStateAsync();
@@ -62,7 +62,7 @@ public class ExportAccountIntegrationTests : BaseIntegrationTest
         var response = await client.GetAsync("/api/auth/account/export");
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact(DisplayName = "When the caller is impersonating, export account returns Forbidden.")]

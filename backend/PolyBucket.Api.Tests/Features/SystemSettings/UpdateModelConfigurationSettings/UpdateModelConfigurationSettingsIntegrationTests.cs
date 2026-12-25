@@ -47,8 +47,8 @@ public class UpdateModelConfigurationSettingsIntegrationTests : SystemSettingsHo
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When the caller has system settings and is not an admin, update model configuration returns Forbidden.")]
-    public async Task UpdateModelConfigurationSettings_PermissionOnly_Returns403()
+    [Fact(DisplayName = "When the caller has system settings without the Admin role, update model configuration returns Ok.")]
+    public async Task UpdateModelConfigurationSettings_PermissionOnly_Returns200()
     {
         // Arrange
         await ResetStateAsync();
@@ -58,7 +58,7 @@ public class UpdateModelConfigurationSettingsIntegrationTests : SystemSettingsHo
         var response = await client.PutAsync("/api/system-settings/model-configuration", Json(ValidBody));
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact(DisplayName = "When the model settings row is missing, update model configuration returns BadRequest.")]

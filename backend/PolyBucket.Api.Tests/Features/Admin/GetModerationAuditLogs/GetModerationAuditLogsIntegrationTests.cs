@@ -98,7 +98,7 @@ public class GetModerationAuditLogsIntegrationTests : BaseIntegrationTest
         await ResetStateAsync();
         var user = await UserFactory.CreateTestUser("audit-custom@test.com");
         var role = await AclIntegrationUsers.AddRole(DbContext, ($"Au{Guid.NewGuid():N}")[..12], 40);
-        await AclIntegrationUsers.Grant(DbContext, role.Id, "moderation.view.audit.log");
+        await AclIntegrationUsers.Grant(DbContext, role.Id, PolyBucket.Api.Features.ACL.Domain.PermissionConstants.MODERATION_VIEW_AUDIT_LOG);
         await AclIntegrationUsers.SetPrimaryRole(DbContext, user.Id, role.Id);
         using var client = await CreateAuthorizedClient(user.Email);
 

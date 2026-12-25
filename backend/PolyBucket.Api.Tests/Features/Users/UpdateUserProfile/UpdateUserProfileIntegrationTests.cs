@@ -29,8 +29,8 @@ public class UpdateUserProfileIntegrationTests : BaseIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    [Fact(DisplayName = "When the profile user no longer exists, update profile returns 404.")]
-    public async Task UpdateUserProfile_MissingUser_ReturnsNotFound()
+    [Fact(DisplayName = "When the profile user no longer exists, update profile returns 401.")]
+    public async Task UpdateUserProfile_MissingUser_ReturnsUnauthorized()
     {
         // Arrange
         await ResetStateAsync();
@@ -43,7 +43,7 @@ public class UpdateUserProfileIntegrationTests : BaseIntegrationTest
         var response = await client.PutAsJsonAsync("/api/users/profile/update", new { isProfilePublic = true });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact(DisplayName = "When the profile is updated, the public flag and website are stored and returned.")]

@@ -606,6 +606,7 @@ namespace PolyBucket.Api.Features.Comments.Plugins
                     TotalLikes = g.Sum(c => c.Likes)
                 })
                 .OrderByDescending(x => x.CommentCount)
+                .ThenByDescending(x => x.TotalLikes)
                 .Take(5)
                 .ToListAsync(cancellationToken);
 

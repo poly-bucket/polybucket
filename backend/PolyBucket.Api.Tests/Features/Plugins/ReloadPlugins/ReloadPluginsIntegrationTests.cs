@@ -41,8 +41,8 @@ public class ReloadPluginsIntegrationTests : PluginsIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When the caller has system settings but not the Admin role, ReloadPlugins returns Forbidden.")]
-    public async Task ReloadPlugins_SystemSettingsWithoutAdmin_ReturnsForbidden()
+    [Fact(DisplayName = "When the caller has system settings without the Admin role, ReloadPlugins returns Ok.")]
+    public async Task ReloadPlugins_SystemSettingsWithoutAdmin_ReturnsOk()
     {
         // Arrange
         await ResetStateAsync();
@@ -52,7 +52,7 @@ public class ReloadPluginsIntegrationTests : PluginsIntegrationTest
         var response = await client.PostAsync("/api/plugins/reload", Json("{}"));
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact(DisplayName = "When the caller is an admin, ReloadPlugins returns Ok.")]

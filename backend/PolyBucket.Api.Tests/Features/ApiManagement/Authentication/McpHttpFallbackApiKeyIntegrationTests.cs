@@ -80,8 +80,8 @@ public class McpHttpFallbackApiKeyIntegrationTests : SystemSettingsHostTest
         // Arrange
         await ResetStateAsync();
         await SetAnonymousUploadAllowedAsync(allowed: false);
-        using var userClient = await UserClientAsync("mcp-http-up-user@polybucket.test");
-        var user = await DbContext.Users.AsNoTracking().FirstAsync(u => u.Email == "mcp-http-up-user@polybucket.test");
+        var (user, userClient) = await AdminSessionAsync("mcp-http-up-user@polybucket.test");
+        using var _ = userClient;
         var bearer = await CreateApiKeyBearerAsync(userClient, """["models.write"]""");
         using var client = Factory.CreateClient();
         ApplyApiKey(client, bearer);

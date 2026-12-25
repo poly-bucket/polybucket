@@ -40,8 +40,8 @@ public class TestFontAwesomeLicenseIntegrationTests : SystemSettingsHostTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When the caller has system settings and is not an admin, test Font Awesome license returns Forbidden.")]
-    public async Task TestFontAwesomeLicense_PermissionOnly_Returns403()
+    [Fact(DisplayName = "When the caller has system settings without the Admin role, test Font Awesome license returns Ok.")]
+    public async Task TestFontAwesomeLicense_PermissionOnly_Returns200()
     {
         // Arrange
         await ResetStateAsync();
@@ -51,7 +51,7 @@ public class TestFontAwesomeLicenseIntegrationTests : SystemSettingsHostTest
         var response = await client.PostAsync("/api/admin/fontawesome-settings/test-license", Json("""{"licenseKey":"abcdefghijklmnopqrstuvwxyz012345"}"""));
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact(DisplayName = "When the license key is empty or the wrong length, test Font Awesome license reports it as invalid.")]

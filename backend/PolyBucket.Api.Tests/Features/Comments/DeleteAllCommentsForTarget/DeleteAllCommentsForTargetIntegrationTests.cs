@@ -39,8 +39,8 @@ public class DeleteAllCommentsForTargetIntegrationTests : CommentsIntegrationTes
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When a moderator deletes every comment on a target, the response is Forbidden.")]
-    public async Task DeleteAll_Moderator_ReturnsForbidden()
+    [Fact(DisplayName = "When a moderator deletes every comment on a target, the comments are deleted.")]
+    public async Task DeleteAll_Moderator_ReturnsOk()
     {
         // Arrange
         await ResetStateAsync();
@@ -51,7 +51,8 @@ public class DeleteAllCommentsForTargetIntegrationTests : CommentsIntegrationTes
         var response = await client.DeleteAsync($"/api/comments/target/model/{seeded.Model.Id}");
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await FindCommentAsync(seeded.Comment.Id)).ShouldBeNull();
     }
 
     [Fact(DisplayName = "When the target type is unknown, DeleteAllCommentsForTarget returns BadRequest.")]

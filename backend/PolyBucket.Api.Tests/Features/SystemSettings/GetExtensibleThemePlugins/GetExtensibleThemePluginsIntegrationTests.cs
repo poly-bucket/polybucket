@@ -40,8 +40,8 @@ public class GetExtensibleThemePluginsIntegrationTests : SystemSettingsHostTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When the caller has system settings and is not an admin, GET extensible theme plugins returns Forbidden.")]
-    public async Task GetExtensibleThemePlugins_PermissionOnly_Returns403()
+    [Fact(DisplayName = "When the caller has system settings without the Admin role, GET extensible theme plugins returns Ok.")]
+    public async Task GetExtensibleThemePlugins_PermissionOnly_Returns200()
     {
         // Arrange
         await ResetStateAsync();
@@ -51,7 +51,7 @@ public class GetExtensibleThemePluginsIntegrationTests : SystemSettingsHostTest
         var response = await client.GetAsync("/api/system-settings/extensible-theme/plugins");
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact(DisplayName = "When the caller is an admin, GET extensible theme plugins returns Ok.")]

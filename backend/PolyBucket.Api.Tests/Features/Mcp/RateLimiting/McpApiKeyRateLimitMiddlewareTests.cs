@@ -221,13 +221,13 @@ public class McpApiKeyRateLimitMiddlewareTests
             Times.Never);
     }
 
-    [Fact(DisplayName = "When the key owner has rate limit override, the middleware skips the limiter.")]
-    public async Task McpPath_RateLimitOverride_SkipsLimiter()
+    [Fact(DisplayName = "When the key owner has rate limit override, the middleware still enforces the key's configured limit.")]
+    public async Task McpPath_RateLimitOverride_StillEnforcesPerKeyLimit()
     {
         // Arrange
         var userId = Guid.NewGuid();
         var apiKeyId = Guid.NewGuid();
-        var principal = ApiKeyPrincipal(userId, apiKeyId);
+        var principal = ApiKeyPrincipal(userId, apiKeyId, hourly: 1, daily: 0);
         var authentication = new Mock<IAuthenticationService>();
         var permission = new Mock<IPermissionService>();
         permission
@@ -241,6 +241,8 @@ public class McpApiKeyRateLimitMiddlewareTests
                     new AuthenticationTicket(principal, ApiKeyAuthenticationDefaults.AuthenticationScheme)));
 
         var limiter = new Mock<IApiKeyRateLimitService>();
+        limiter.Setup(s => s.Check(apiKeyId, 1, 0))
+            .Returns(new RateLimitCheckResult(false, TimeSpan.FromSeconds(45)));
         var nextCalled = false;
         var middleware = new McpApiKeyRateLimitMiddleware(
             _ =>
@@ -255,9 +257,8 @@ public class McpApiKeyRateLimitMiddlewareTests
         await middleware.InvokeAsync(context);
 
         // Assert
-        nextCalled.ShouldBeTrue();
-        limiter.Verify(
-            s => s.Check(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>()),
-            Times.Never);
+        nextCalled.ShouldBeFalse();
+        context.Response.StatusCode.ShouldBe(StatusCodes.Status429TooManyRequests);
+        limiter.Verify(s => s.Check(apiKeyId, 1, 0), Times.Once);
     }
 }

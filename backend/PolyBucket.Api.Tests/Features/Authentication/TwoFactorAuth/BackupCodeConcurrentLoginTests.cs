@@ -86,13 +86,14 @@ public class BackupCodeConcurrentLoginTests : BaseIntegrationTest
     public async Task Login_WithProtectedBackupCodeAtRest_Succeeds()
     {
         // Arrange
-        var backupService = TwoFactorAuthCryptoTestSupport.CreateBackupCodeService();
+        var backupService = ServiceScope.ServiceProvider.GetRequiredService<ITwoFactorBackupCodeService>();
+        var secretProtector = ServiceScope.ServiceProvider.GetRequiredService<ITwoFactorSecretProtector>();
         var user = await UserFactory.CreateTestUser();
         var twoFactorAuth = new PolyBucket.Database.Entities.Authentication.TwoFactorAuth
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
-            SecretKey = TwoFactorAuthCryptoTestSupport.CreateSecretProtector().ProtectSecret("JBSWY3DPEHPK3PXP"),
+            SecretKey = secretProtector.ProtectSecret("JBSWY3DPEHPK3PXP"),
             IsEnabled = true,
             EnabledAt = DateTime.UtcNow.AddDays(-1),
             CreatedAt = DateTime.UtcNow.AddDays(-1),

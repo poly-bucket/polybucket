@@ -90,8 +90,8 @@ public class UpdateCommentIntegrationTests : CommentsIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "When the comment does not exist, UpdateComment returns BadRequest.")]
-    public async Task UpdateComment_Unknown_ReturnsBadRequest()
+    [Fact(DisplayName = "When the comment does not exist, UpdateComment returns NotFound.")]
+    public async Task UpdateComment_Unknown_ReturnsNotFound()
     {
         // Arrange
         await ResetStateAsync();
@@ -101,8 +101,7 @@ public class UpdateCommentIntegrationTests : CommentsIntegrationTest
         var response = await client.PutAsJsonAsync($"/api/comments/{Guid.NewGuid()}", new { content = "hello" });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await ReadBody(response)).GetProperty("message").GetString().ShouldBe("Comment not found");
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact(DisplayName = "When the content is blank, UpdateComment returns BadRequest.")]

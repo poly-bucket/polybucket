@@ -77,14 +77,13 @@ namespace PolyBucket.Api.Tests.Features.Authentication.TwoFactorAuth
             result.BackupCodes.Count().ShouldBe(10); // Default backup code count
 
             _context.ChangeTracker.Clear();
-            var oldBackupCodes = await _context.BackupCodes.Where(bc => bc.TwoFactorAuthId == twoFactorAuth.Id && !result.BackupCodes.Contains(bc.Code)).ToListAsync();
-            oldBackupCodes.All(bc => bc.IsUsed).ShouldBeTrue();
-            oldBackupCodes.All(bc => bc.UsedAt.HasValue).ShouldBeTrue();
+            var existingIds = existingBackupCodes.Select(bc => bc.Id).ToHashSet();
+            var allCodes = await _context.BackupCodes.Where(bc => bc.TwoFactorAuthId == twoFactorAuth.Id).ToListAsync();
+            allCodes.Where(bc => existingIds.Contains(bc.Id)).ShouldBeEmpty();
 
-            // Verify new backup codes are created
-            var newBackupCodes = await _context.BackupCodes.Where(bc => result.BackupCodes.Contains(bc.Code)).ToListAsync();
-            newBackupCodes.Count.ShouldBe(10);
-            newBackupCodes.All(bc => !bc.IsUsed).ShouldBeTrue();
+            // Verify new backup codes are created and stored protected
+            allCodes.Count.ShouldBe(10);
+            allCodes.All(bc => !bc.IsUsed).ShouldBeTrue();
         }
 
         [Fact(DisplayName = "When regenerating backup codes while two-factor auth is disabled, the regenerate backup codes controller returns BadRequest.")]

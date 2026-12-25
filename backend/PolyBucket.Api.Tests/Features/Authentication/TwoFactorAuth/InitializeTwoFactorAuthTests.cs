@@ -55,7 +55,7 @@ namespace PolyBucket.Api.Tests.Features.Authentication.TwoFactorAuth
             twoFactorAuth.ShouldNotBeNull();
             twoFactorAuth.IsEnabled.ShouldBeFalse();
             twoFactorAuth.SecretKey.ShouldStartWith(TwoFactorSecretProtector.Prefix);
-            TwoFactorAuthCryptoTestSupport.CreateSecretProtector()
+            ServiceScope.ServiceProvider.GetRequiredService<ITwoFactorSecretProtector>()
                 .UnprotectSecret(twoFactorAuth.SecretKey)
                 .ShouldBe(result.SecretKey);
         }

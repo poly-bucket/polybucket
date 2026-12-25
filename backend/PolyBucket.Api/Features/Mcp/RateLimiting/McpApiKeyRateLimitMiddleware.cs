@@ -42,17 +42,6 @@ public class McpApiKeyRateLimitMiddleware(
             return;
         }
 
-        var userIdText = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (Guid.TryParse(userIdText, out var userId))
-        {
-            var permissionService = context.RequestServices.GetRequiredService<IPermissionService>();
-            if (await permissionService.HasPermissionAsync(userId, PermissionConstants.API_RATE_LIMIT_OVERRIDE))
-            {
-                await next(context);
-                return;
-            }
-        }
-
         _ = int.TryParse(user.FindFirst(ApiKeyAuthenticationDefaults.RateLimitPerHourClaimType)?.Value, out var hourly);
         _ = int.TryParse(user.FindFirst(ApiKeyAuthenticationDefaults.RateLimitPerDayClaimType)?.Value, out var daily);
 
