@@ -16,11 +16,11 @@ import {
   getAdminApiErrorMessage,
   getMcpSettings,
   updateMcpSettings,
-  type McpPortalSettings,
+  type IMcpPortalSettings,
 } from "@/lib/services/adminService";
 
 export function McpSettingsSection() {
-  const [settings, setSettings] = useState<McpPortalSettings | null>(null);
+  const [settings, setSettings] = useState<IMcpPortalSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

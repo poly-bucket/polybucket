@@ -1218,7 +1218,7 @@ function HandshakesTab({ federationEnabled }: { federationEnabled: boolean }) {
           <div className="space-y-4">
             <AdminFormField
               label="Invite link"
-              description="Paste the full link from the other admin. URL and invite code will fill in below."
+              hint="Paste the full link from the other admin. URL and invite code will fill in below."
             >
               <Input
                 variant="glass"

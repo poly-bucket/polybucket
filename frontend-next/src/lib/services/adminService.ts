@@ -35,7 +35,7 @@ import type {
   DeleteCategoryResponse,
   TokenSettings,
   McpPortalSettings,
-  UpdateMcpSettingsRequestDto,
+  IMcpPortalSettings,
   CheckFirstTimeSetupResponse,
   UpdateSiteSettingsCommand,
   UpdateSiteSettingsResponse,
@@ -47,6 +47,7 @@ import {
   CreateCategoryCommand,
   DeleteAllModelsResponse,
   TestFontAwesomeLicenseRequestDto,
+  UpdateMcpSettingsRequestDto,
 } from "@/lib/api/client";
 
 const client = () => ApiClientFactory.getApiClient();
@@ -261,7 +262,7 @@ export async function updateTokenSettings(settings: TokenSettings): Promise<void
   return client().updateTokenSettings_UpdateTokenSettings(settings);
 }
 
-export type { McpPortalSettings };
+export type { McpPortalSettings, IMcpPortalSettings };
 
 export async function getMcpSettings(): Promise<McpPortalSettings> {
   return client().getMcpSettings_GetMcpSettings();
