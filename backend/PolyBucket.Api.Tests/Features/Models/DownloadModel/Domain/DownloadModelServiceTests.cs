@@ -37,9 +37,9 @@ public class DownloadModelServiceTests
         var outcome = await DownloadAsync(harness);
 
         // Assert
-        var entry = ReadEntry(outcome, "thumbnail.png");
-        entry.ShouldBe(PngBytes);
-        ZipHasEntry(outcome, "thumbnail.jpg").ShouldBeFalse();
+        var zipBytes = await MaterializeZipAsync(outcome);
+        ReadEntryFromZip(zipBytes, "thumbnail.png").ShouldBe(PngBytes);
+        ZipHasEntryInZip(zipBytes, "thumbnail.jpg").ShouldBeFalse();
     }
 
     [Fact(DisplayName = "When the storage key says .jpg but the bytes are PNG, the zip names it thumbnail.png.")]
@@ -55,8 +55,9 @@ public class DownloadModelServiceTests
         var outcome = await DownloadAsync(harness);
 
         // Assert
-        ReadEntry(outcome, "thumbnail.png").ShouldBe(PngBytes);
-        ZipHasEntry(outcome, "thumbnail.jpg").ShouldBeFalse();
+        var zipBytes = await MaterializeZipAsync(outcome);
+        ReadEntryFromZip(zipBytes, "thumbnail.png").ShouldBe(PngBytes);
+        ZipHasEntryInZip(zipBytes, "thumbnail.jpg").ShouldBeFalse();
     }
 
     [Fact(DisplayName = "When a JPEG cover is packed with two model files, thumbnail.jpg starts with the JPEG marker.")]
@@ -72,7 +73,7 @@ public class DownloadModelServiceTests
         var outcome = await DownloadAsync(harness);
 
         // Assert
-        var entry = ReadEntry(outcome, "thumbnail.jpg");
+        var entry = await ReadEntryAsync(outcome, "thumbnail.jpg");
         entry.ShouldBe(JpegBytes);
     }
 
@@ -118,9 +119,9 @@ public class DownloadModelServiceTests
         var outcome = await DownloadAsync(harness);
 
         // Assert
-        var entry = ReadEntry(outcome, "previews/preview_medium_640x480.png");
-        entry.ShouldBe(PngBytes);
-        ZipHasEntry(outcome, "previews/preview_medium_640x480.jpg").ShouldBeFalse();
+        var zipBytes = await MaterializeZipAsync(outcome);
+        ReadEntryFromZip(zipBytes, "previews/preview_medium_640x480.png").ShouldBe(PngBytes);
+        ZipHasEntryInZip(zipBytes, "previews/preview_medium_640x480.jpg").ShouldBeFalse();
     }
 
     [Fact(DisplayName = "When a model file is stored gzipped, the zip entry is the decompressed STL text.")]
@@ -139,7 +140,7 @@ public class DownloadModelServiceTests
         var outcome = await DownloadAsync(harness);
 
         // Assert
-        var entry = ReadEntry(outcome, "files/part.stl");
+        var entry = await ReadEntryAsync(outcome, "files/part.stl");
         entry.ShouldBe(compressed);
         entry.Take(2).SequenceEqual(new byte[] { 0x1F, 0x8B }).ShouldBeFalse();
     }
@@ -157,9 +158,9 @@ public class DownloadModelServiceTests
         var outcome = await DownloadAsync(harness);
 
         // Assert
-        var entry = ReadEntry(outcome, "thumbnail.png");
-        entry.ShouldBe(PngBytes);
-        ZipHasEntry(outcome, "thumbnail.jpg").ShouldBeFalse();
+        var zipBytes = await MaterializeZipAsync(outcome);
+        ReadEntryFromZip(zipBytes, "thumbnail.png").ShouldBe(PngBytes);
+        ZipHasEntryInZip(zipBytes, "thumbnail.jpg").ShouldBeFalse();
     }
 
     [Fact(DisplayName = "When the thumbnail URL is presigned, the zip stores the object bytes as thumbnail.png.")]
@@ -178,7 +179,7 @@ public class DownloadModelServiceTests
         var outcome = await DownloadAsync(harness);
 
         // Assert
-        ReadEntry(outcome, "thumbnail.png").ShouldBe(PngBytes);
+        (await ReadEntryAsync(outcome, "thumbnail.png")).ShouldBe(PngBytes);
         harness.Storage.Verify(
             storage => storage.DownloadAsync(objectKey, It.IsAny<CancellationToken>()),
             Times.Once);
@@ -200,7 +201,7 @@ public class DownloadModelServiceTests
 
         // Act
         var outcome = await DownloadAsync(harness);
-        var files = ToFormFiles(outcome.ZipBytes!);
+        var files = ToFormFiles(await MaterializeZipAsync(outcome));
         var result = await validator.ValidateAsync(files, CancellationToken.None);
 
         // Assert
@@ -218,7 +219,8 @@ public class DownloadModelServiceTests
         byte[]? thumbnailBytes = null,
         string? thumbnailStorageKey = null,
         IReadOnlyList<DownloadModelPreviewItem>? previews = null,
-        IReadOnlyDictionary<string, byte[]>? extraObjects = null)
+        IReadOnlyDictionary<string, byte[]>? extraObjects = null,
+        Mock<IModelDownloadZipBuildGate>? zipBuildGate = null)
     {
         var objects = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var file in files)
@@ -290,6 +292,14 @@ public class DownloadModelServiceTests
             .Setup(item => item.TryRecordDownloadAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((1, true));
 
+        var gate = zipBuildGate ?? new Mock<IModelDownloadZipBuildGate>();
+        if (zipBuildGate == null)
+        {
+            gate
+                .Setup(item => item.TryAcquireAsync(It.IsAny<CancellationToken>()))
+                .Returns(new ValueTask<bool>(true));
+        }
+
         var service = new DownloadModelService(
             repository.Object,
             access.Object,
@@ -297,6 +307,8 @@ public class DownloadModelServiceTests
             Options.Create(new StorageSettings { BucketName = "polybucket-uploads" }),
             httpContextAccessor.Object,
             counter.Object,
+            gate.Object,
+            new ModelDownloadZipWriter(),
             new Mock<ILogger<DownloadModelService>>().Object);
 
         return new DownloadHarness(service, storage, bundle, user);
@@ -307,11 +319,63 @@ public class DownloadModelServiceTests
         return new ModelFileSeed(name, path ?? $"models/{name}", bytes ?? StlBytes);
     }
 
-    private static byte[] ReadEntry(DownloadModelOutcome outcome, string entryName)
+    [Fact(DisplayName = "When a model file object is missing from storage, FAILED_FILES.txt lists it in the zip.")]
+    public async Task DownloadAsync_WhenModelFileMissing_IncludesFailedFilesManifest()
+    {
+        // Arrange
+        var harness = Create(
+        [
+            Stl("present.stl"),
+            Stl("missing.stl", path: "models/missing.stl")
+        ]);
+        harness.Storage
+            .Setup(storage => storage.DownloadAsync("models/missing.stl", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new FileNotFoundException());
+
+        // Act
+        var outcome = await DownloadAsync(harness);
+
+        // Assert
+        var zipBytes = await MaterializeZipAsync(outcome);
+        ZipHasEntryInZip(zipBytes, "FAILED_FILES.txt").ShouldBeTrue();
+        var manifest = Encoding.UTF8.GetString(ReadEntryFromZip(zipBytes, "FAILED_FILES.txt"));
+        manifest.ShouldContain("missing.stl");
+    }
+
+    [Fact(DisplayName = "When the ZIP build gate cannot be acquired, the service returns ServiceUnavailable.")]
+    public async Task DownloadAsync_WhenZipGateUnavailable_ReturnsServiceUnavailable()
+    {
+        // Arrange
+        var gate = new Mock<IModelDownloadZipBuildGate>();
+        gate
+            .Setup(item => item.TryAcquireAsync(It.IsAny<CancellationToken>()))
+            .Returns(new ValueTask<bool>(false));
+        var harness = Create([Stl("a.stl"), Stl("b.stl")], zipBuildGate: gate);
+
+        // Act
+        var outcome = await DownloadAsync(harness);
+
+        // Assert
+        outcome.Kind.ShouldBe(DownloadModelOutcomeKind.ServiceUnavailable);
+        gate.Verify(item => item.Release(), Times.Never);
+    }
+
+    private static async Task<byte[]> MaterializeZipAsync(DownloadModelOutcome outcome)
     {
         outcome.Kind.ShouldBe(DownloadModelOutcomeKind.OkZip);
-        outcome.ZipBytes.ShouldNotBeNull();
-        using var stream = new MemoryStream(outcome.ZipBytes);
+        outcome.ZipStream.ShouldNotBeNull();
+        await using var zipStream = outcome.ZipStream;
+        using var buffer = new MemoryStream();
+        await zipStream.CopyToAsync(buffer);
+        return buffer.ToArray();
+    }
+
+    private static async Task<byte[]> ReadEntryAsync(DownloadModelOutcome outcome, string entryName) =>
+        ReadEntryFromZip(await MaterializeZipAsync(outcome), entryName);
+
+    private static byte[] ReadEntryFromZip(byte[] zipBytes, string entryName)
+    {
+        using var stream = new MemoryStream(zipBytes);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
         var entry = archive.GetEntry(entryName);
         entry.ShouldNotBeNull();
@@ -321,10 +385,9 @@ public class DownloadModelServiceTests
         return buffer.ToArray();
     }
 
-    private static bool ZipHasEntry(DownloadModelOutcome outcome, string entryName)
+    private static bool ZipHasEntryInZip(byte[] zipBytes, string entryName)
     {
-        outcome.ZipBytes.ShouldNotBeNull();
-        using var stream = new MemoryStream(outcome.ZipBytes);
+        using var stream = new MemoryStream(zipBytes);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
         return archive.GetEntry(entryName) != null;
     }

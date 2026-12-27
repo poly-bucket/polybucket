@@ -9,6 +9,7 @@ public enum DownloadModelOutcomeKind
     Forbid,
     Unauthorized,
     Disabled,
+    ServiceUnavailable,
     Error,
     OkSingleFile,
     OkZip
@@ -21,9 +22,10 @@ public sealed class DownloadModelOutcome
     public Stream? FileStream { get; init; }
     public string? FileContentType { get; init; }
     public string? FileName { get; init; }
-    public byte[]? ZipBytes { get; init; }
+    public Stream? ZipStream { get; init; }
     public string? ZipFileName { get; init; }
     public bool FileStreamOwnerDisposes { get; init; }
+    public bool ZipStreamOwnerDisposes { get; init; }
     public int Downloads { get; init; }
     public bool Counted { get; init; }
 
@@ -38,6 +40,13 @@ public sealed class DownloadModelOutcome
 
     public static DownloadModelOutcome Disabled() =>
         new() { Kind = DownloadModelOutcomeKind.Disabled, Message = "Model downloads are disabled on this site" };
+
+    public static DownloadModelOutcome ServiceUnavailable(string? message = null) =>
+        new()
+        {
+            Kind = DownloadModelOutcomeKind.ServiceUnavailable,
+            Message = message ?? "Model download is temporarily unavailable. Try again shortly."
+        };
 
     public static DownloadModelOutcome Error500(string? message) =>
         new() { Kind = DownloadModelOutcomeKind.Error, Message = message ?? "An error occurred" };
@@ -60,16 +69,18 @@ public sealed class DownloadModelOutcome
             Counted = counted
         };
 
-    public static DownloadModelOutcome OkZipFile(
-        byte[] zipBytes,
+    public static DownloadModelOutcome OkZipStream(
+        Stream zipStream,
         string zipFileName,
+        bool ownerDisposes,
         int downloads = 0,
         bool counted = false) =>
         new()
         {
             Kind = DownloadModelOutcomeKind.OkZip,
-            ZipBytes = zipBytes,
+            ZipStream = zipStream,
             ZipFileName = zipFileName,
+            ZipStreamOwnerDisposes = ownerDisposes,
             Downloads = downloads,
             Counted = counted
         };

@@ -164,7 +164,7 @@ public class DownloadModelControllerTests
         var mock = new Mock<IDownloadModelService>();
         mock
             .Setup(s => s.DownloadAsync(It.IsAny<Guid>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DownloadModelOutcome.OkZipFile([1, 2, 3], "bundle.zip"));
+            .ReturnsAsync(DownloadModelOutcome.OkZipStream(new MemoryStream([1, 2, 3]), "bundle.zip", ownerDisposes: true));
         var controller = new DownloadModelController(mock.Object);
         controller.ControllerContext = new ControllerContext
         {
@@ -175,7 +175,7 @@ public class DownloadModelControllerTests
         var result = await controller.DownloadModel(Guid.NewGuid(), CancellationToken.None);
 
         // Assert
-        var file = Assert.IsType<FileContentResult>(result);
+        var file = Assert.IsType<FileStreamResult>(result);
         Assert.Equal("application/zip", file.ContentType);
         Assert.Equal("bundle.zip", file.FileDownloadName);
     }

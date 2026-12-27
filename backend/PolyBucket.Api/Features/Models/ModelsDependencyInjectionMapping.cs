@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using PolyBucket.Api.Features.Models.DownloadModel.Domain;
+using PolyBucket.Api.Settings;
 
 namespace PolyBucket.Api.Features.Models;
 
@@ -140,6 +142,10 @@ public static class ModelsDependencyInjectionMapping
             GenerateModelPreview.Services.IModelPreviewGenerationService,
             GenerateModelPreview.Services.ModelPreviewGenerationService>();
         services.AddHostedService<GenerateModelPreview.Domain.ModelPreviewWorker>();
+
+        services.AddOptions<ModelDownloadSettings>().BindConfiguration(ModelDownloadSettings.SectionName);
+        services.AddSingleton<IModelDownloadZipBuildGate, ModelDownloadZipBuildGate>();
+        services.AddSingleton<ModelDownloadZipWriter>();
 
         services.AddTransient<
             DownloadModel.Repository.IDownloadModelRepository,
