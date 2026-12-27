@@ -117,4 +117,42 @@ public class AccessCollectionIntegrationTests : CollectionsIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         body.ShouldNotContain("Vault part");
     }
+
+    [Fact(DisplayName = "When collection access requests exceed the rate limit, POST /api/collections/{id}/access returns 429 with Retry-After.")]
+    public async Task Access_ExceedingRateLimit_Returns429()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var owner = await CreateTestUser("access-ratelimit-owner@test.com", Password);
+        var collection = await SeedCollectionAsync(owner.Id, "Locked Set", CollectionVisibility.Unlisted, "stored-hash-value");
+
+        Environment.SetEnvironmentVariable("POLYBUCKET_FORCE_RATE_LIMIT", "true");
+        Environment.SetEnvironmentVariable("RateLimiting__Enabled", "true");
+        Environment.SetEnvironmentVariable("RateLimiting__CollectionAccess__PermitLimit", "2");
+        Environment.SetEnvironmentVariable("RateLimiting__CollectionAccess__WindowSeconds", "60");
+        try
+        {
+            await using var limitedFactory = Factory.WithWebHostBuilder(_ => { });
+            using var client = limitedFactory.CreateClient();
+            var payload = new { collectionId = collection.Id, password = "wrong" };
+
+            // Act
+            var first = await client.PostAsJsonAsync($"/api/collections/{collection.Id}/access", payload);
+            var second = await client.PostAsJsonAsync($"/api/collections/{collection.Id}/access", payload);
+            var third = await client.PostAsJsonAsync($"/api/collections/{collection.Id}/access", payload);
+
+            // Assert
+            first.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+            second.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+            third.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+            third.Headers.Contains("Retry-After").ShouldBeTrue();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("POLYBUCKET_FORCE_RATE_LIMIT", null);
+            Environment.SetEnvironmentVariable("RateLimiting__Enabled", null);
+            Environment.SetEnvironmentVariable("RateLimiting__CollectionAccess__PermitLimit", null);
+            Environment.SetEnvironmentVariable("RateLimiting__CollectionAccess__WindowSeconds", null);
+        }
+    }
 }

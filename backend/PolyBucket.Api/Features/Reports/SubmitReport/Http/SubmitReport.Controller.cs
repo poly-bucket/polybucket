@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Threading;
 using System.Threading.Tasks;
 using System;
 using System.Security.Claims;
+using PolyBucket.Api.Extensions;
 using PolyBucket.Api.Features.Reports.SubmitReport.Domain;
 
 namespace PolyBucket.Api.Features.Reports.SubmitReport.Http
@@ -19,9 +21,12 @@ namespace PolyBucket.Api.Features.Reports.SubmitReport.Http
         /// Submits a user report when site reporting is enabled.
         /// </summary>
         [HttpPost]
+        [EnableRateLimiting(RequestSecurityServiceCollectionExtensions.ReportSubmissionPolicy)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
         public async Task<IActionResult> SubmitReport([FromBody] SubmitReportRequest request, CancellationToken cancellationToken = default)
         {
             try
@@ -42,6 +47,10 @@ namespace PolyBucket.Api.Features.Reports.SubmitReport.Http
             catch (UnauthorizedAccessException ex)
             {
                 return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
             }
             catch (ArgumentException ex)
             {

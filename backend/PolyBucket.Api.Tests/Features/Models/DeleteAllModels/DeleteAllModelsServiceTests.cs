@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PolyBucket.Api.Features.ACL.Services;
+using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Features.Models.DeleteAllModels.Domain;
 using PolyBucket.Api.Features.Models.DeleteAllModels.Repository;
 using PolyBucket.Database.Entities.Models;
@@ -15,17 +16,22 @@ namespace PolyBucket.Api.Tests.Features.Models.DeleteAllModels;
 
 public class DeleteAllModelsServiceTests
 {
+    private const string StoredHash = "stored-admin-hash";
+    private const string ValidPassword = "ValidAdminPassword123!";
     private readonly Mock<IDeleteAllModelsRepository> _models = new();
     private readonly Mock<IDeleteAllModelsUserRepository> _users = new();
     private readonly Mock<IPermissionService> _permissions = new();
+    private readonly Mock<IPasswordHasher> _passwordHasher = new();
     private readonly DeleteAllModelsService _service;
 
     public DeleteAllModelsServiceTests()
     {
+        _passwordHasher.Setup(h => h.VerifyPassword(ValidPassword, StoredHash)).Returns(true);
         _service = new DeleteAllModelsService(
             _models.Object,
             _users.Object,
             _permissions.Object,
+            _passwordHasher.Object,
             new Mock<ILogger<DeleteAllModelsService>>().Object);
     }
 
@@ -93,7 +99,42 @@ public class DeleteAllModelsServiceTests
         _models.Verify(m => m.DeleteAllModelsAndReturnCountAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact(DisplayName = "When an admin sends any non-blank password and no models exist, the deleted count is zero.")]
+    [Fact(DisplayName = "When the admin password is incorrect, delete all models throws UnauthorizedAccessException.")]
+    public async Task DeleteAll_WrongPassword_ThrowsUnauthorized()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        GivenUser(userId);
+        _permissions.Setup(p => p.IsAdminAsync(userId)).ReturnsAsync(true);
+
+        // Act
+        var error = await Should.ThrowAsync<UnauthorizedAccessException>(() =>
+            _service.DeleteAllModelsAsync(Request("wrong-password"), User(userId), CancellationToken.None));
+
+        // Assert
+        error.Message.ShouldContain("Invalid admin password");
+        _models.Verify(m => m.DeleteAllModelsAndReturnCountAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When the admin account has no password hash, delete all models throws UnauthorizedAccessException.")]
+    public async Task DeleteAll_MissingPasswordHash_ThrowsUnauthorized()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        _users.Setup(u => u.GetByIdAsNoTrackingAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new User { Id = userId, Email = "admin@example.com", PasswordHash = string.Empty });
+        _permissions.Setup(p => p.IsAdminAsync(userId)).ReturnsAsync(true);
+
+        // Act
+        var error = await Should.ThrowAsync<UnauthorizedAccessException>(() =>
+            _service.DeleteAllModelsAsync(Request(ValidPassword), User(userId), CancellationToken.None));
+
+        // Assert
+        error.Message.ShouldContain("Invalid admin password");
+        _models.Verify(m => m.DeleteAllModelsAndReturnCountAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When an admin sends a valid password and no models exist, the deleted count is zero.")]
     public async Task DeleteAll_AdminWithNoModels_ReturnsZero()
     {
         // Arrange
@@ -103,7 +144,7 @@ public class DeleteAllModelsServiceTests
         _models.Setup(m => m.DeleteAllModelsAndReturnCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(0);
 
         // Act
-        var result = await _service.DeleteAllModelsAsync(Request("not-a-hash"), User(userId), CancellationToken.None);
+        var result = await _service.DeleteAllModelsAsync(Request(ValidPassword), User(userId), CancellationToken.None);
 
         // Assert
         result.Success.ShouldBeTrue();
@@ -111,7 +152,7 @@ public class DeleteAllModelsServiceTests
         result.Message.ShouldBe("No models found to delete");
     }
 
-    [Fact(DisplayName = "When an admin deletes models, the service returns the deleted count.")]
+    [Fact(DisplayName = "When an admin deletes models with a valid password, the service returns the deleted count.")]
     public async Task DeleteAll_AdminWithModels_ReturnsCount()
     {
         // Arrange
@@ -121,7 +162,7 @@ public class DeleteAllModelsServiceTests
         _models.Setup(m => m.DeleteAllModelsAndReturnCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(4);
 
         // Act
-        var result = await _service.DeleteAllModelsAsync(Request("not-a-hash"), User(userId), CancellationToken.None);
+        var result = await _service.DeleteAllModelsAsync(Request(ValidPassword), User(userId), CancellationToken.None);
 
         // Assert
         result.Success.ShouldBeTrue();
@@ -141,7 +182,7 @@ public class DeleteAllModelsServiceTests
 
         // Act
         var error = await Should.ThrowAsync<InvalidOperationException>(() =>
-            _service.DeleteAllModelsAsync(Request("not-a-hash"), User(userId), CancellationToken.None));
+            _service.DeleteAllModelsAsync(Request(ValidPassword), User(userId), CancellationToken.None));
 
         // Assert
         error.InnerException.ShouldNotBeNull();
@@ -151,7 +192,7 @@ public class DeleteAllModelsServiceTests
     private void GivenUser(Guid userId)
     {
         _users.Setup(u => u.GetByIdAsNoTrackingAsync(userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new User { Id = userId, Email = "admin@example.com" });
+            .ReturnsAsync(new User { Id = userId, Email = "admin@example.com", PasswordHash = StoredHash });
     }
 
     private static DeleteAllModelsRequest Request(string password) => new() { AdminPassword = password };

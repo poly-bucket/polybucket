@@ -13,6 +13,11 @@ public class HandleOAuthCallbackController(IHandleOAuthCallbackService service) 
     /// <summary>
     /// Handle OAuth callback and exchange code for tokens
     /// </summary>
+    /// <remarks>
+    /// This endpoint is stateless: PolyBucket does not persist third-party plugin OAuth access or refresh tokens.
+    /// Browser callers must not store returned plugin provider tokens in JS-accessible storage; seal them in an
+    /// HttpOnly cookie via a BFF route if browser-side plugin OAuth flows are introduced (see ADR-009).
+    /// </remarks>
     [HttpPost("callback/{providerName}")]
     [ProducesResponseType(typeof(OAuthAuthorizationResult), 200)]
     [ProducesResponseType(400)]

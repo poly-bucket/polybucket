@@ -14,6 +14,11 @@ public class RefreshOAuthTokenController(IRefreshOAuthTokenService service) : Co
     /// <summary>
     /// Refreshes an OAuth access token for the given provider using a client-held refresh token.
     /// </summary>
+    /// <remarks>
+    /// This endpoint is stateless: PolyBucket does not persist third-party plugin OAuth refresh tokens.
+    /// Browser callers must not hold plugin refresh tokens in JS-accessible storage; forward them from a sealed
+    /// HttpOnly cookie via a BFF route if browser-side plugin OAuth flows are introduced (see ADR-009).
+    /// </remarks>
     [HttpPost("refresh/{providerName}")]
     [ProducesResponseType(typeof(OAuthTokenRefreshResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

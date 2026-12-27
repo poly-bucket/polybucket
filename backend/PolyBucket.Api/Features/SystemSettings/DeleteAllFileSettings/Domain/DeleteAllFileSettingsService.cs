@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Features.SystemSettings.DeleteAllFileSettings.Repository;
 using PolyBucket.Api.Features.SystemSettings.Services;
 using System;
@@ -11,10 +12,12 @@ namespace PolyBucket.Api.Features.SystemSettings.DeleteAllFileSettings.Domain
     public class DeleteAllFileSettingsService(
         IDeleteAllFileSettingsRepository repository,
         IAllowedFileTypesSyncService allowedFileTypesSyncService,
+        IPasswordHasher passwordHasher,
         ILogger<DeleteAllFileSettingsService> logger) : IDeleteAllFileSettingsService
     {
         private readonly IDeleteAllFileSettingsRepository _repository = repository;
         private readonly IAllowedFileTypesSyncService _allowedFileTypesSyncService = allowedFileTypesSyncService;
+        private readonly IPasswordHasher _passwordHasher = passwordHasher;
         private readonly ILogger<DeleteAllFileSettingsService> _logger = logger;
 
         public async Task<DeleteAllFileSettingsResponse> DeleteAllFileSettingsAsync(
@@ -28,9 +31,16 @@ namespace PolyBucket.Api.Features.SystemSettings.DeleteAllFileSettings.Domain
                 throw new UnauthorizedAccessException("User not authenticated");
             }
 
-            if (string.IsNullOrEmpty(request.AdminPassword))
+            if (string.IsNullOrWhiteSpace(request.AdminPassword))
             {
                 throw new UnauthorizedAccessException("Admin password is required");
+            }
+
+            var passwordHash = await _repository.GetUserPasswordHashAsync(userId, cancellationToken);
+            if (string.IsNullOrWhiteSpace(passwordHash) || !_passwordHasher.VerifyPassword(request.AdminPassword, passwordHash))
+            {
+                _logger.LogWarning("Admin {AdminId} failed password verification while attempting to delete ALL file type settings", userId);
+                throw new UnauthorizedAccessException("Invalid admin password");
             }
 
             _logger.LogWarning("Admin {AdminId} is attempting to delete ALL file type settings", userId);

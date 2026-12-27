@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using PolyBucket.Api.Extensions;
 using PolyBucket.Api.Features.Collections.Http;
 using Microsoft.Extensions.Logging;
 using PolyBucket.Api.Features.ACL.Authorization;
@@ -30,10 +32,12 @@ namespace PolyBucket.Api.Features.Collections.DeleteAllCollections.Http
         /// <param name="cancellationToken">Cancellation token</param>
         /// <returns>Result of the deletion operation</returns>
         [HttpDelete("delete-all")]
+        [EnableRateLimiting(RequestSecurityServiceCollectionExtensions.AuthStrictPolicy)]
         [ProducesResponseType(typeof(DeleteAllCollectionsResponse), 200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(401)]
         [ProducesResponseType(403)]
+        [ProducesResponseType(429)]
         [ProducesResponseType(500)]
         public async Task<ActionResult<DeleteAllCollectionsResponse>> DeleteAllCollections(
             [FromBody] DeleteAllCollectionsRequest request,

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
+using PolyBucket.Api.Extensions;
 using PolyBucket.Api.Features.ACL.Authorization;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.Models.DeleteAllModels.Domain;
@@ -27,10 +29,12 @@ namespace PolyBucket.Api.Features.Models.DeleteAllModels.Http
         /// <param name="cancellationToken">Cancellation token</param>
         /// <returns>Result of the deletion operation</returns>
         [HttpDelete("delete-all")]
+        [EnableRateLimiting(RequestSecurityServiceCollectionExtensions.AuthStrictPolicy)]
         [ProducesResponseType(typeof(DeleteAllModelsResponse), 200)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<ActionResult<DeleteAllModelsResponse>> DeleteAllModels(
             [FromBody] DeleteAllModelsRequest request, 

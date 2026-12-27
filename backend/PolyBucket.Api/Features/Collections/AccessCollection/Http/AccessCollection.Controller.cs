@@ -1,5 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using PolyBucket.Api.Extensions;
 using PolyBucket.Api.Features.Collections.Http;
 using PolyBucket.Api.Features.Collections.AccessCollection.Domain;
 using System;
@@ -18,9 +20,11 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Http
         /// Verifies access to an unlisted or private collection and returns collection details when allowed.
         /// </summary>
         [HttpPost("{id}/access")]
+        [EnableRateLimiting(RequestSecurityServiceCollectionExtensions.CollectionAccessPolicy)]
         [ProducesResponseType(typeof(AccessCollectionCollectionDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
         public async Task<IActionResult> AccessCollection(Guid id, [FromBody] AccessCollectionCommand command)
         {
             if (id != command.CollectionId)

@@ -2,9 +2,11 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Hosting;
 using PolyBucket.Api.Common.Http;
 using PolyBucket.Email;
 using PolyBucket.Api.Settings;
+using Serilog;
 
 namespace PolyBucket.Api.Extensions;
 
@@ -12,6 +14,9 @@ public static class RequestSecurityServiceCollectionExtensions
 {
     public const string AuthStrictPolicy = "auth-strict";
     public const string AuthStandardPolicy = "auth-standard";
+    public const string SearchStandardPolicy = "search-standard";
+    public const string CollectionAccessPolicy = "collection-access";
+    public const string ReportSubmissionPolicy = "report-submission";
 
     public static IServiceCollection AddPolyBucketForwardedHeaders(this IServiceCollection services, IConfiguration configuration)
     {
@@ -43,15 +48,15 @@ public static class RequestSecurityServiceCollectionExtensions
         return services;
     }
 
-    public static IServiceCollection AddPolyBucketRateLimiting(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddPolyBucketRateLimiting(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment? environment = null)
     {
         var settings = configuration.GetSection(RateLimitingSettings.SectionName).Get<RateLimitingSettings>()
             ?? new RateLimitingSettings();
 
-        if (IsTestHost() && !IsForcedRateLimit())
-        {
-            settings.Enabled = false;
-        }
+        settings.Enabled = ResolveRateLimitingEnabled(settings, IsTestHost(), IsForcedRateLimit(), environment);
 
         services.AddRateLimiter(options =>
         {
@@ -68,11 +73,53 @@ public static class RequestSecurityServiceCollectionExtensions
                     cancellationToken);
             };
 
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+            {
+                if (httpContext.Request.Path.StartsWithSegments("/health"))
+                {
+                    return RateLimitPartition.GetNoLimiter("health");
+                }
+
+                return CreatePartition(httpContext, settings, settings.GlobalDefault);
+            });
+
             options.AddPolicy(AuthStrictPolicy, httpContext => CreatePartition(httpContext, settings, settings.AuthStrict));
             options.AddPolicy(AuthStandardPolicy, httpContext => CreatePartition(httpContext, settings, settings.AuthStandard));
+            options.AddPolicy(SearchStandardPolicy, httpContext => CreatePartition(httpContext, settings, settings.SearchStandard));
+            options.AddPolicy(CollectionAccessPolicy, httpContext => CreatePartition(httpContext, settings, settings.CollectionAccess));
+            options.AddPolicy(ReportSubmissionPolicy, httpContext => CreatePartition(httpContext, settings, settings.ReportSubmission));
         });
 
         return services;
+    }
+
+    internal static bool ResolveRateLimitingEnabled(
+        RateLimitingSettings settings,
+        bool isTestHost,
+        bool isForcedRateLimit,
+        IHostEnvironment? environment)
+    {
+        if (isTestHost && !isForcedRateLimit)
+        {
+            if (environment is not null && environment.IsProduction())
+            {
+                Log.Warning(
+                    "POLYBUCKET_TEST_HOST=true is set in Production environment; ignoring test-host override and keeping rate limiting enabled");
+                return settings.Enabled;
+            }
+
+            Log.Warning(
+                "Rate limiting is disabled because POLYBUCKET_TEST_HOST=true in {Environment} environment. POLYBUCKET_TEST_HOST is test-only and must never be set in production",
+                environment?.EnvironmentName ?? "Unknown");
+            return false;
+        }
+
+        if (!settings.Enabled)
+        {
+            Log.Warning("Rate limiting is disabled via configuration (RateLimiting:Enabled=false)");
+        }
+
+        return settings.Enabled;
     }
 
     private static bool IsTestHost() =>

@@ -7,6 +7,10 @@ public class RateLimitingSettings
     public bool Enabled { get; set; } = true;
     public RateLimitPolicySettings AuthStrict { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
     public RateLimitPolicySettings AuthStandard { get; set; } = new() { PermitLimit = 60, WindowSeconds = 60 };
+    public RateLimitPolicySettings SearchStandard { get; set; } = new() { PermitLimit = 45, WindowSeconds = 60 };
+    public RateLimitPolicySettings CollectionAccess { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
+    public RateLimitPolicySettings ReportSubmission { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
+    public RateLimitPolicySettings GlobalDefault { get; set; } = new() { PermitLimit = 300, WindowSeconds = 60 };
 }
 
 public class RateLimitPolicySettings

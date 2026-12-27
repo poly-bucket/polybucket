@@ -68,6 +68,24 @@ public class DeleteAllFileSettingsIntegrationTests : SystemSettingsHostTest
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    [Fact(DisplayName = "When the admin password is wrong, delete all file settings returns Unauthorized and preserves rows.")]
+    public async Task DeleteAll_WrongPassword_Returns401AndPreservesRows()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await SeedSetupAsync(setup => setup.AllowedFileTypes = ".stl");
+        using var client = await PermissionClientAsync("delete-file-wrong@polybucket.test");
+        var beforeCount = await DbContext.FileTypeSettings.CountAsync(item => item.DeletedAt == null);
+
+        // Act
+        var response = await SendAsync(client, "wrong-password");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        DbContext.ChangeTracker.Clear();
+        (await DbContext.FileTypeSettings.CountAsync(item => item.DeletedAt == null)).ShouldBe(beforeCount);
+    }
+
     [Fact(DisplayName = "When no file types remain, delete all file settings returns Ok and a zero count.")]
     public async Task DeleteAll_NoRows_ReturnsZero()
     {
@@ -78,7 +96,7 @@ public class DeleteAllFileSettingsIntegrationTests : SystemSettingsHostTest
         using var client = await PermissionClientAsync("delete-file-zero@polybucket.test");
 
         // Act
-        var response = await SendAsync(client, "secret");
+        var response = await SendAsync(client, SystemSettingsIntegrationSupport.Password);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -94,7 +112,7 @@ public class DeleteAllFileSettingsIntegrationTests : SystemSettingsHostTest
         using var client = await PermissionClientAsync("delete-file-rows@polybucket.test");
 
         // Act
-        var response = await SendAsync(client, "secret");
+        var response = await SendAsync(client, SystemSettingsIntegrationSupport.Password);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -115,7 +133,7 @@ public class DeleteAllFileSettingsIntegrationTests : SystemSettingsHostTest
         using var client = await PermissionClientAsync("delete-file-sync@polybucket.test");
 
         // Act
-        var response = await SendAsync(client, "secret");
+        var response = await SendAsync(client, SystemSettingsIntegrationSupport.Password);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -136,7 +154,7 @@ public class DeleteAllFileSettingsIntegrationTests : SystemSettingsHostTest
         using var client = session.Client;
 
         // Act
-        var response = await SendAsync(client, "secret");
+        var response = await SendAsync(client, SystemSettingsIntegrationSupport.Password);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);

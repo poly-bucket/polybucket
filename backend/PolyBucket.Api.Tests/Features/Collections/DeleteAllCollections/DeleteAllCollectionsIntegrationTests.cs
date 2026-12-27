@@ -52,7 +52,7 @@ public class DeleteAllCollectionsIntegrationTests : CollectionsIntegrationTest
         using var _ = client;
 
         // Act
-        var response = await DeleteAllAsync(client, new { adminPassword = "secret" });
+        var response = await DeleteAllAsync(client, new { adminPassword = Password });
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -81,47 +81,43 @@ public class DeleteAllCollectionsIntegrationTests : CollectionsIntegrationTest
         (await DbContext.Collections.AsNoTracking().AnyAsync(item => item.Id == collection.Id)).ShouldBeTrue();
     }
 
-    [Fact(DisplayName = "When the password is not the account password, DELETE /api/admin/collections/delete-all still deletes the rows.")]
-    public async Task DeleteAll_WrongPassword_StillDeletes()
+    [Fact(DisplayName = "When the password is not the account password, DELETE /api/admin/collections/delete-all returns Unauthorized and keeps rows.")]
+    public async Task DeleteAll_WrongPassword_ReturnsUnauthorizedAndKeepsRows()
     {
         // Arrange
         await ResetStateAsync();
         var (client, user) = await ClientWithDeleteAnyAsync("delete-all-wrong@test.com");
         using var _ = client;
-        await SeedCollectionAsync(user.Id, "Gone");
+        await SeedCollectionAsync(user.Id, "Kept");
 
         // Act
         var response = await DeleteAllAsync(client, new { adminPassword = "not-the-account-password" });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var body = await response.Content.ReadFromJsonAsync<DeleteAllCollectionsResponse>(JsonOptions);
-        body!.DeletedCount.ShouldBe(1);
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         DbContext.ChangeTracker.Clear();
-        (await DbContext.Collections.CountAsync()).ShouldBe(0);
+        (await DbContext.Collections.CountAsync()).ShouldBe(1);
     }
 
-    [Fact(DisplayName = "When the password is a single space, DELETE /api/admin/collections/delete-all still deletes the rows.")]
-    public async Task DeleteAll_WhitespacePassword_StillDeletes()
+    [Fact(DisplayName = "When the password is a single space, DELETE /api/admin/collections/delete-all returns Unauthorized and keeps rows.")]
+    public async Task DeleteAll_WhitespacePassword_ReturnsUnauthorizedAndKeepsRows()
     {
         // Arrange
         await ResetStateAsync();
         var (client, user) = await ClientWithDeleteAnyAsync("delete-all-space@test.com");
         using var _ = client;
-        await SeedCollectionAsync(user.Id, "Gone");
+        await SeedCollectionAsync(user.Id, "Kept");
 
         // Act
         var response = await DeleteAllAsync(client, new { adminPassword = " " });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var body = await response.Content.ReadFromJsonAsync<DeleteAllCollectionsResponse>(JsonOptions);
-        body!.DeletedCount.ShouldBe(1);
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         DbContext.ChangeTracker.Clear();
-        (await DbContext.Collections.CountAsync()).ShouldBe(0);
+        (await DbContext.Collections.CountAsync()).ShouldBe(1);
     }
 
-    [Fact(DisplayName = "When delete-any succeeds, collections, links, and collection comments are removed.")]
+    [Fact(DisplayName = "When delete-any succeeds with the valid password, collections, links, and collection comments are removed.")]
     public async Task DeleteAll_Success_RemovesRows()
     {
         // Arrange
@@ -135,7 +131,7 @@ public class DeleteAllCollectionsIntegrationTests : CollectionsIntegrationTest
         await SeedCollectionCommentAsync(user.Id, first.Id);
 
         // Act
-        var response = await DeleteAllAsync(client, new { adminPassword = "secret" });
+        var response = await DeleteAllAsync(client, new { adminPassword = Password });
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);

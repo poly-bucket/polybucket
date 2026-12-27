@@ -7,6 +7,15 @@ namespace PolyBucket.Api.Features.Categories.DeleteAllCategories.Repository
     {
         private readonly PolyBucketDbContext _context = context;
 
+        public Task<string?> GetUserPasswordHashAsync(Guid userId, CancellationToken cancellationToken = default)
+        {
+            return _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => u.PasswordHash)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         public async Task<int> DeleteAllCategoriesAndReturnCountAsync(
             Guid deletedById,
             CancellationToken cancellationToken = default)

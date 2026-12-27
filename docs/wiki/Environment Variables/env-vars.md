@@ -81,11 +81,21 @@ PostgreSQL, Silo, Mailpit, and Grafana in Compose have their own variables. Thos
 | `ForwardedHeaders__ForwardLimit` | How many proxy hops to trust. The image default is `1`. `0` or a negative value means no limit. | Yes. Applied to each request after restart. |
 | `ForwardedHeaders__KnownProxies__0` | One trusted proxy IP. Add `__1`, `__2`, and so on for more addresses. | Yes. Applied to each request after restart. |
 | `ForwardedHeaders__KnownNetworks__0` | One trusted proxy CIDR, for example `10.0.0.0/8`. The image defaults are `10.0.0.0/8`, `172.16.0.0/12`, and `192.168.0.0/16`. | Yes. Applied to each request after restart. |
-| `RateLimiting__Enabled` | Turns on the auth rate limits. The image default is `true`. | Yes. Applied to limited auth requests after restart. |
-| `RateLimiting__AuthStrict__PermitLimit` | Requests allowed per window for the strict auth policy. The image default is `10`. `0` disables that policy. | Yes. Applied after restart. |
+| `RateLimiting__Enabled` | Turns on API rate limits (global default and per-endpoint policies). The image default is `true`. Logs a startup warning when `false`. | Yes. Applied to limited requests after restart. |
+| `RateLimiting__AuthStrict__PermitLimit` | Requests allowed per window for the strict auth and bulk-delete policy. The image default is `10`. `0` disables that policy. | Yes. Applied after restart. |
 | `RateLimiting__AuthStrict__WindowSeconds` | Window length in seconds for the strict auth policy. The image default is `60`. | Yes. Applied after restart. |
 | `RateLimiting__AuthStandard__PermitLimit` | Requests allowed per window for the standard auth policy. The image default is `60`. `0` disables that policy. | Yes. Applied after restart. |
 | `RateLimiting__AuthStandard__WindowSeconds` | Window length in seconds for the standard auth policy. The image default is `60`. | Yes. Applied after restart. |
+| `RateLimiting__SearchStandard__PermitLimit` | Requests allowed per window for anonymous search endpoints (`GET /api/search`, `GET /api/search/models`). The image default is `45`. `0` disables that policy. | Yes. Applied after restart. |
+| `RateLimiting__SearchStandard__WindowSeconds` | Window length in seconds for the search policy. The image default is `60`. | Yes. Applied after restart. |
+| `RateLimiting__CollectionAccess__PermitLimit` | Requests allowed per window for `POST /api/collections/{id}/access` password checks. The image default is `10`. `0` disables that policy. | Yes. Applied after restart. |
+| `RateLimiting__CollectionAccess__WindowSeconds` | Window length in seconds for the collection access policy. The image default is `60`. | Yes. Applied after restart. |
+| `RateLimiting__ReportSubmission__PermitLimit` | Requests allowed per window for `POST /api/reports`. The image default is `10`. `0` disables that policy. | Yes. Applied after restart. |
+| `RateLimiting__ReportSubmission__WindowSeconds` | Window length in seconds for the report submission policy. The image default is `60`. | Yes. Applied after restart. |
+| `RateLimiting__GlobalDefault__PermitLimit` | Requests allowed per window per client IP across all API endpoints except `/health`. The image default is `300`. `0` disables the global limiter. | Yes. Applied after restart. |
+| `RateLimiting__GlobalDefault__WindowSeconds` | Window length in seconds for the global default policy. The image default is `60`. | Yes. Applied after restart. |
+| `POLYBUCKET_TEST_HOST` | **Test-only.** Never set in production. In non-Production environments, `true` skips file logging and disables rate limiting (with a startup warning) unless `POLYBUCKET_FORCE_RATE_LIMIT=true`. Ignored for rate limiting in `Production` with a startup warning. | Yes. Read once at startup. |
+| `POLYBUCKET_FORCE_RATE_LIMIT` | **Test-only.** When `true` alongside `POLYBUCKET_TEST_HOST=true`, keeps rate limiting active so integration tests can verify `429` behavior. | Yes. Read once at startup. |
 | `OpenTelemetry__ServiceName` | Service name on exported traces and metrics. The image default is `polybucket-api`. | Yes. Read on every start. |
 | `OpenTelemetry__ServiceVersion` | Service version on exported telemetry. The image default is `1.0.0`. | Yes. Read on every start. |
 | `OpenTelemetry__OtlpEndpoint` | OTLP/gRPC collector URL. The image default is `http://lgtm:4317`. Set this name to point at another collector. `OTEL_EXPORTER_OTLP_ENDPOINT` is only a fallback when this setting is absent, and the image always sets it. | Yes. Read on every start. |

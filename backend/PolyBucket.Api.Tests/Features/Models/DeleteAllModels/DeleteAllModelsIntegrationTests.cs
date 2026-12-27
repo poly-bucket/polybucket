@@ -62,7 +62,26 @@ public class DeleteAllModelsIntegrationTests : BaseIntegrationTest
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
-    [Fact(DisplayName = "When an admin sends any non-blank password, delete all models removes the rows and a second call deletes zero.")]
+    [Fact(DisplayName = "When an admin sends the wrong password, delete all models returns Unauthorized and preserves models.")]
+    public async Task DeleteAll_WrongPassword_ReturnsUnauthorizedAndPreservesModels()
+    {
+        // Arrange
+        await ResetStateAsync();
+        var owner = await UserFactory.CreateTestUser();
+        await ModelFactory.CreateTestModel(owner.Id);
+        var admin = await CreateAdminAsync();
+        var client = await ClientFor(admin.Email);
+
+        // Act
+        var response = await client.SendAsync(DeleteRequest("wrong-password"));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        DbContext.ChangeTracker.Clear();
+        (await DbContext.Models.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact(DisplayName = "When an admin sends their valid password, delete all models removes the rows and a second call deletes zero.")]
     public async Task DeleteAll_Admin_DeletesModelsThenReturnsZero()
     {
         // Arrange
@@ -74,8 +93,8 @@ public class DeleteAllModelsIntegrationTests : BaseIntegrationTest
         var client = await ClientFor(admin.Email);
 
         // Act
-        var first = await client.SendAsync(DeleteRequest("not-a-hash"));
-        var second = await client.SendAsync(DeleteRequest("not-a-hash"));
+        var first = await client.SendAsync(DeleteRequest("TestPassword123!"));
+        var second = await client.SendAsync(DeleteRequest("TestPassword123!"));
 
         // Assert
         first.StatusCode.ShouldBe(HttpStatusCode.OK);

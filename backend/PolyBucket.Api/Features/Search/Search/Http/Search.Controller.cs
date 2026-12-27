@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using PolyBucket.Api.Extensions;
 using PolyBucket.Api.Features.Search.Domain;
 using PolyBucket.Api.Features.Search.Search.Domain;
 
@@ -19,8 +21,10 @@ public class SearchController(ISearchService searchService) : ControllerBase
     /// <c>isFederated</c>, <c>remoteInstanceName</c>, and <c>remoteSourceUrl</c> when the source peer is known.
     /// </remarks>
     [HttpGet]
+    [EnableRateLimiting(RequestSecurityServiceCollectionExtensions.SearchStandardPolicy)]
     [ProducesResponseType(typeof(SearchResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<SearchResponse>> Search(
         [FromQuery] string? query,

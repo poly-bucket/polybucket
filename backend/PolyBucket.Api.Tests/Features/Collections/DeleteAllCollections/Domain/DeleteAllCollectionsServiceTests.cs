@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
+using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Features.Collections.DeleteAllCollections.Domain;
 using PolyBucket.Api.Features.Collections.DeleteAllCollections.Repository;
 using Shouldly;
@@ -11,24 +12,32 @@ namespace PolyBucket.Api.Tests.Features.Collections.DeleteAllCollections.Domain;
 
 public class DeleteAllCollectionsServiceTests
 {
+    private const string StoredHash = "stored-admin-hash";
+    private const string ValidPassword = "ValidAdminPassword123!";
     private readonly Mock<IDeleteAllCollectionsRepository> _repository = new();
     private readonly Mock<IPermissionService> _permissions = new();
+    private readonly Mock<IPasswordHasher> _passwordHasher = new();
     private readonly DeleteAllCollectionsService _service;
 
     public DeleteAllCollectionsServiceTests()
     {
+        _passwordHasher.Setup(h => h.VerifyPassword(ValidPassword, StoredHash)).Returns(true);
         _service = new DeleteAllCollectionsService(
             _repository.Object,
             _permissions.Object,
+            _passwordHasher.Object,
             NullLogger<DeleteAllCollectionsService>.Instance);
     }
 
     [Fact(DisplayName = "When the caller has no user id, delete-all throws UnauthorizedAccessException.")]
     public async Task DeleteAll_MissingUser_Throws()
     {
+        // Arrange
+        var request = new DeleteAllCollectionsRequest { AdminPassword = ValidPassword };
+
         // Act
         var act = () => _service.DeleteAllCollectionsAsync(
-            new DeleteAllCollectionsRequest { AdminPassword = "secret" },
+            request,
             CollectionTestUsers.Principal(null),
             CancellationToken.None);
 
@@ -37,12 +46,17 @@ public class DeleteAllCollectionsServiceTests
         _repository.Verify(r => r.DeleteAllCollectionsAndReturnCountAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact(DisplayName = "When the password is empty, delete-all throws UnauthorizedAccessException.")]
-    public async Task DeleteAll_EmptyPassword_Throws()
+    [Theory(DisplayName = "When the password is empty or whitespace, delete-all throws UnauthorizedAccessException.")]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task DeleteAll_EmptyOrWhitespacePassword_Throws(string password)
     {
+        // Arrange
+        var request = new DeleteAllCollectionsRequest { AdminPassword = password };
+
         // Act
         var act = () => _service.DeleteAllCollectionsAsync(
-            new DeleteAllCollectionsRequest { AdminPassword = "" },
+            request,
             CollectionTestUsers.Principal(Guid.NewGuid().ToString()),
             CancellationToken.None);
 
@@ -60,7 +74,7 @@ public class DeleteAllCollectionsServiceTests
 
         // Act
         var act = () => _service.DeleteAllCollectionsAsync(
-            new DeleteAllCollectionsRequest { AdminPassword = "not-checked" },
+            new DeleteAllCollectionsRequest { AdminPassword = ValidPassword },
             CollectionTestUsers.Principal(userId.ToString()),
             CancellationToken.None);
 
@@ -69,7 +83,26 @@ public class DeleteAllCollectionsServiceTests
         _repository.Verify(r => r.DeleteAllCollectionsAndReturnCountAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact(DisplayName = "When no collections exist, delete-all returns a zero count.")]
+    [Fact(DisplayName = "When the password does not match the caller's hash, delete-all throws UnauthorizedAccessException.")]
+    public async Task DeleteAll_WrongPassword_Throws()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        Allow(userId);
+
+        // Act
+        var act = () => _service.DeleteAllCollectionsAsync(
+            new DeleteAllCollectionsRequest { AdminPassword = "wrong-password" },
+            CollectionTestUsers.Principal(userId.ToString()),
+            CancellationToken.None);
+
+        // Assert
+        var error = await Should.ThrowAsync<UnauthorizedAccessException>(act);
+        error.Message.ShouldBe("Invalid admin password");
+        _repository.Verify(r => r.DeleteAllCollectionsAndReturnCountAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When no collections exist and the password is valid, delete-all returns a zero count.")]
     public async Task DeleteAll_None_ReturnsZero()
     {
         // Arrange
@@ -79,7 +112,7 @@ public class DeleteAllCollectionsServiceTests
 
         // Act
         var result = await _service.DeleteAllCollectionsAsync(
-            new DeleteAllCollectionsRequest { AdminPassword = "not-the-account-password" },
+            new DeleteAllCollectionsRequest { AdminPassword = ValidPassword },
             CollectionTestUsers.Principal(userId.ToString()),
             CancellationToken.None);
 
@@ -89,7 +122,7 @@ public class DeleteAllCollectionsServiceTests
         result.Message.ShouldBe("No collections found to delete");
     }
 
-    [Fact(DisplayName = "When collections exist, delete-all returns that count and does not check the password value.")]
+    [Fact(DisplayName = "When collections exist and the password is valid, delete-all returns that count.")]
     public async Task DeleteAll_Rows_ReturnsCount()
     {
         // Arrange
@@ -99,7 +132,7 @@ public class DeleteAllCollectionsServiceTests
 
         // Act
         var result = await _service.DeleteAllCollectionsAsync(
-            new DeleteAllCollectionsRequest { AdminPassword = " " },
+            new DeleteAllCollectionsRequest { AdminPassword = ValidPassword },
             CollectionTestUsers.Principal(userId.ToString()),
             CancellationToken.None);
 
@@ -112,5 +145,6 @@ public class DeleteAllCollectionsServiceTests
     private void Allow(Guid userId)
     {
         _permissions.Setup(p => p.HasPermissionAsync(userId, PermissionConstants.COLLECTION_DELETE_ANY)).ReturnsAsync(true);
+        _repository.Setup(r => r.GetUserPasswordHashAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(StoredHash);
     }
 }

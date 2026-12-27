@@ -1,8 +1,11 @@
 using System;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Moq;
+using PolyBucket.Api.Extensions;
 using PolyBucket.Api.Features.Search.Domain;
 using PolyBucket.Api.Features.Search.Search.Domain;
 using PolyBucket.Api.Features.Search.Search.Http;
@@ -185,6 +188,20 @@ public class SearchControllerUnitTests
 
         // Assert
         result.Result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(response);
+    }
+
+    [Fact(DisplayName = "Search uses the search-standard rate limiting policy.")]
+    public void Search_ShouldHaveSearchStandardRateLimiting()
+    {
+        // Arrange
+        var method = typeof(SearchController).GetMethod(nameof(SearchController.Search));
+
+        // Act
+        var attribute = method!.GetCustomAttribute<EnableRateLimitingAttribute>();
+
+        // Assert
+        attribute.ShouldNotBeNull();
+        attribute!.PolicyName.ShouldBe(RequestSecurityServiceCollectionExtensions.SearchStandardPolicy);
     }
 
     private static string MessageOf(object? value)

@@ -6,6 +6,7 @@ namespace PolyBucket.Api.Features.SystemSettings.DeleteAllFileSettings.Repositor
 {
     public interface IDeleteAllFileSettingsRepository
     {
+        Task<string?> GetUserPasswordHashAsync(Guid userId, CancellationToken cancellationToken = default);
         Task<int> DeleteAllFileSettingsAndReturnCountAsync(Guid deletedById, CancellationToken cancellationToken = default);
     }
 }

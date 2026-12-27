@@ -137,5 +137,41 @@ namespace PolyBucket.Api.Tests.Features.Search
             // Assert
             response.EnsureSuccessStatusCode();
         }
+
+        [Theory(DisplayName = "When anonymous search requests exceed the search rate limit, the endpoint returns 429 with Retry-After.")]
+        [InlineData("/api/search?query=test")]
+        [InlineData("/api/search/models?query=test")]
+        public async Task Search_ExceedingRateLimit_Returns429(string url)
+        {
+            // Arrange
+            await ResetStateAsync();
+            Environment.SetEnvironmentVariable("POLYBUCKET_FORCE_RATE_LIMIT", "true");
+            Environment.SetEnvironmentVariable("RateLimiting__Enabled", "true");
+            Environment.SetEnvironmentVariable("RateLimiting__SearchStandard__PermitLimit", "2");
+            Environment.SetEnvironmentVariable("RateLimiting__SearchStandard__WindowSeconds", "60");
+            try
+            {
+                await using var limitedFactory = Factory.WithWebHostBuilder(_ => { });
+                using var client = limitedFactory.CreateClient();
+
+                // Act
+                var first = await client.GetAsync(url);
+                var second = await client.GetAsync(url);
+                var third = await client.GetAsync(url);
+
+                // Assert
+                Assert.NotEqual(System.Net.HttpStatusCode.TooManyRequests, first.StatusCode);
+                Assert.NotEqual(System.Net.HttpStatusCode.TooManyRequests, second.StatusCode);
+                Assert.Equal(System.Net.HttpStatusCode.TooManyRequests, third.StatusCode);
+                Assert.True(third.Headers.Contains("Retry-After"));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("POLYBUCKET_FORCE_RATE_LIMIT", null);
+                Environment.SetEnvironmentVariable("RateLimiting__Enabled", null);
+                Environment.SetEnvironmentVariable("RateLimiting__SearchStandard__PermitLimit", null);
+                Environment.SetEnvironmentVariable("RateLimiting__SearchStandard__WindowSeconds", null);
+            }
+        }
     }
 }

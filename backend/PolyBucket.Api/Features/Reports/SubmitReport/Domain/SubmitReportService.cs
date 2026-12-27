@@ -25,6 +25,17 @@ namespace PolyBucket.Api.Features.Reports.SubmitReport.Domain
                 throw new ArgumentException("Report details are required.");
             }
 
+            var targetOwnerId = await _repository.GetTargetOwnerIdAsync(type, targetId, cancellationToken);
+            if (targetOwnerId.HasValue && targetOwnerId.Value == reporterId)
+            {
+                throw new ArgumentException("You cannot report your own content.");
+            }
+
+            if (await _repository.HasUnresolvedReportAsync(reporterId, type, targetId, cancellationToken))
+            {
+                throw new InvalidOperationException("You have already submitted an open report for this item.");
+            }
+
             var report = new Report
             {
                 Type = type,

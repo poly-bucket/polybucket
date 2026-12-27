@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
+using PolyBucket.Api.Features.Authentication.Services;
 using PolyBucket.Api.Features.Categories.DeleteAllCategories.Repository;
 using System;
 using System.Security.Claims;
@@ -12,10 +13,12 @@ namespace PolyBucket.Api.Features.Categories.DeleteAllCategories.Domain
     public class DeleteAllCategoriesService(
         IDeleteAllCategoriesRepository deleteAllCategoriesRepository,
         IPermissionService permissionService,
+        IPasswordHasher passwordHasher,
         ILogger<DeleteAllCategoriesService> logger) : IDeleteAllCategoriesService
     {
         private readonly IDeleteAllCategoriesRepository _deleteAllCategoriesRepository = deleteAllCategoriesRepository;
         private readonly IPermissionService _permissionService = permissionService;
+        private readonly IPasswordHasher _passwordHasher = passwordHasher;
         private readonly ILogger<DeleteAllCategoriesService> _logger = logger;
 
         public async Task<DeleteAllCategoriesResponse> DeleteAllCategoriesAsync(
@@ -29,7 +32,7 @@ namespace PolyBucket.Api.Features.Categories.DeleteAllCategories.Domain
                 throw new UnauthorizedAccessException("User not authenticated");
             }
 
-            if (string.IsNullOrEmpty(request.AdminPassword))
+            if (string.IsNullOrWhiteSpace(request.AdminPassword))
             {
                 throw new UnauthorizedAccessException("Admin password is required");
             }
@@ -37,6 +40,13 @@ namespace PolyBucket.Api.Features.Categories.DeleteAllCategories.Domain
             if (!await _permissionService.HasPermissionAsync(userId, PermissionConstants.ADMIN_MANAGE_CATEGORIES))
             {
                 throw new UnauthorizedAccessException("User lacks permission to manage categories");
+            }
+
+            var passwordHash = await _deleteAllCategoriesRepository.GetUserPasswordHashAsync(userId, cancellationToken);
+            if (string.IsNullOrWhiteSpace(passwordHash) || !_passwordHasher.VerifyPassword(request.AdminPassword, passwordHash))
+            {
+                _logger.LogWarning("Admin {AdminId} failed password verification while attempting to delete ALL categories", userId);
+                throw new UnauthorizedAccessException("Invalid admin password");
             }
 
             _logger.LogWarning("Admin {AdminId} is attempting to delete ALL categories", userId);

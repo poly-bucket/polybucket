@@ -1,9 +1,12 @@
 using System;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Moq;
+using PolyBucket.Api.Extensions;
 using PolyBucket.Api.Features.Reports.Domain;
 using PolyBucket.Api.Features.Reports.SubmitReport.Domain;
 using PolyBucket.Api.Features.Reports.SubmitReport.Http;
@@ -94,6 +97,36 @@ public class SubmitReportControllerTests
 
         // Assert
         result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBe("Report details are required.");
+    }
+
+    [Fact(DisplayName = "When a duplicate open report is rejected, SubmitReport returns Conflict.")]
+    public async Task SubmitReport_DuplicateOpenReport_ReturnsConflict()
+    {
+        // Arrange
+        _service
+            .Setup(s => s.SubmitReportAsync(It.IsAny<ReportType>(), It.IsAny<Guid>(), _userId, It.IsAny<ReportReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("You have already submitted an open report for this item."));
+        var controller = new SubmitReportController(_service.Object).WithUser(_userId);
+
+        // Act
+        var result = await controller.SubmitReport(Request(), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<ConflictObjectResult>().Value.ShouldBe("You have already submitted an open report for this item.");
+    }
+
+    [Fact(DisplayName = "SubmitReport uses the report-submission rate limiting policy.")]
+    public void SubmitReport_ShouldHaveReportSubmissionRateLimiting()
+    {
+        // Arrange
+        var method = typeof(SubmitReportController).GetMethod(nameof(SubmitReportController.SubmitReport));
+
+        // Act
+        var attribute = method!.GetCustomAttribute<EnableRateLimitingAttribute>();
+
+        // Assert
+        attribute.ShouldNotBeNull();
+        attribute!.PolicyName.ShouldBe(RequestSecurityServiceCollectionExtensions.ReportSubmissionPolicy);
     }
 
     private static SubmitReportRequest Request() => new()

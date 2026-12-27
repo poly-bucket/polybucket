@@ -8,6 +8,15 @@ namespace PolyBucket.Api.Features.Collections.DeleteAllCollections.Repository
     {
         private readonly PolyBucketDbContext _context = context;
 
+        public Task<string?> GetUserPasswordHashAsync(Guid userId, CancellationToken cancellationToken = default)
+        {
+            return _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => u.PasswordHash)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         public async Task<int> DeleteAllCollectionsAndReturnCountAsync(CancellationToken cancellationToken = default)
         {
             var collections = await _context.Collections.ToListAsync(cancellationToken);

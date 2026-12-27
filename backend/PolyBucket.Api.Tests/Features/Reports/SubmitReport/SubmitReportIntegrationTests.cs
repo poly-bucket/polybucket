@@ -75,8 +75,8 @@ public class SubmitReportIntegrationTests : ReportsIntegrationTest
         types.ShouldBe(new[] { ReportType.Model, ReportType.Comment }, ignoreOrder: true);
     }
 
-    [Fact(DisplayName = "When the same target is reported twice, both rows are stored.")]
-    public async Task SubmitReport_SameTargetTwice_StoresBoth()
+    [Fact(DisplayName = "When the same reporter submits a duplicate unresolved report for the same target, SubmitReport returns Conflict.")]
+    public async Task SubmitReport_SameTargetTwiceWhileUnresolved_ReturnsConflict()
     {
         // Arrange
         await ResetStateAsync();
@@ -91,10 +91,148 @@ public class SubmitReportIntegrationTests : ReportsIntegrationTest
 
             // Assert
             first.StatusCode.ShouldBe(HttpStatusCode.OK);
+            second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        }
+
+        (await CountReportsAsync()).ShouldBe(1);
+    }
+
+    [Fact(DisplayName = "When a prior report is resolved, the same reporter may submit a new report for that target.")]
+    public async Task SubmitReport_AfterPreviousResolved_AllowsNewReport()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await SetReporting(true, true);
+        var (reporter, client) = await SignInUser("reports-resolved@test.com");
+        var targetId = Guid.NewGuid();
+        await SeedReport(type: ReportType.Model, targetId: targetId, reporterId: reporter.Id, isResolved: true, resolution: "Closed");
+        using (client)
+        {
+            // Act
+            var response = await client.PostAsJsonAsync("/api/reports", Body(targetId, "Model", "Spam", "recurrence"));
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        (await CountReportsAsync()).ShouldBe(2);
+    }
+
+    [Fact(DisplayName = "When a second user reports the same target, both reports are stored.")]
+    public async Task SubmitReport_DifferentReportersSameTarget_StoresBoth()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await SetReporting(true, true);
+        var (_, firstClient) = await SignInUser("reports-first@test.com");
+        var (_, secondClient) = await SignInUser("reports-second@test.com");
+        var targetId = Guid.NewGuid();
+        using (firstClient)
+        using (secondClient)
+        {
+            // Act
+            var first = await firstClient.PostAsJsonAsync("/api/reports", Body(targetId, "Model", "Spam", "first user"));
+            var second = await secondClient.PostAsJsonAsync("/api/reports", Body(targetId, "Model", "Spam", "second user"));
+
+            // Assert
+            first.StatusCode.ShouldBe(HttpStatusCode.OK);
             second.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
         (await CountReportsAsync()).ShouldBe(2);
+    }
+
+    [Fact(DisplayName = "When the caller reports their own model, SubmitReport returns BadRequest and stores nothing.")]
+    public async Task SubmitReport_OwnModel_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await SetReporting(true, true);
+        var (author, client) = await SignInUser("reports-self-model@test.com");
+        var model = await ModelFactory.CreateTestModel(author.Id);
+        using (client)
+        {
+            // Act
+            var response = await client.PostAsJsonAsync("/api/reports", Body(model.Id, "Model", "Spam", "my own model"));
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        (await CountReportsAsync()).ShouldBe(0);
+    }
+
+    [Fact(DisplayName = "When the caller reports their own comment, SubmitReport returns BadRequest and stores nothing.")]
+    public async Task SubmitReport_OwnComment_ReturnsBadRequest()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await SetReporting(true, true);
+        var (author, client) = await SignInUser("reports-self-comment@test.com");
+        var now = DateTime.UtcNow;
+        var comment = new PolyBucket.Database.Entities.Comments.EnhancedComment
+        {
+            Id = Guid.NewGuid(),
+            Content = "My own comment",
+            TargetId = Guid.NewGuid(),
+            TargetType = PolyBucket.Database.Entities.Comments.CommentTargetType.Model,
+            AuthorId = author.Id,
+            CreatedAt = now,
+            CreatedById = author.Id,
+            UpdatedAt = now,
+            UpdatedById = author.Id
+        };
+        DbContext.EnhancedComments.Add(comment);
+        await DbContext.SaveChangesAsync();
+        using (client)
+        {
+            // Act
+            var response = await client.PostAsJsonAsync("/api/reports", Body(comment.Id, "Comment", "Other", "my own comment"));
+
+            // Assert
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        (await CountReportsAsync()).ShouldBe(0);
+    }
+
+    [Fact(DisplayName = "When report submissions exceed the rate limit, SubmitReport returns 429 with Retry-After.")]
+    public async Task SubmitReport_ExceedingRateLimit_Returns429()
+    {
+        // Arrange
+        await ResetStateAsync();
+        await SetReporting(true, true);
+        var user = await CreateTestUser("reports-ratelimit@test.com", Password);
+
+        Environment.SetEnvironmentVariable("POLYBUCKET_FORCE_RATE_LIMIT", "true");
+        Environment.SetEnvironmentVariable("RateLimiting__Enabled", "true");
+        Environment.SetEnvironmentVariable("RateLimiting__ReportSubmission__PermitLimit", "2");
+        Environment.SetEnvironmentVariable("RateLimiting__ReportSubmission__WindowSeconds", "60");
+        try
+        {
+            await using var limitedFactory = Factory.WithWebHostBuilder(_ => { });
+            using var client = limitedFactory.CreateClient();
+            var token = await GetAuthTokenWithClient(client, user.Email, Password);
+            client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+            // Act
+            var first = await client.PostAsJsonAsync("/api/reports", Body(Guid.NewGuid(), "Model", "Spam", "one"));
+            var second = await client.PostAsJsonAsync("/api/reports", Body(Guid.NewGuid(), "Model", "Spam", "two"));
+            var third = await client.PostAsJsonAsync("/api/reports", Body(Guid.NewGuid(), "Model", "Spam", "three"));
+
+            // Assert
+            first.StatusCode.ShouldBe(HttpStatusCode.OK);
+            second.StatusCode.ShouldBe(HttpStatusCode.OK);
+            third.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+            third.Headers.Contains("Retry-After").ShouldBeTrue();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("POLYBUCKET_FORCE_RATE_LIMIT", null);
+            Environment.SetEnvironmentVariable("RateLimiting__Enabled", null);
+            Environment.SetEnvironmentVariable("RateLimiting__ReportSubmission__PermitLimit", null);
+            Environment.SetEnvironmentVariable("RateLimiting__ReportSubmission__WindowSeconds", null);
+        }
     }
 
     [Fact(DisplayName = "When reporting is disabled, SubmitReport returns Forbidden and stores nothing.")]

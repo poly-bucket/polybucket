@@ -91,6 +91,45 @@ public class SubmitReportServiceTests
         _repository.Verify(r => r.CreateAsync(created, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact(DisplayName = "When the caller reports their own content, the service rejects the report.")]
+    public async Task SubmitReportAsync_SelfReport_ThrowsArgumentException()
+    {
+        // Arrange
+        var targetId = Guid.NewGuid();
+        var reporterId = Guid.NewGuid();
+        _policy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Snapshot(true, true));
+        _repository.Setup(r => r.GetTargetOwnerIdAsync(ReportType.Model, targetId, It.IsAny<CancellationToken>())).ReturnsAsync(reporterId);
+        var service = new SubmitReportService(_repository.Object, _policy.Object);
+
+        // Act
+        var act = () => service.SubmitReportAsync(ReportType.Model, targetId, reporterId, ReportReason.Spam, "self report", CancellationToken.None);
+
+        // Assert
+        var error = await Should.ThrowAsync<ArgumentException>(act);
+        error.Message.ShouldBe("You cannot report your own content.");
+        _repository.Verify(r => r.CreateAsync(It.IsAny<Report>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact(DisplayName = "When the caller already has an unresolved report for the same target, the service throws InvalidOperationException.")]
+    public async Task SubmitReportAsync_DuplicateUnresolved_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        var targetId = Guid.NewGuid();
+        var reporterId = Guid.NewGuid();
+        _policy.Setup(p => p.GetSnapshotAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Snapshot(true, true));
+        _repository.Setup(r => r.GetTargetOwnerIdAsync(ReportType.Model, targetId, It.IsAny<CancellationToken>())).ReturnsAsync(Guid.NewGuid());
+        _repository.Setup(r => r.HasUnresolvedReportAsync(reporterId, ReportType.Model, targetId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var service = new SubmitReportService(_repository.Object, _policy.Object);
+
+        // Act
+        var act = () => service.SubmitReportAsync(ReportType.Model, targetId, reporterId, ReportReason.Spam, "duplicate", CancellationToken.None);
+
+        // Assert
+        var error = await Should.ThrowAsync<InvalidOperationException>(act);
+        error.Message.ShouldBe("You have already submitted an open report for this item.");
+        _repository.Verify(r => r.CreateAsync(It.IsAny<Report>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private static SiteModelAdvancedPolicySnapshot Snapshot(bool reporting, bool requireDetails) =>
         new(false, false, reporting, requireDetails, false, false, false, false);
 }

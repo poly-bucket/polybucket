@@ -1,8 +1,11 @@
 using System;
+using System.Reflection;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Moq;
+using PolyBucket.Api.Extensions;
 using PolyBucket.Api.Features.Collections.AccessCollection.Domain;
 using PolyBucket.Api.Features.Collections.AccessCollection.Http;
 using PolyBucket.Api.Tests.Testing;
@@ -75,5 +78,19 @@ public class AccessCollectionControllerTests
 
         // Assert
         result.ShouldBeOfType<NotFoundObjectResult>();
+    }
+
+    [Fact(DisplayName = "AccessCollection uses the collection-access rate limiting policy.")]
+    public void AccessCollection_ShouldHaveCollectionAccessRateLimiting()
+    {
+        // Arrange
+        var method = typeof(AccessCollectionController).GetMethod(nameof(AccessCollectionController.AccessCollection));
+
+        // Act
+        var attribute = method!.GetCustomAttribute<EnableRateLimitingAttribute>();
+
+        // Assert
+        attribute.ShouldNotBeNull();
+        attribute!.PolicyName.ShouldBe(RequestSecurityServiceCollectionExtensions.CollectionAccessPolicy);
     }
 }

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
@@ -84,21 +86,30 @@ public class AccessCollectionCommandHandlerTests
         result.Message.ShouldBe("Password required to access this collection");
     }
 
-    [Fact(DisplayName = "When an unlisted collection password is wrong, access requires a password.")]
+    [Fact(DisplayName = "When an unlisted collection password is wrong, access requires a password and logs a warning.")]
     public async Task Handle_UnlistedWrongPassword_RequiresPassword()
     {
         // Arrange
         var collection = Collection(CollectionVisibility.Unlisted, Guid.NewGuid(), "stored-hash-value");
+        var logger = new Mock<ILogger<AccessCollectionCommandHandler>>();
         _repository.Setup(r => r.GetCollectionByIdAsync(collection.Id)).ReturnsAsync(collection);
         _hasher.Setup(h => h.VerifyPassword("wrong", "stored-hash-value")).Returns(false);
 
         // Act
-        var result = await Handler(Guid.NewGuid()).Handle(Command(collection.Id, "wrong"), CancellationToken.None);
+        var result = await Handler(Guid.NewGuid(), logger.Object).Handle(Command(collection.Id, "wrong"), CancellationToken.None);
 
         // Assert
         result.Success.ShouldBeFalse();
         result.RequiresPassword.ShouldBeTrue();
         result.Message.ShouldBe("Incorrect password");
+        logger.Verify(
+            l => l.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((v, _) => v.ToString()!.Contains(collection.Id.ToString())),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
     }
 
     [Fact(DisplayName = "When an unlisted collection password is correct, access succeeds and the DTO has no hash.")]
@@ -149,7 +160,7 @@ public class AccessCollectionCommandHandlerTests
         result.Message.ShouldBe("Collection not found");
     }
 
-    private AccessCollectionCommandHandler Handler(Guid? userId)
+    private AccessCollectionCommandHandler Handler(Guid? userId, ILogger<AccessCollectionCommandHandler>? logger = null)
     {
         _permissions
             .Setup(p => p.HasPermissionAsync(It.IsAny<Guid>(), PermissionConstants.MODEL_VIEW_PRIVATE))
@@ -159,7 +170,8 @@ public class AccessCollectionCommandHandlerTests
             CollectionTestUsers.Accessor(userId),
             _hasher.Object,
             _thumbnails.Object,
-            _permissions.Object);
+            _permissions.Object,
+            logger ?? NullLogger<AccessCollectionCommandHandler>.Instance);
     }
 
     private static AccessCollectionCommand Command(Guid id, string? password = null) =>

@@ -1,4 +1,6 @@
 using MediatR;
+using Microsoft.Extensions.Logging;
+using PolyBucket.Api.Common.Http;
 using PolyBucket.Api.Features.ACL.Domain;
 using PolyBucket.Api.Features.ACL.Services;
 using PolyBucket.Api.Features.Collections.Domain;
@@ -20,13 +22,15 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
         IHttpContextAccessor httpContextAccessor,
         IPasswordHasher passwordHasher,
         IThumbnailUrlResolver thumbnailUrlResolver,
-        IPermissionService permissionService) : IRequestHandler<AccessCollectionCommand, AccessCollectionResponse>
+        IPermissionService permissionService,
+        ILogger<AccessCollectionCommandHandler> logger) : IRequestHandler<AccessCollectionCommand, AccessCollectionResponse>
     {
         private readonly ICollectionRepository _repository = repository;
         private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
         private readonly IPasswordHasher _passwordHasher = passwordHasher;
         private readonly IThumbnailUrlResolver _thumbnailUrlResolver = thumbnailUrlResolver;
         private readonly IPermissionService _permissionService = permissionService;
+        private readonly ILogger<AccessCollectionCommandHandler> _logger = logger;
 
         public async Task<AccessCollectionResponse> Handle(AccessCollectionCommand request, CancellationToken cancellationToken)
         {
@@ -85,6 +89,14 @@ namespace PolyBucket.Api.Features.Collections.AccessCollection.Domain
 
                     if (!_passwordHasher.VerifyPassword(request.Password, collection.PasswordHash))
                     {
+                        var clientIp = _httpContextAccessor.HttpContext is { } ctx
+                            ? ClientRequestInfoMapper.From(ctx).IpAddress
+                            : "unknown";
+                        _logger.LogWarning(
+                            "Failed password attempt for collection {CollectionId} from {ClientIp} (UserId: {ViewerUserId})",
+                            collection.Id,
+                            clientIp,
+                            viewerUserId);
                         return new AccessCollectionResponse
                         {
                             Success = false,

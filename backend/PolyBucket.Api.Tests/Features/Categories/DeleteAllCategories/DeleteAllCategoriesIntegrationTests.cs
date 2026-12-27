@@ -75,7 +75,7 @@ public class DeleteAllCategoriesIntegrationTests : CategoriesIntegrationTest
         using var client = await ClientWithCategoryPermission("delete-all-extra@test.com");
 
         // Act
-        var response = await DeleteAllAsync(client, new { adminPassword = "secret" });
+        var response = await DeleteAllAsync(client, new { adminPassword = Password });
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -104,24 +104,22 @@ public class DeleteAllCategoriesIntegrationTests : CategoriesIntegrationTest
         (await DbContext.Categories.AsNoTracking().SingleAsync(item => item.Id == category.Id)).DeletedAt.ShouldBeNull();
     }
 
-    [Fact(DisplayName = "When the password is not the account password, DELETE /api/admin/categories/delete-all still soft-deletes the rows.")]
-    public async Task DeleteAll_WrongPassword_StillDeletes()
+    [Fact(DisplayName = "When the password is not the account password, DELETE /api/admin/categories/delete-all returns Unauthorized and keeps rows.")]
+    public async Task DeleteAll_WrongPassword_ReturnsUnauthorizedAndKeepsRows()
     {
         // Arrange
         await ResetStateAsync();
         var (client, admin) = await AdminClient("delete-all-wrong@test.com");
         using var _ = client;
-        var category = await SeedCategoryAsync(admin.Id, "Gone");
+        var category = await SeedCategoryAsync(admin.Id, "Kept");
 
         // Act
         var response = await DeleteAllAsync(client, new { adminPassword = "not-the-account-password" });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var body = await response.Content.ReadFromJsonAsync<DeleteAllCategoriesResponse>();
-        body!.DeletedCount.ShouldBe(1);
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         DbContext.ChangeTracker.Clear();
-        (await DbContext.Categories.AsNoTracking().SingleAsync(item => item.Id == category.Id)).DeletedAt.ShouldNotBeNull();
+        (await DbContext.Categories.AsNoTracking().SingleAsync(item => item.Id == category.Id)).DeletedAt.ShouldBeNull();
     }
 
     [Fact(DisplayName = "When no categories exist, DELETE /api/admin/categories/delete-all returns a zero count.")]
@@ -132,7 +130,7 @@ public class DeleteAllCategoriesIntegrationTests : CategoriesIntegrationTest
         using var client = await ClientFor("delete-all-empty@test.com", "Admin");
 
         // Act
-        var response = await DeleteAllAsync(client, new { adminPassword = "secret" });
+        var response = await DeleteAllAsync(client, new { adminPassword = Password });
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -156,7 +154,7 @@ public class DeleteAllCategoriesIntegrationTests : CategoriesIntegrationTest
         var model = await SeedModelAsync(admin.Id, active);
 
         // Act
-        var response = await DeleteAllAsync(client, new { adminPassword = "secret" });
+        var response = await DeleteAllAsync(client, new { adminPassword = Password });
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
