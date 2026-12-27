@@ -18,8 +18,9 @@ COPY backend/PolyBucket.Api.Tests/*.csproj ./backend/PolyBucket.Api.Tests/
 # Restore dependencies
 RUN dotnet restore PolyBucket.sln
 
-# Install curl for healthchecks; ca-certificates for federation demo CA trust
-RUN apt-get update && apt-get install -y curl ca-certificates && rm -rf /var/lib/apt/lists/*
+# Install curl for healthchecks; chromium for model previews; ca-certificates for federation demo CA trust
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates chromium fonts-liberation && rm -rf /var/lib/apt/lists/*
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 EXPOSE 11666
 ENTRYPOINT ["dotnet", "watch", "run", "--project", "backend/PolyBucket.Api/Api.csproj", "--urls", "http://*:11666"]

@@ -75,8 +75,12 @@ PostgreSQL, Silo, Mailpit, and Grafana in Compose have their own variables. Thos
 | `ModelPreviews__LockSeconds` | Seconds a claimed preview stays locked. The default is `600`. | Yes. Used on every pass. |
 | `ModelPreviews__MaxAttempts` | Attempts before a preview is abandoned. The default is `3`. | Yes. Used on every pass. |
 | `ModelPreviews__DefaultSize` | Preview size name when a job does not set one. The default is `thumbnail`. | Yes. Used when a job has no size. |
-| `ModelPreviews__BrowserExecutablePath` | Chromium binary used to render previews. Checked before `PUPPETEER_EXECUTABLE_PATH`. | Yes. Used each time a preview is rendered. |
-| `PUPPETEER_EXECUTABLE_PATH` | Chromium binary used when `ModelPreviews__BrowserExecutablePath` is empty. The runtime image sets `/usr/bin/chromium`. | Yes. Used each time a preview is rendered. |
+| `ModelPreviews__BrowserExecutablePath` | Chromium binary used to render previews. Checked before `PUPPETEER_EXECUTABLE_PATH`. On Windows, point at Chrome or Edge (for example `C:\Program Files\Google\Chrome\Application\chrome.exe`). | Yes. Used each time a preview is rendered. |
+| `PUPPETEER_EXECUTABLE_PATH` | Chromium binary used when `ModelPreviews__BrowserExecutablePath` is empty. The runtime and development API images set `/usr/bin/chromium`. | Yes. Used each time a preview is rendered. |
+| `ModelPreviews__MaxConcurrentRenders` | Headless preview jobs that may run at once. The default is `2`. | Yes. Used for each preview render. |
+| `ModelPreviews__RenderAcquireTimeoutSeconds` | Seconds to wait for a render slot before failing the job. The default is `120`. | Yes. Used for each preview render. |
+| `ModelPreviews__AllowRuntimeBrowserDownload` | When `true`, Puppeteer may download Chromium at runtime if no executable is configured. The default is `false` (production-safe). Use `true` only on local dev machines without a system browser. | Yes. Used when resolving the browser path. |
+| `ModelPreviews__PageTimeoutSeconds` | Seconds to wait for the preview page and model load. The default is `30`. | Yes. Used for each preview render. |
 | `ForwardedHeaders__Enabled` | Honors `X-Forwarded-For`, `X-Forwarded-Proto`, and `X-Forwarded-Host`. The image default is `true`. Set `false` when no reverse proxy sits in front of the API. | Yes. Applied to each request. A change applies after the container restarts. |
 | `ForwardedHeaders__ForwardLimit` | How many proxy hops to trust. The image default is `1`. `0` or a negative value means no limit. | Yes. Applied to each request after restart. |
 | `ForwardedHeaders__KnownProxies__0` | One trusted proxy IP. Add `__1`, `__2`, and so on for more addresses. | Yes. Applied to each request after restart. |

@@ -138,6 +138,10 @@ public static class ModelsDependencyInjectionMapping
         services.AddScoped<
             GenerateModelPreview.Domain.IGenerateModelPreviewService,
             GenerateModelPreview.Domain.GenerateModelPreviewService>();
+        services.AddSingleton<GenerateModelPreview.Services.ModelPreviewAssetLocator>();
+        services.AddSingleton<GenerateModelPreview.Services.IModelPreviewBrowserResolver, GenerateModelPreview.Services.ModelPreviewBrowserResolver>();
+        services.AddSingleton<GenerateModelPreview.Services.IModelPreviewRenderGate, GenerateModelPreview.Services.ModelPreviewRenderGate>();
+        services.AddSingleton<GenerateModelPreview.Services.ModelPreviewPageRenderer>();
         services.AddTransient<
             GenerateModelPreview.Services.IModelPreviewGenerationService,
             GenerateModelPreview.Services.ModelPreviewGenerationService>();

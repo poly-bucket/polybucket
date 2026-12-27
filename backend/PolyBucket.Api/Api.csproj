@@ -57,4 +57,17 @@
     <InternalsVisibleTo Include="PolyBucket.Api.Tests" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <SkipModelPreviewRendererBuild Condition="'$(SkipModelPreviewRendererBuild)' == ''">false</SkipModelPreviewRendererBuild>
+    <PreviewRendererDir>$(MSBuildProjectDirectory)\PreviewRenderer</PreviewRendererDir>
+  </PropertyGroup>
+
+  <Target Name="BuildModelPreviewRenderer"
+          BeforeTargets="Build"
+          Condition="'$(SkipModelPreviewRendererBuild)' != 'true' AND Exists('$(PreviewRendererDir)\package.json')">
+    <Exec WorkingDirectory="$(PreviewRendererDir)" Command="npm ci" Condition="Exists('$(PreviewRendererDir)\package-lock.json')" />
+    <Exec WorkingDirectory="$(PreviewRendererDir)" Command="npm install" Condition="!Exists('$(PreviewRendererDir)\package-lock.json')" />
+    <Exec WorkingDirectory="$(PreviewRendererDir)" Command="npm run build" />
+  </Target>
+
 </Project>
