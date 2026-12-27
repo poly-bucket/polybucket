@@ -92,6 +92,37 @@ describe("proxyRequestToApi", () => {
     expect(init?.duplex).toBeUndefined();
   });
 
+  it("streams GET response bodies from the API without buffering in an ArrayBuffer", async () => {
+    const payloadSizeBytes = DEFAULT_NEXT_PROXY_BODY_LIMIT_BYTES + 256 * 1024;
+    const payload = new Uint8Array(payloadSizeBytes).fill(55);
+    const arrayBufferSpy = vi.spyOn(Response.prototype, "arrayBuffer");
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(payload, {
+        status: 200,
+        headers: {
+          "content-type": "application/zip",
+          "content-disposition": 'attachment; filename="model.zip"',
+        },
+      });
+    });
+
+    const request = new NextRequest(
+      "http://localhost:3000/api/polybucket/api/models/00000000-0000-0000-0000-000000000001/download",
+      { method: "GET" }
+    );
+
+    const response = await proxyRequestToApi(request, "api/models/00000000-0000-0000-0000-000000000001/download");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toContain("model.zip");
+    expect(response.body).toBeInstanceOf(ReadableStream);
+    const receivedBytes = await readStreamByteLength(response.body as ReadableStream<Uint8Array>);
+    expect(receivedBytes).toBe(payloadSizeBytes);
+    expect(arrayBufferSpy).not.toHaveBeenCalled();
+    arrayBufferSpy.mockRestore();
+  });
+
   it("forwards a 204 response without a body", async () => {
     // Arrange
     globalThis.fetch = vi.fn(async () => {

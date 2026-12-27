@@ -6,6 +6,7 @@ import {
   readSealedSession,
 } from "./authOperations";
 import { appendSessionCookie, refreshMaxAgeFromIso } from "./cookies";
+import { copyUpstreamHeaders, proxyUpstreamResponse } from "./proxyUpstreamResponse";
 
 const HOP_BY_HOP = new Set([
   "connection",
@@ -20,9 +21,13 @@ const HOP_BY_HOP = new Set([
   "content-length",
 ]);
 
-const FORWARD_RESPONSE_HEADERS = ["content-type", "content-disposition", "x-site-access"];
-
-const NULL_BODY_STATUSES = new Set([204, 205, 304]);
+const FORWARD_RESPONSE_HEADERS = [
+  "content-type",
+  "content-disposition",
+  "x-site-access",
+  "x-model-downloads",
+  "x-model-download-counted",
+];
 
 export async function proxyRequestToApi(
   request: NextRequest,
@@ -76,21 +81,8 @@ export async function proxyRequestToApi(
     cache: "no-store",
   } as RequestInit);
 
-  const responseHeaders = new Headers();
-  for (const name of FORWARD_RESPONSE_HEADERS) {
-    const value = upstream.headers.get(name);
-    if (value) {
-      responseHeaders.set(name, value);
-    }
-  }
-
-  const bufferedBody = await upstream.arrayBuffer();
-  const responseBody = NULL_BODY_STATUSES.has(upstream.status) ? null : bufferedBody;
-  const response = new NextResponse(responseBody, {
-    status: upstream.status,
-    statusText: upstream.statusText,
-    headers: responseHeaders,
-  });
+  const responseHeaders = copyUpstreamHeaders(upstream, FORWARD_RESPONSE_HEADERS);
+  const response = proxyUpstreamResponse(upstream, responseHeaders);
 
   if (sessionUpdate?.payload.ok && sessionUpdate.payload.rotated) {
     const maxAge = refreshMaxAgeFromIso(sessionUpdate.payload.refreshExpiresAt);

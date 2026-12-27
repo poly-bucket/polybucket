@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import type { AuthUser } from "@/lib/auth/authSession";
 import { PrivacySettings } from "@/lib/api/client";
-import type { FileResponse } from "@/lib/api/client";
 import type { SiteAccessPolicy } from "@/lib/bff/fetchSiteAccessPolicy";
 import { defaultModelMetadataRules } from "@/lib/models/model-metadata";
 import { DEFAULT_SITE_NAME } from "@/lib/site/defaultSiteName";
@@ -12,9 +11,8 @@ import { ModelDetailsPage } from "./model-details-page";
 const mockPush = vi.fn();
 const mockFetchModel = vi.fn();
 const mockFetchPolicy = vi.fn();
-const mockDownload = vi.fn();
+const mockDownloadBffFile = vi.fn();
 const mockDelete = vi.fn();
-const mockStream = vi.fn();
 const mockRecordView = vi.fn();
 const mockToastError = vi.fn();
 const mockToastSuccess = vi.fn();
@@ -34,11 +32,20 @@ vi.mock("sonner", () => ({
 vi.mock("@/lib/api/clientFactory", () => ({
   ApiClientFactory: {
     getApiClient: () => ({
-      downloadModel_DownloadModel: (...args: unknown[]) => mockDownload(...args),
       deleteModel_DeleteModel: (...args: unknown[]) => mockDelete(...args),
-      streamModelFile_StreamModelFile: (...args: unknown[]) => mockStream(...args),
     }),
   },
+}));
+
+vi.mock("@/lib/downloads/bffFileDownload", () => ({
+  BffFileDownloadError: class BffFileDownloadError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  },
+  downloadBffApiFile: (...args: unknown[]) => mockDownloadBffFile(...args),
 }));
 
 vi.mock("@/lib/services/modelsService", () => ({
@@ -154,9 +161,8 @@ describe("ModelDetailsPage download", () => {
     mockPush.mockReset();
     mockFetchModel.mockReset().mockResolvedValue(modelPayload());
     mockFetchPolicy.mockReset().mockResolvedValue(policy());
-    mockDownload.mockReset();
+    mockDownloadBffFile.mockReset();
     mockDelete.mockReset();
-    mockStream.mockReset();
     mockRecordView.mockReset().mockResolvedValue({ views: 1, counted: false });
     mockToastError.mockReset();
     mockToastSuccess.mockReset();
@@ -167,8 +173,8 @@ describe("ModelDetailsPage download", () => {
 
   it("downloads the archive once and ignores a second click while the request is in flight", async () => {
     // Arrange
-    const pending = deferred<FileResponse>();
-    mockDownload.mockReturnValue(pending.promise);
+    const pending = deferred<{ fileName: string; headers: Record<string, unknown> }>();
+    mockDownloadBffFile.mockReturnValue(pending.promise);
     const user = userEvent.setup();
     render(<ModelDetailsPage />, { mockAuth: { user: signedInUser } });
     const download = await screen.findByRole("button", { name: "Download (0)" });
@@ -179,17 +185,16 @@ describe("ModelDetailsPage download", () => {
     await user.click(download);
 
     // Assert
-    expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(mockDownload).toHaveBeenCalledWith("model-1");
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(mockDownloadBffFile).toHaveBeenCalledTimes(1);
+    expect(mockDownloadBffFile).toHaveBeenCalledWith("models/model-1/download", {
+      suggestedFileName: "Bench Hook.zip",
+    });
 
     pending.resolve({
-      data: new Blob(["zip"]),
-      status: 200,
       fileName: "bench-hook.zip",
+      headers: {},
     });
-    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
-    expect(URL.createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
+    await waitFor(() => expect(mockDownloadBffFile).toHaveBeenCalledTimes(1));
   });
 
   it("disables download for an anonymous visitor on a private model", async () => {
@@ -203,8 +208,7 @@ describe("ModelDetailsPage download", () => {
 
     // Assert
     expect(download).toBeDisabled();
-    expect(mockDownload).not.toHaveBeenCalled();
-    expect(mockStream).not.toHaveBeenCalled();
+    expect(mockDownloadBffFile).not.toHaveBeenCalled();
   });
 });
 
@@ -213,9 +217,8 @@ describe("ModelDetailsPage delete", () => {
     mockPush.mockReset();
     mockFetchModel.mockReset().mockResolvedValue(modelPayload());
     mockFetchPolicy.mockReset().mockResolvedValue(policy());
-    mockDownload.mockReset();
+    mockDownloadBffFile.mockReset();
     mockDelete.mockReset();
-    mockStream.mockReset();
     mockRecordView.mockReset().mockResolvedValue({ views: 1, counted: false });
     mockToastError.mockReset();
     mockToastSuccess.mockReset();

@@ -20,6 +20,10 @@ import {
 } from "@/lib/services/modelViewsService";
 import { applyDownloadCountToModel } from "@/lib/services/modelDownloadsService";
 import {
+  BffFileDownloadError,
+  downloadBffApiFile,
+} from "@/lib/downloads/bffFileDownload";
+import {
   fetchSiteAccessPolicy,
   type SiteAccessPolicy,
 } from "@/lib/bff/fetchSiteAccessPolicy";
@@ -336,29 +340,23 @@ export function ModelDetailsPage() {
     archiveDownloadLock.current = true;
     setIsDownloadingArchive(true);
     try {
-      const client = ApiClientFactory.getApiClient();
-      const response = await client.downloadModel_DownloadModel(model.id);
-      if (response?.data instanceof Blob && response.data.size > 0) {
-        const url = URL.createObjectURL(response.data);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = response.fileName ?? `${model.name ?? "model"}.zip`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        setModel((current) =>
-          current
-            ? applyDownloadCountToModel(current, response.headers)
-            : current
-        );
-      } else {
-        toast.error("Download failed: No file data received");
-      }
-    } catch (err) {
-      toast.error(
-        "Download failed: " + (err instanceof Error ? err.message : "Unknown error")
+      const result = await downloadBffApiFile(`models/${model.id}/download`, {
+        suggestedFileName: `${model.name ?? "model"}.zip`,
+      });
+      setModel((current) =>
+        current ? applyDownloadCountToModel(current, result.headers) : current
       );
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      const message =
+        err instanceof BffFileDownloadError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "Unknown error";
+      toast.error("Download failed: " + message);
     } finally {
       archiveDownloadLock.current = false;
       setIsDownloadingArchive(false);
@@ -373,28 +371,18 @@ export function ModelDetailsPage() {
       }
       setDownloadingFiles((prev) => new Set(prev).add(file.id));
       try {
-        const client = ApiClientFactory.getApiClient();
-        const response = await client.streamModelFile_StreamModelFile(
-          model.id,
-          getModelFileLeafName(file.name),
-          true
+        const leafName = encodeURIComponent(getModelFileLeafName(file.name));
+        const result = await downloadBffApiFile(
+          `files/stream/model/${model.id}/${leafName}?recordDownload=true`,
+          { suggestedFileName: file.name }
         );
-        if (response?.data instanceof Blob) {
-          const url = URL.createObjectURL(response.data);
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = file.name;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          URL.revokeObjectURL(url);
-          setModel((current) =>
-            current
-              ? applyDownloadCountToModel(current, response.headers)
-              : current
-          );
+        setModel((current) =>
+          current ? applyDownloadCountToModel(current, result.headers) : current
+        );
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
         }
-      } catch {
         toast.error("File download failed");
       } finally {
         setDownloadingFiles((prev) => {

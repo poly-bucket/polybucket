@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getPolybucketApiUrl } from "./env";
+import { copyUpstreamHeaders, proxyUpstreamResponse } from "./proxyUpstreamResponse";
 
 const ALLOWED_PEER_POST_PATHS = new Map<string, string>([
   ["federation/handshake/initiate", "federation/handshake/initiate"],
@@ -72,18 +73,8 @@ export async function proxyFederationPeerPost(
     cache: "no-store",
   });
 
-  const responseHeaders = new Headers();
-  const upstreamContentType = upstream.headers.get("content-type");
-  if (upstreamContentType) {
-    responseHeaders.set("content-type", upstreamContentType);
-  }
-
-  const responseBody = await upstream.arrayBuffer();
-  return new NextResponse(responseBody, {
-    status: upstream.status,
-    statusText: upstream.statusText,
-    headers: responseHeaders,
-  });
+  const responseHeaders = copyUpstreamHeaders(upstream, ["content-type"]);
+  return proxyUpstreamResponse(upstream, responseHeaders);
 }
 
 export async function proxyFederationPeerGet(
@@ -111,28 +102,8 @@ export async function proxyFederationPeerGet(
     cache: "no-store",
   });
 
-  const responseHeaders = new Headers();
-  for (const name of FORWARDED_RESPONSE_HEADERS) {
-    const value = upstream.headers.get(name);
-    if (value) {
-      responseHeaders.set(name, value);
-    }
-  }
-
-  if (upstream.body) {
-    return new NextResponse(upstream.body, {
-      status: upstream.status,
-      statusText: upstream.statusText,
-      headers: responseHeaders,
-    });
-  }
-
-  const responseBody = await upstream.arrayBuffer();
-  return new NextResponse(responseBody, {
-    status: upstream.status,
-    statusText: upstream.statusText,
-    headers: responseHeaders,
-  });
+  const responseHeaders = copyUpstreamHeaders(upstream, FORWARDED_RESPONSE_HEADERS);
+  return proxyUpstreamResponse(upstream, responseHeaders);
 }
 
 export async function fetchFederationIdentityFromApi(): Promise<Response> {
