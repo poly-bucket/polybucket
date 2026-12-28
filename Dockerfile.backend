@@ -18,8 +18,8 @@ COPY backend/PolyBucket.Api.Tests/*.csproj ./backend/PolyBucket.Api.Tests/
 # Restore dependencies
 RUN dotnet restore PolyBucket.sln
 
-# Install curl for healthchecks; chromium for model previews; ca-certificates for federation demo CA trust
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates chromium fonts-liberation && rm -rf /var/lib/apt/lists/*
+# Install curl for healthchecks; chromium for model previews; ca-certificates for federation demo CA trust; Node for PreviewRenderer
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates chromium fonts-liberation nodejs npm && rm -rf /var/lib/apt/lists/*
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 EXPOSE 11666
@@ -35,6 +35,8 @@ COPY backend/PolyBucket.Storage/*.csproj ./backend/PolyBucket.Storage/
 COPY backend/PolyBucket.Database/*.csproj ./backend/PolyBucket.Database/
 
 RUN dotnet restore backend/PolyBucket.Api/Api.csproj -a "$TARGETARCH" -p:Configuration=Release
+
+RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm && rm -rf /var/lib/apt/lists/*
 
 COPY . .
 
